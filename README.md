@@ -49,6 +49,7 @@
 agent-collaboration-framework/
 ├── README.md                 # 本文：定位、两层模型、导览、快速上手
 ├── CHANGELOG.md              # 语义化版本记录
+├── LICENSE                   # MIT License（版权人 Zoran, 2026）
 ├── docs/                     # 规范正文（10 篇）
 │   ├── roles.md              # 角色模型与隔离规则
 │   ├── task-contract.md      # 任务与工件契约
@@ -133,3 +134,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 - 本仓库是**规范与契约**，不是运行时；接入方自行选择执行方式。
 - 本仓库**厂商中立**：不绑定任何模型厂商、编排框架、协议实现；协议相关内容只作为概念扩展位出现（`docs/evolution.md`、`docs/roles.md`）。
 - 本仓库**与任何业务无关**：不含业务实体、业务规则、业务数据与项目路径。
+
+---
+
+## 8. 许可
+
+本框架以 [MIT License](LICENSE) 发布，版权人 Zoran（2026）。接入项目在适配层保留各自许可；通用层规范、schema 与模板的使用、修改与再分发遵循 `LICENSE`。

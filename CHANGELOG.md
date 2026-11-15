@@ -53,6 +53,10 @@
 - `adapters/README.md`：适配层必须声明的六类映射项，只定义字段，不含任何项目取值。
 - `examples/example-task-state-index.json`：中性占位样例，任务号与归组标识均为演示值。
 
+### 许可
+
+- `LICENSE`：MIT License，版权人 Zoran（2026）；通用层规范、schema 与模板的使用、修改与再分发遵循该许可。
+
 ### 约定
 
 - 通用层零业务耦合：业务实体、工具链名称、真实任务标识与仓库路径不出现在本仓库。
