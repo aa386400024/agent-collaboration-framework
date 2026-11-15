@@ -167,7 +167,7 @@
 | `status` | 归档时的终态 |
 | `artifacts` | 工件指针，只含已交付工件 |
 
-**不回填、不二次补录**：下列运行态字段不进入归档条目，也不得在归档后补录 —— `contextId` / `type` / `agent` / `claimedAt` / `dependsOn` / `policyRefs` / `createdAt` / `baselineRef` / `deadline` / `verdict` / `history`。
+**不回填、不二次补录**：下列运行态字段不进入归档条目，也不得在归档后补录 —— `contextId` / `type` / `agent` / `claimedAt` / `dependsOn` / `policyRefs` / `createdAt` / `baselineRef` / `deadline` / `verdict` / `history`。该口径自本规范生效起适用于新归档条目；既有历史条目保持现状，不追溯回填或补录（历史不改写，见 §6.2）。
 
 > **指针字段的口径**：`artifacts.taskSheet` 与 `artifacts.deliveryRecord` 是 schema **显式定义**的契约字段；`reply` 属 `additionalProperties` **放宽项**（用于兼容既有回执指针），**不是**显式契约字段，不得据此扩大归档字段集合。
 
