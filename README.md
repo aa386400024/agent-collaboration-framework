@@ -50,7 +50,7 @@ agent-collaboration-framework/
 ├── README.md                 # 本文：定位、两层模型、导览、快速上手
 ├── CHANGELOG.md              # 语义化版本记录
 ├── LICENSE                   # MIT License（版权人 Zoran, 2026）
-├── docs/                     # 规范正文（10 篇）
+├── docs/                     # 规范正文（11 篇）
 │   ├── roles.md              # 角色模型与隔离规则
 │   ├── task-contract.md      # 任务与工件契约
 │   ├── state-machine.md      # 状态枚举与迁移规则
@@ -60,20 +60,24 @@ agent-collaboration-framework/
 │   ├── context-and-memory.md # 上下文隔离与记忆分层
 │   ├── security-and-policy.md# 权限、策略与审计
 │   ├── human-in-the-loop.md  # 人在环模式与升级
+│   ├── tools.md              # 工具契约：类别、声明结构、权限收口与审计
 │   └── evolution.md          # 四级演进路线
 ├── schemas/                  # JSON Schema（Draft 2020-12）
 │   ├── task-sheet.schema.json
-│   └── task-state-index.schema.json
+│   ├── task-state-index.schema.json
+│   └── tool-contract.schema.json
 ├── templates/                # Markdown 模板骨架
 │   ├── task-sheet.template.md
-│   └── receipt.template.md
+│   ├── receipt.template.md
+│   └── tool.template.md
 ├── adapters/                 # 适配层规范（只定义映射项，不含取值）
 │   └── README.md
 └── examples/                 # 中性占位样例
-    └── example-task-state-index.json
+    ├── example-task-state-index.json
+    └── example-tool-contract.json
 ```
 
-阅读顺序建议：`roles.md` → `task-contract.md` → `state-machine.md` → `receipt-contract.md` → `acceptance.md`；其余四篇按需查阅。
+阅读顺序建议：`roles.md` → `task-contract.md` → `state-machine.md` → `receipt-contract.md` → `acceptance.md`；其余规范按需查阅。
 
 ---
 
@@ -113,6 +117,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | --- | --- | --- |
 | 任务单 | `schemas/task-sheet.schema.json` | 每张任务单的元数据与正文字段组 |
 | 状态索引 | `schemas/task-state-index.schema.json` | 全部任务的运行态指针与归档指针 |
+| 工具声明 | `schemas/tool-contract.schema.json` | 每个工具类别的授权角色、副作用级别与 IO 契约 |
 
 两条通用规则：
 

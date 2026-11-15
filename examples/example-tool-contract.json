@@ -1,0 +1,42 @@
+{
+  "schemaRef": "urn:agent-collaboration-framework:schema:tool-contract:1.0.0",
+  "note": "中性占位样例，非任何真实工具：工具标识 TOOL-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "toolId": "TOOL-EX-001",
+  "category": "workspace-read",
+  "description": "示例工具：读取工作区内任务单与工件文件内容，不修改任何状态。",
+  "sideEffect": "read-only",
+  "allowedRoles": [
+    "orchestrator",
+    "executor",
+    "reviewer",
+    "researcher"
+  ],
+  "resources": [
+    "<adapter-root>/tasks",
+    "<adapter-root>/archive"
+  ],
+  "inputs": {
+    "description": "待读取文件的相对路径列表。",
+    "params": [
+      {
+        "name": "paths",
+        "type": "string[]",
+        "required": true,
+        "description": "相对适配器根目录的文件路径列表。"
+      }
+    ]
+  },
+  "outputs": {
+    "description": "返回读取到的文件内容与字节数。",
+    "result": "对象集合：每项含 path、size、content。",
+    "errors": [
+      "文件不存在",
+      "文件存在但内容为空或占位"
+    ]
+  },
+  "audit": {
+    "actorRef": "<caller-role-or-executor>",
+    "correlationId": "<task-id-or-receipt-id>",
+    "recordedAt": "2026-01-01T09:00:00+08:00"
+  }
+}
