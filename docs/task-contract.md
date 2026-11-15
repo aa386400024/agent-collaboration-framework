@@ -157,6 +157,31 @@
 4. **版本间差异可对比**：同一产物的相邻版本应能逐项比对；
 5. **终态任务不可重启**：细化与返修在同一 `contextId` 下新开任务（见 `docs/state-machine.md`）。
 
+### 6.1 归档条目字段口径
+
+归档条目（状态索引 `archivedTasks[]` 的元素）字段集合固定为三项：
+
+| 字段 | 说明 |
+| --- | --- |
+| `taskId` | 任务标识 |
+| `status` | 归档时的终态 |
+| `artifacts` | 工件指针，只含已交付工件 |
+
+**不回填、不二次补录**：下列运行态字段不进入归档条目，也不得在归档后补录 —— `contextId` / `type` / `agent` / `claimedAt` / `dependsOn` / `policyRefs` / `createdAt` / `baselineRef` / `deadline` / `verdict` / `history`。
+
+> **指针字段的口径**：`artifacts.taskSheet` 与 `artifacts.deliveryRecord` 是 schema **显式定义**的契约字段；`reply` 属 `additionalProperties` **放宽项**（用于兼容既有回执指针），**不是**显式契约字段，不得据此扩大归档字段集合。
+
+> schema 的 `additionalProperties` 放宽仅为向前兼容，**不得**作为运行态字段的回填通道。
+
+### 6.2 历史回溯约定
+
+| 项 | 规定 |
+| --- | --- |
+| 回溯路径 | 已完成任务经状态索引 `archivedTasks[]` 的指针回溯到任务单、交付记录与回执原文 |
+| 归档只读 | 归档目录只读；已归档内容不修改、不删除链接（见 §6 规则 2） |
+| 历史不改写 | 新任务不得改写既有归档条目；索引中的历史记录只追加不修改 |
+| 返修路径 | 返修在同一 `contextId` 下**新开任务**，并经 `priorTasks` 关联被拒任务；**不新增**返修关联字段 |
+
 ---
 
 ## 7. 字段扩展规则
