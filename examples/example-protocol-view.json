@@ -1,0 +1,57 @@
+{
+  "schemaRef": "urn:agent-collaboration-framework:protocol-view:1.0.0",
+  "note": "中性占位样例，非任何真实队列：协议视图是框架内部任务 / 状态 / 工件 / 归组标识到标准协议模型的只读投影，不回写索引；标识与时间戳为演示值。",
+  "tasks": [
+    {
+      "taskId": "TASK-EX-001",
+      "title": "示例任务",
+      "type": "implementation",
+      "status": {
+        "framework": "working",
+        "protocol": "WORKING",
+        "stage": "active"
+      },
+      "groupId": "<context-group-id>",
+      "requiredSkills": ["<required-skill>"],
+      "dependsOn": [],
+      "agentRole": "executor",
+      "artifactReferences": [
+        {
+          "kind": "deliveryRecord",
+          "ref": "<adapter-root>/archive/<delivery-record-file>"
+        }
+      ]
+    }
+  ],
+  "statusMap": {
+    "backlog": "DRAFT",
+    "ready": "QUEUED",
+    "submitted": "SUBMITTED",
+    "working": "WORKING",
+    "input-required": "INPUT_REQUIRED",
+    "completed": "COMPLETED",
+    "failed": "FAILED",
+    "canceled": "CANCELED",
+    "rejected": "REJECTED"
+  },
+  "artifacts": [
+    {
+      "taskId": "TASK-EX-001",
+      "kind": "deliveryRecord",
+      "ref": "<adapter-root>/archive/<delivery-record-file>"
+    }
+  ],
+  "groupId": "<context-group-id>",
+  "groupIds": ["<context-group-id>"],
+  "capabilityDeclarations": [
+    {
+      "agentId": "<agent-card-id>",
+      "role": "executor",
+      "skills": ["<skill-tag>"],
+      "tools": ["workspace-read"],
+      "resources": ["<adapter-root>/tasks"],
+      "limits": null,
+      "availability": "available"
+    }
+  ]
+}

@@ -119,6 +119,54 @@
           ],
           "description": "关联本次调用与任务 / 回执的标识。"
         },
+        "toolId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "被调用工具标识（冗余自工具契约，便于审计记录独立读取）。"
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "工具类别（冗余自工具契约）。"
+        },
+        "sideEffect": {
+          "$ref": "#/$defs/sideEffect"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "description": "本次调用触及的资源范围指针。"
+        },
+        "taskId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "关联任务标识；无任务关联时为 null。"
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "allowed",
+            "denied"
+          ],
+          "description": "调用结论：放行或拒绝。"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "拒绝或放行的原因说明。"
+        },
         "recordedAt": {
           "type": [
             "string",
