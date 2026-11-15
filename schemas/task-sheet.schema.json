@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.0.0",
+  "title": "Agent Collaboration Framework - Task Sheet Contract",
+  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "taskId",
+    "contextId",
+    "type",
+    "title",
+    "status",
+    "createdAt"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[0-9]+$",
+      "description": "任务唯一标识，形如 XX-000。"
+    },
+    "contextId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "同主题多任务的归组标识；返修新任务沿用同一值。"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "implementation",
+        "review",
+        "investigation",
+        "documentation",
+        "fix",
+        "verification"
+      ],
+      "description": "任务类型。"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "一句话标题。"
+    },
+    "status": {
+      "$ref": "#/$defs/taskStatus",
+      "description": "任务状态，取值见状态机规范。"
+    },
+    "baselineRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "版本锚点：开工基线的版本控制标识或等价版本标识。"
+    },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]+-[0-9]+$"
+      },
+      "default": [],
+      "description": "上游任务标识数组；上游全部完成才解锁本任务。"
+    },
+    "policyRefs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "策略规则锚点数组；具体指向由适配层定义。"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date",
+      "description": "创建日期，ISO 日期格式。"
+    },
+    "objective": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "做什么：一句话目标。"
+    },
+    "successCriteria": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "验收标准，逐条可判定。"
+    },
+    "outOfScope": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "明确排除项：目标层面的不做清单。"
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      },
+      "default": [],
+      "description": "引用工件列表。"
+    },
+    "priorTasks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]+-[0-9]+$"
+      },
+      "default": [],
+      "description": "前置任务标识数组。"
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "硬约束，逐条可检查。"
+    },
+    "scope": {
+      "$ref": "#/$defs/scope",
+      "description": "纳入范围：文件、模块与接口清单。"
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "排除项：切片层面的边界，与 outOfScope 互补。"
+    },
+    "requiredSkills": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "路由所需的能力标签。"
+    },
+    "requiredTools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "所需工具类别；具体工具由适配层声明。"
+    },
+    "agentRole": {
+      "type": "string",
+      "enum": [
+        "orchestrator",
+        "executor",
+        "reviewer",
+        "researcher",
+        "critic"
+      ],
+      "description": "承接角色：orchestrator / executor / reviewer / researcher / critic。"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifactSpec"
+      },
+      "default": [],
+      "description": "产出清单。"
+    },
+    "artifactSchema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "产出结构标识：结构化产出的字段契约名。"
+    },
+    "deliveryPath": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "交付落点；具体目录由适配层声明。"
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gate"
+      },
+      "default": [],
+      "description": "质量门禁检查项。"
+    },
+    "evidenceFormat": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "证据格式约定，例如命令加退出码加计数。"
+    },
+    "escalationTriggers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "升级触发条件，逐条可判定。"
+    },
+    "priority": {
+      "type": [
+        "string",
+        "number",
+        "null"
+      ],
+      "description": "优先级。"
+    },
+    "deadline": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "截止时间；同时是领取租约的到期点。"
+    },
+    "retention": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "保留策略。"
+    }
+  },
+  "$defs": {
+    "taskStatus": {
+      "type": "string",
+      "enum": [
+        "backlog",
+        "ready",
+        "submitted",
+        "working",
+        "input-required",
+        "completed",
+        "failed",
+        "canceled",
+        "rejected",
+        "auth-required"
+      ],
+      "description": "状态枚举。本框架取标准任务状态集合的子集，并增加 backlog 与 ready 两个编排前置态；auth-required 为预留值。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED。终态 completed、failed、canceled、rejected 不可逆。"
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "ref"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "引用工件的路径或标识。"
+        },
+        "kind": {
+          "type": "string",
+          "description": "引用类型。"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "为什么需要这条引用。"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "description": "纳入的文件或路径模式。"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "description": "纳入的模块。"
+        },
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "description": "纳入的接口。"
+        }
+      }
+    },
+    "artifactSpec": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "path",
+        "kind"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "产物名称。"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "产物落点路径；具体目录由适配层声明。"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "dataset",
+            "schema",
+            "code",
+            "report",
+            "spec",
+            "test",
+            "other"
+          ],
+          "description": "产物类型。"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "command",
+        "check",
+        "threshold"
+      ],
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "检查命令；具体命令由适配层声明。"
+        },
+        "check": {
+          "type": "string",
+          "minLength": 1,
+          "description": "检查项：这个检查验证什么。"
+        },
+        "threshold": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "description": "阈值：不适用时为 null。"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "version": "1.0.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.0.0",
+  "note": "中性占位样例，非任何真实任务：任务标识 EX-000 / EX-001 / EX-002 与归组标识 demo-context 均为演示值，路径统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "tasks": [
+    {
+      "taskId": "EX-001",
+      "contextId": "demo-context",
+      "type": "documentation",
+      "title": "示例任务：填写一份任务单并回执",
+      "status": "completed",
+      "agent": "executor",
+      "baselineRef": "<baseline-ref>",
+      "dependsOn": [],
+      "policyRefs": [
+        "<policy-anchor>#<rule-id>"
+      ],
+      "createdAt": "2026-01-01T09:00:00+08:00",
+      "claimedAt": "2026-01-01T09:05:00+08:00",
+      "deadline": "2026-01-01T12:00:00+08:00",
+      "artifacts": {
+        "taskSheet": "<adapter-root>/tasks/ex-001-task-sheet.md",
+        "deliveryRecord": "<adapter-root>/tasks/ex-001-delivery-record.md",
+        "reply": "<adapter-root>/archive/relay-response-ex-001.md"
+      },
+      "verdict": {
+        "result": "passed",
+        "rationale": "五类核对全清：产物存在且非空；门禁证据可复现；改动落在授权切片内；契约字段对齐；遗留项已登记。"
+      },
+      "history": [
+        {
+          "at": "2026-01-01T09:00:00+08:00",
+          "from": "backlog",
+          "to": "ready",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-01-01T09:02:00+08:00",
+          "from": "ready",
+          "to": "submitted",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-01-01T09:05:00+08:00",
+          "from": "submitted",
+          "to": "working",
+          "by": "executor"
+        },
+        {
+          "at": "2026-01-01T10:10:00+08:00",
+          "from": "working",
+          "to": "submitted",
+          "by": "executor"
+        },
+        {
+          "at": "2026-01-01T10:30:00+08:00",
+          "from": "submitted",
+          "to": "completed",
+          "by": "reviewer"
+        }
+      ]
+    },
+    {
+      "taskId": "EX-002",
+      "contextId": "demo-context",
+      "type": "implementation",
+      "title": "示例任务：执行到一半需要补充输入",
+      "status": "input-required",
+      "agent": "executor",
+      "baselineRef": "<baseline-ref>",
+      "dependsOn": [
+        "EX-001"
+      ],
+      "policyRefs": [],
+      "createdAt": "2026-01-02T09:00:00+08:00",
+      "claimedAt": "2026-01-02T09:03:00+08:00",
+      "deadline": "2026-01-02T18:00:00+08:00",
+      "artifacts": {
+        "taskSheet": "<adapter-root>/tasks/ex-002-task-sheet.md",
+        "deliveryRecord": null,
+        "reply": null
+      },
+      "verdict": null,
+      "history": [
+        {
+          "at": "2026-01-02T09:00:00+08:00",
+          "from": "backlog",
+          "to": "ready",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-01-02T09:03:00+08:00",
+          "from": "ready",
+          "to": "submitted",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-01-02T09:04:00+08:00",
+          "from": "submitted",
+          "to": "working",
+          "by": "executor"
+        },
+        {
+          "at": "2026-01-02T09:40:00+08:00",
+          "from": "working",
+          "to": "input-required",
+          "by": "executor"
+        }
+      ]
+    }
+  ],
+  "archivedTasks": [
+    {
+      "taskId": "EX-000",
+      "status": "completed",
+      "artifacts": {
+        "taskSheet": "<adapter-root>/archive/ex-000-task-sheet.md",
+        "deliveryRecord": "<adapter-root>/archive/ex-000-delivery-record.md"
+      }
+    }
+  ]
+}

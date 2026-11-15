@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.0.0",
+  "title": "Agent Collaboration Framework - Task State Index Contract",
+  "description": "状态索引契约。轻量状态存储：工件正文留在文件，本索引只存指针与状态。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-.]+)?(?:\\+[0-9A-Za-z-.]+)?$",
+      "description": "契约版本号，语义化版本；随数据下发，消费端按版本分派解析。"
+    },
+    "schemaRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "本索引所遵循的契约来源标识。"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "索引说明：存储形态、字段约定与例外。"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/taskRecord"
+      },
+      "default": [],
+      "description": "在途与近期任务记录。"
+    },
+    "archivedTasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/archivedTask"
+      },
+      "default": [],
+      "description": "归档任务记录：只保留轻量指针。"
+    }
+  },
+  "$defs": {
+    "taskStatus": {
+      "type": "string",
+      "enum": [
+        "backlog",
+        "ready",
+        "submitted",
+        "working",
+        "input-required",
+        "completed",
+        "failed",
+        "canceled",
+        "rejected",
+        "auth-required"
+      ],
+      "description": "状态枚举。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED；backlog 与 ready 为编排前置态。"
+    },
+    "taskRecord": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "taskId",
+        "status"
+      ],
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "description": "任务唯一标识。"
+        },
+        "contextId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "归组标识。"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "任务类型；取值与任务单的 type 词汇一致，索引侧不做枚举约束以允许项目扩展。"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "任务标题。"
+        },
+        "status": {
+          "$ref": "#/$defs/taskStatus",
+          "description": "当前状态。"
+        },
+        "agent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "当前领取者。"
+        },
+        "baselineRef": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "开工基线锚点。"
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]+-[0-9]+$"
+          },
+          "default": [],
+          "description": "上游任务标识数组。"
+        },
+        "policyRefs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": [],
+          "description": "策略规则锚点数组。"
+        },
+        "createdAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "创建时间。"
+        },
+        "claimedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "领取时间；租约到点自动释放。"
+        },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "截止时间，同时是领取租约的到期点。"
+        },
+        "artifacts": {
+          "$ref": "#/$defs/artifactPointers",
+          "description": "工件指针，不复制正文。"
+        },
+        "verdict": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "result"
+              ],
+              "properties": {
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "passed",
+                    "conditional-pass",
+                    "rejected"
+                  ],
+                  "description": "验收结论三级之一。"
+                },
+                "rationale": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "结论依据摘要。"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "验收结论；未验收时为 null。"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/historyEntry"
+          },
+          "default": [],
+          "description": "状态迁移历史，只追加不修改。"
+        }
+      }
+    },
+    "artifactPointers": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "taskSheet": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "任务单路径指针。"
+        },
+        "deliveryRecord": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "交付记录路径指针。"
+        },
+        "reply": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "回执原文路径指针。"
+        }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "at",
+        "from",
+        "to",
+        "by"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "迁移发生时间。"
+        },
+        "from": {
+          "$ref": "#/$defs/taskStatus",
+          "description": "原状态。"
+        },
+        "to": {
+          "$ref": "#/$defs/taskStatus",
+          "description": "新状态。"
+        },
+        "by": {
+          "type": "string",
+          "minLength": 1,
+          "description": "执行迁移的角色。"
+        }
+      }
+    },
+    "archivedTask": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "taskId",
+        "status"
+      ],
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "description": "任务唯一标识。"
+        },
+        "status": {
+          "$ref": "#/$defs/taskStatus",
+          "description": "归档时的终态。"
+        },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "taskSheet": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "任务单路径指针。"
+            },
+            "deliveryRecord": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "交付记录路径指针。"
+            }
+          },
+          "description": "归档只保留工件指针，不保留运行态字段。"
+        }
+      }
+    }
+  }
+}
