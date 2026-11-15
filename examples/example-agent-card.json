@@ -1,0 +1,35 @@
+{
+  "schemaRef": "urn:agent-collaboration-framework:schema:agent-card:1.0.0",
+  "note": "中性占位样例，非任何真实代理：代理标识 AGENT-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "agentId": "AGENT-EX-001",
+  "role": "executor",
+  "skills": [
+    "implementation",
+    "gate-evidence"
+  ],
+  "tools": [
+    "workspace-read",
+    "workspace-write",
+    "gate-execution"
+  ],
+  "resources": [
+    "<adapter-root>/tasks",
+    "<adapter-root>/archive"
+  ],
+  "limits": {
+    "canDo": [
+      "按任务契约实现切片范围内的改动",
+      "执行收尾闸门并采集证据"
+    ],
+    "cannotDo": [
+      "扩大任务切片范围",
+      "新增未声明依赖"
+    ],
+    "requiresApproval": [
+      "对外发布与推送",
+      "策略边界例外处理"
+    ]
+  },
+  "availability": "available",
+  "note": "示例占位；兼任事实与制衡手段在真实代理声明中补充。"
+}
