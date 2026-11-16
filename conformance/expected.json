@@ -1,0 +1,27 @@
+{
+  "note": "反例登记表：每个反例必须至少触发所列错误码之一，且不得零触发；键为相对 conformance/fixtures 的路径，目录型反例以 / 结尾。新增反例必须先在此登记。",
+  "fixtures": {
+    "invalid/task-sheet/missing-gate-threshold.md": {"codes": ["V1"], "why": "门禁三要素缺 threshold，schema 必须拒绝"},
+    "invalid/task-sheet/empty-objective.md": {"codes": ["INV-01"], "why": "objective 为空，任务无法验收"},
+    "invalid/task-sheet/bad-artifact-kind.md": {"codes": ["V1"], "why": "工件类型不在 artifactKinds 枚举内"},
+    "invalid/state/unknown-status.json": {"codes": ["V2", "INV-02"], "why": "出现枚举外状态 done"},
+    "invalid/state/history-drift.json": {"codes": ["INV-03"], "why": "末条迁移与 status 不一致（手改索引）"},
+    "invalid/state/completed-without-verdict.json": {"codes": ["INV-04"], "why": "completed 缺 verdict"},
+    "invalid/state/illegal-transition.json": {"codes": ["INV-05"], "why": "ready 直达 completed，绕过验收"},
+    "invalid/state/history-time-backwards.json": {"codes": ["INV-06"], "why": "迁移时间倒退"},
+    "invalid/state/input-required-bare.json": {"codes": ["V2", "INV-07"], "why": "裸中断：缺 waitingOn / triggerReason"},
+    "invalid/state/deadletter-nonterminal.json": {"codes": ["INV-08"], "why": "死信标记挂在非终态上"},
+    "invalid/state/depends-cycle.json": {"codes": ["INV-09"], "why": "依赖成环，永不解锁"},
+    "invalid/state/archived-with-runtime.json": {"codes": ["V2", "INV-10"], "why": "归档条目残留运行态字段"},
+    "invalid/state-rebuilt-diverged/": {"codes": ["INV-15"], "why": "索引与日志重新投影不一致"},
+    "invalid/state-journal-dup/": {"codes": ["INV-16"], "why": "eventSeq 重复"},
+    "invalid/receipt/gate-placeholder.json": {"codes": ["INV-12"], "why": "门禁命令为占位 <门禁命令>"},
+    "invalid/receipt/passed-out-of-scope.json": {"codes": ["V7", "INV-13"], "why": "越界却判 passed"},
+    "invalid/receipt/missing-failure-reason.json": {"codes": ["V7", "INV-14"], "why": "failed 缺 failureReasonCode"},
+    "invalid/bundle-ex-301/": {"codes": ["INV-11"], "why": "回执 contextId 与任务单不一致"},
+    "invalid/escalation/single-option.json": {"codes": ["V7"], "why": "升级消息只有一个方案"},
+    "invalid/approval/conditions-missing.json": {"codes": ["V7", "INV-14"], "why": "附条件通过但无条件"},
+    "invalid/protocol-view/fake-mapping.json": {"codes": ["V7"], "why": "为 backlog/ready 虚构 DRAFT/QUEUED"},
+    "invalid/tool-audit-event/denied-no-reason.json": {"codes": ["V7"], "why": "denied 无原因，sensitive 无审批编号"}
+  }
+}

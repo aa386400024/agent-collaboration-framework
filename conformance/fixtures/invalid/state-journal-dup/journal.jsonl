@@ -1,0 +1,2 @@
+{"eventId":"EV-6001","eventSeq":1,"taskId":"EX-502","type":"created","from":"backlog","to":"backlog","by":"orchestrator","at":"2026-11-16T01:00:00+08:00","idempotencyKey":"EX-502:created:1"}
+{"eventId":"EV-6002","eventSeq":1,"taskId":"EX-503","type":"created","from":"backlog","to":"backlog","by":"orchestrator","at":"2026-11-16T01:01:00+08:00","idempotencyKey":"EX-503:created:1"}

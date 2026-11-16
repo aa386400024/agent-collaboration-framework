@@ -1,0 +1,14 @@
+{
+  "taskId": "EX-304",
+  "contextId": "demo-context",
+  "currentStatus": "input-required",
+  "waitingOn": "缺输入",
+  "attemptedPaths": [{"path": "直接问人", "conclusion": "没给材料"}],
+  "failureEvidence": [{"command": "python conformance/run.py", "exitCode": 1, "summary": "缺输入"}],
+  "options": [
+    {"id": "A", "approach": "只给一个方案", "cost": "低", "risk": "高", "benefit": "未知"}
+  ],
+  "recommendedDecision": "请指示。",
+  "raisedBy": "executor",
+  "raisedAt": "2026-11-16T02:10:00+08:00"
+}

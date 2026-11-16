@@ -1,0 +1,22 @@
+{
+  "toolId": "TOOL-READ-WORKSPACE",
+  "category": "workspace-read",
+  "description": "读取工作区内文件内容，不修改状态",
+  "sideEffect": "read-only",
+  "allowedRoles": ["orchestrator", "executor", "reviewer"],
+  "resources": ["schemas", "templates", "docs"],
+  "inputs": {
+    "description": "读取路径列表",
+    "params": [{"name": "paths", "type": "string[]", "required": true, "description": "相对仓库根的路径"}]
+  },
+  "outputs": {
+    "description": "返回文件内容",
+    "result": "对象数组：path / size / content",
+    "errors": ["文件不存在", "内容为空"]
+  },
+  "audit": {
+    "actorRef": "executor",
+    "correlationId": "EX-201",
+    "recordedAt": "2026-11-16T01:26:00+08:00"
+  }
+}

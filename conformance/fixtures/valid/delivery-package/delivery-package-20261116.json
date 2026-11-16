@@ -1,0 +1,32 @@
+{
+  "packageId": "PKG-20261116",
+  "cycle": {
+    "startedAt": "2026-11-16T01:00:00+08:00",
+    "endedAt": "2026-11-16T07:30:00+08:00",
+    "mode": "human-on-the-loop",
+    "queueSize": 2,
+    "stopReason": "queue-empty"
+  },
+  "counts": {"passed": 1, "conditionalPass": 0, "rejected": 0, "failed": 0, "deadLettered": 0},
+  "tasks": [
+    {
+      "taskId": "EX-201",
+      "contextId": "demo-context",
+      "type": "documentation",
+      "finalStatus": "completed",
+      "reviewVerdict": "passed",
+      "artifactRefs": {
+        "taskSheet": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md",
+        "deliveryRecord": "conformance/fixtures/valid/receipt/receipt-EX-201.json",
+        "reply": null
+      },
+      "repairCount": 0
+    }
+  ],
+  "deadLetters": [],
+  "leftovers": {"backlogItems": [], "openQuestions": [], "manualReviewList": []},
+  "pendingApprovals": [],
+  "queueSnapshot": [
+    {"taskId": "EX-202", "status": "input-required", "pointer": "conformance/fixtures/valid/state/index.json"}
+  ]
+}

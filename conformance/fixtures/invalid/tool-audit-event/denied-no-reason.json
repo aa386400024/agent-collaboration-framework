@@ -1,0 +1,14 @@
+{
+  "eventId": "AUD-9001",
+  "actorRef": "executor",
+  "correlationId": "EX-306",
+  "taskId": "EX-306",
+  "toolId": "TOOL-WRITE-WORKSPACE",
+  "category": "workspace-write",
+  "sideEffect": "sensitive",
+  "resources": ["docs"],
+  "result": "denied",
+  "reason": null,
+  "approvalId": null,
+  "recordedAt": "2026-11-16T04:00:00+08:00"
+}

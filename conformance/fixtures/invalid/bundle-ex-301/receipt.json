@@ -1,0 +1,28 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-301",
+  "contextId": "ctx-B",
+  "type": "documentation",
+  "baselineRef": null,
+  "finalStatus": "completed",
+  "changedFiles": {"added": [], "modified": [], "deleted": [], "deletionChecks": []},
+  "artifactRefs": {"taskSheet": "conformance/fixtures/invalid/bundle-ex-301/task-sheet.md", "deliveryRecord": "conformance/fixtures/invalid/bundle-ex-301/task-sheet.md", "reply": null},
+  "gateResults": [
+    {"command": "python conformance/run.py", "exitCode": 0, "errors": 0, "warnings": 0}
+  ],
+  "reproNotes": "回执归组标识与任务单不同。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [{"item": "三方一致", "result": "fail"}],
+  "fieldAlignment": {"result": "misaligned", "note": "contextId 不一致"},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "标识不一致却判通过。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

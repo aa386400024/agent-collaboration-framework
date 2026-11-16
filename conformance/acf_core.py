@@ -1,0 +1,230 @@
+"""ACF 契约核心：路径、加载器、schema 注册表、事实装载。
+
+被 conformance.run / checks / state_projection / rebuild_index 共用。
+只做加载与注册，不做判定；判定在 checks.py。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# 契约名 → schema 相对路径
+SCHEMA_FILES: dict[str, str] = {
+    "task-sheet": "schemas/task-sheet.schema.json",
+    "task-state-index": "schemas/task-state-index.schema.json",
+    "state-event": "schemas/state-event.schema.json",
+    "receipt": "schemas/receipt.schema.json",
+    "escalation": "schemas/escalation.schema.json",
+    "approval": "schemas/approval.schema.json",
+    "delivery-package": "schemas/delivery-package.schema.json",
+    "tool-contract": "schemas/tool-contract.schema.json",
+    "tool-audit-event": "schemas/tool-audit-event.schema.json",
+    "agent-card": "schemas/agent-card.schema.json",
+    "review-handover": "schemas/review-handover.schema.json",
+    "protocol-view": "schemas/protocol-view.schema.json",
+}
+
+# 契约名 → 护栏编号（用于错误码前缀）
+SCHEMA_CODES: dict[str, str] = {
+    "task-sheet": "V1",
+    "task-state-index": "V2",
+    "state-event": "V2",
+    "tool-contract": "V6",
+}
+
+DEFAULT_SCHEMA_CODE = "V7"
+
+# 目录名 → 契约名（fixtures 子目录以契约名命名）
+FIXTURE_SCHEMA_BY_DIR: dict[str, str] = {
+    "task-sheet": "task-sheet",
+    "receipt": "receipt",
+    "escalation": "escalation",
+    "approval": "approval",
+    "delivery-package": "delivery-package",
+    "tool-contract": "tool-contract",
+    "tool-audit-event": "tool-audit-event",
+    "agent-card": "agent-card",
+    "review-handover": "review-handover",
+    "protocol-view": "protocol-view",
+    "state": "task-state-index",
+    "state-event": "state-event",
+}
+
+
+def rel(path: Path) -> str:
+    return path.resolve().relative_to(ROOT).as_posix()
+
+
+def load_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
+
+
+def load_frontmatter(path: Path) -> tuple[dict[str, Any], str]:
+    """解析 Markdown 的 YAML frontmatter；无 frontmatter 视为空元数据。"""
+    text = path.read_text(encoding="utf-8")
+    m = FRONTMATTER_RE.match(text)
+    if not m:
+        return {}, text
+    meta = yaml.safe_load(m.group(1)) or {}
+    if not isinstance(meta, dict):
+        raise ValueError(f"{rel(path)} frontmatter 必须是映射")
+    return meta, text[m.end():]
+
+
+def load_journal(path: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{rel(path)}:{i} 非法 JSON 行：{exc}") from exc
+        if not isinstance(obj, dict):
+            raise ValueError(f"{rel(path)}:{i} 事件必须是对象")
+        events.append(obj)
+    return events
+
+
+@dataclass
+class Registry:
+    schemas: dict[str, dict[str, Any]]
+    validators: dict[str, Draft202012Validator]
+    by_id: dict[str, str]
+    enums: dict[str, Any]
+    versions: dict[str, Any]
+
+    @classmethod
+    def load(cls) -> "Registry":
+        schemas: dict[str, dict[str, Any]] = {}
+        validators: dict[str, Draft202012Validator] = {}
+        by_id: dict[str, str] = {}
+        for name, path in SCHEMA_FILES.items():
+            data = load_json(ROOT / path)
+            Draft202012Validator.check_schema(data)
+            schemas[name] = data
+            validators[name] = Draft202012Validator(data, format_checker=FormatChecker())
+            by_id[data["$id"]] = name
+        enums = load_json(ROOT / "schemas/contract-enums.json")
+        versions = load_json(ROOT / "schemas/versions.json")
+        return cls(schemas, validators, by_id, enums, versions)
+
+    def contract_of_ref(self, ref: str | None) -> str | None:
+        if not ref:
+            return None
+        return self.by_id.get(ref)
+
+    def validate(self, contract: str, instance: Any) -> list[str]:
+        """返回错误消息列表（路径 + 说明），已排序以稳定输出。"""
+        validator = self.validators[contract]
+        errors = sorted(validator.iter_errors(instance), key=lambda e: list(e.path))
+        out = []
+        for err in errors:
+            path = "/".join(str(p) for p in err.path) or "<root>"
+            out.append(f"{path}: {err.message}")
+        return out
+
+
+@dataclass
+class Facts:
+    """一组待验事实：同一 fixture 或同一有效语料内的所有对象。"""
+
+    sheets: list[dict[str, Any]] = field(default_factory=list)
+    receipts: list[dict[str, Any]] = field(default_factory=list)
+    indexes: list[dict[str, Any]] = field(default_factory=list)
+    journals: list[tuple[str, list[dict[str, Any]]]] = field(default_factory=list)
+    escalations: list[dict[str, Any]] = field(default_factory=list)
+    approvals: list[dict[str, Any]] = field(default_factory=list)
+    packages: list[dict[str, Any]] = field(default_factory=list)
+    audits: list[dict[str, Any]] = field(default_factory=list)
+    protocol_views: list[dict[str, Any]] = field(default_factory=list)
+
+    def merge(self, other: "Facts") -> "Facts":
+        return Facts(
+            sheets=self.sheets + other.sheets,
+            receipts=self.receipts + other.receipts,
+            indexes=self.indexes + other.indexes,
+            journals=self.journals + other.journals,
+            escalations=self.escalations + other.escalations,
+            approvals=self.approvals + other.approvals,
+            packages=self.packages + other.packages,
+            audits=self.audits + other.audits,
+            protocol_views=self.protocol_views + other.protocol_views,
+        )
+
+
+def facts_from_dir(path: Path, registry: Registry) -> Facts:
+    """把一个目录（或单文件）内可识别对象装进 Facts。
+
+    - *.json：按目录名推断契约，或按 $id/contractRef 反查；
+    - *.jsonl：事件日志；
+    - *.md：frontmatter 作为任务单/回执人读载体（仅取元数据）。
+    """
+    facts = Facts()
+    files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
+    for f in files:
+        suffix = f.suffix.lower()
+        try:
+            if suffix == ".jsonl":
+                facts.journals.append((rel(f), load_journal(f)))
+                continue
+            if suffix == ".md":
+                meta, _ = load_frontmatter(f)
+                if meta:
+                    _attach(facts, _guess_contract(f, meta, registry), meta)
+                continue
+            if suffix == ".json":
+                data = load_json(f)
+                contract = _guess_contract(f, data, registry)
+                if contract == "task-state-index" and "tasks" in data:
+                    facts.indexes.append(data)
+                else:
+                    _attach(facts, contract, data)
+        except Exception:
+            # 加载失败由具体检查项报告，此处不吞掉结构性问题
+            raise
+    return facts
+
+
+def _guess_contract(path: Path, data: dict[str, Any], registry: Registry) -> str:
+    for key in ("contractRef", "schemaRef", "$id"):
+        value = data.get(key)
+        if isinstance(value, str):
+            name = registry.contract_of_ref(value)
+            if name:
+                return name
+    for parent in path.parents:
+        if parent.name in FIXTURE_SCHEMA_BY_DIR:
+            return FIXTURE_SCHEMA_BY_DIR[parent.name]
+        if parent == ROOT:
+            break
+    raise ValueError(f"无法推断 {rel(path)} 的契约类型")
+
+
+def _attach(facts: Facts, contract: str, data: dict[str, Any]) -> None:
+    mapping = {
+        "task-sheet": "sheets",
+        "receipt": "receipts",
+        "escalation": "escalations",
+        "approval": "approvals",
+        "delivery-package": "packages",
+        "tool-audit-event": "audits",
+        "protocol-view": "protocol_views",
+        "task-state-index": "indexes",
+    }
+    attr = mapping.get(contract)
+    if attr is None:
+        return
+    getattr(facts, attr).append(data)

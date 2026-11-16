@@ -1,0 +1,121 @@
+{
+  "version": "1.1.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
+  "projection": {
+    "journalPointer": "conformance/fixtures/valid/state-plane/journal.jsonl",
+    "lastEventSeq": 11,
+    "rebuiltAt": null
+  },
+  "tasks": [
+    {
+      "taskId": "EX-201",
+      "status": "completed",
+      "history": [
+        {
+          "at": "2026-11-16T01:00:00+08:00",
+          "from": "backlog",
+          "to": "backlog",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-11-16T01:20:00+08:00",
+          "from": "backlog",
+          "to": "ready",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-11-16T01:25:00+08:00",
+          "from": "ready",
+          "to": "submitted",
+          "by": "orchestrator",
+          "reason": "派发"
+        },
+        {
+          "at": "2026-11-16T01:26:00+08:00",
+          "from": "submitted",
+          "to": "working",
+          "by": "executor",
+          "reason": "领取"
+        },
+        {
+          "at": "2026-11-16T02:40:00+08:00",
+          "from": "working",
+          "to": "submitted",
+          "by": "executor",
+          "reason": "交付"
+        },
+        {
+          "at": "2026-11-16T03:00:00+08:00",
+          "from": "submitted",
+          "to": "completed",
+          "by": "reviewer",
+          "reason": "验收通过"
+        }
+      ],
+      "contextId": "demo-context",
+      "type": "documentation",
+      "title": "示例任务：冻结任务单字段",
+      "baselineRef": "<baseline-ref>",
+      "createdAt": "2026-11-16T01:00:00+08:00",
+      "agent": "executor",
+      "claimedAt": "2026-11-16T01:25:00+08:00",
+      "verdict": {
+        "result": "passed",
+        "rationale": "五类核对全清",
+        "failureReasonCode": null
+      }
+    },
+    {
+      "taskId": "EX-202",
+      "status": "input-required",
+      "history": [
+        {
+          "at": "2026-11-16T01:10:00+08:00",
+          "from": "backlog",
+          "to": "backlog",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-11-16T01:30:00+08:00",
+          "from": "backlog",
+          "to": "ready",
+          "by": "orchestrator"
+        },
+        {
+          "at": "2026-11-16T01:35:00+08:00",
+          "from": "ready",
+          "to": "submitted",
+          "by": "orchestrator",
+          "reason": "派发"
+        },
+        {
+          "at": "2026-11-16T01:36:00+08:00",
+          "from": "submitted",
+          "to": "working",
+          "by": "executor",
+          "reason": "领取"
+        },
+        {
+          "at": "2026-11-16T02:10:00+08:00",
+          "from": "working",
+          "to": "input-required",
+          "by": "executor",
+          "reason": "策略锚点无法解析"
+        }
+      ],
+      "contextId": "demo-context",
+      "type": "implementation",
+      "title": "示例任务：执行到一半需要补充输入",
+      "baselineRef": "<baseline-ref>",
+      "dependsOn": [
+        "EX-201"
+      ],
+      "createdAt": "2026-11-16T01:10:00+08:00",
+      "agent": "executor",
+      "claimedAt": "2026-11-16T01:35:00+08:00",
+      "waitingOn": "策略锚点编号待确认",
+      "triggerReason": "任务单的 policyRefs 指向的规则编号在策略库中不存在"
+    }
+  ],
+  "archivedTasks": []
+}

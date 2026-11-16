@@ -1,0 +1,742 @@
+"""全部静态检查与不变量实现。每个函数只报问题，不打印、不退出。
+
+错误码（与 docs/tools.md §8 一一对应）：
+  V1 任务单契约校验      V2 状态平面契约校验    V3 工件指针存在性
+  V4 相对链接可达        V5 编码一致性          V6 工具契约校验
+  V7 其余契约校验        V8 不变量              V9 模板↔schema 漂移
+  V10 README 索引覆盖    V11 CHANGELOG 同步      V12 版本三轴一致
+  V13 事件日志重放幂等   V14 枚举镜像一致
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from . import state_projection
+from .acf_core import (
+    DEFAULT_SCHEMA_CODE,
+    ROOT,
+    SCHEMA_CODES,
+    SCHEMA_FILES,
+    Facts,
+    Registry,
+    load_frontmatter,
+    load_json,
+    rel,
+)
+
+
+@dataclass
+class Report:
+    failures: list[tuple[str, str]] = field(default_factory=list)
+    checks: int = 0
+
+    def check(self, code: str, ok: bool, message: str) -> bool:
+        self.checks += 1
+        if not ok:
+            self.failures.append((code, message))
+        return ok
+
+    def fail(self, code: str, message: str) -> None:
+        self.checks += 1
+        self.failures.append((code, message))
+
+
+TEXT_SUFFIXES = {".md", ".json", ".jsonl", ".yaml", ".yml", ".py", ".txt"}
+VALID_EXAMPLE_CONTRACTS = {
+    "task-sheet",
+    "task-state-index",
+    "state-event",
+    "receipt",
+    "escalation",
+    "approval",
+    "delivery-package",
+    "tool-contract",
+    "tool-audit-event",
+    "agent-card",
+    "review-handover",
+    "protocol-view",
+}
+
+
+# ---------------------------------------------------------------- 契约与样例
+
+
+def check_schemas(reg: Registry, rep: Report) -> None:
+    for name, doc in reg.schemas.items():
+        code = "V1" if name == "task-sheet" else "V2" if "state" in name else "V6" if name == "tool-contract" else "V7"
+        rep.check(code, doc.get("$id", "").startswith(f"urn:agent-collaboration-framework:schema:{name}:"), f"{name} 的 $id 与契约名不符：{doc.get('$id')}")
+        rep.check(code, "$schema" in doc and "2020-12" in doc["$schema"], f"{name} 的 $schema 必须为 Draft 2020-12")
+
+
+EXAMPLE_CONTRACTS: dict[str, str] = {
+    "example-task-state-index.json": "task-state-index",
+    "example-tool-contract.json": "tool-contract",
+    "example-tool-audit-record.json": "tool-audit-event",
+    "example-agent-card.json": "agent-card",
+    "example-review-handover.json": "review-handover",
+    "example-protocol-view.json": "protocol-view",
+    "example-receipt.json": "receipt",
+    "example-escalation.json": "escalation",
+    "example-approval.json": "approval",
+    "example-delivery-package.json": "delivery-package",
+    "example-state-event.json": "state-event",
+}
+
+
+def check_examples(reg: Registry, rep: Report) -> None:
+    for path in sorted((ROOT / "examples").glob("*.json")):
+        contract = EXAMPLE_CONTRACTS.get(path.name)
+        if contract is None:
+            rep.fail("V7", f"{rel(path)} 未在 conformance 的样例登记表中登记契约类型")
+            continue
+        code = SCHEMA_CODES.get(contract, DEFAULT_SCHEMA_CODE)
+        data = load_json(path)
+        ref = data.get("schemaRef") or data.get("contractRef")
+        if ref is not None and reg.contract_of_ref(ref) != contract:
+            rep.fail(code, f"{rel(path)} 的契约引用 {ref} 解析不到 {contract}")
+        for err in reg.validate(contract, data):
+            rep.fail(code, f"{rel(path)} 不满足 {contract}：{err}")
+    check_enum_pointers(reg, rep)
+
+
+def check_enum_pointers(reg: Registry, rep: Report) -> None:
+    """样例与 fixture 里出现的值必须能在 contract-enums 找到（防幻觉枚举值）。"""
+    enums = reg.enums
+    pv = ROOT / "examples/example-protocol-view.json"
+    if not pv.exists():
+        rep.fail("V7", "缺 example-protocol-view.json")
+        return
+    data = load_json(pv)
+    status_map = data.get("statusMap", {})
+    keys = set(status_map)
+    rep.check("V7", keys == set(enums["taskStatuses"]), f"协议视图 statusMap 键集必须等于 taskStatuses，实为 {sorted(keys)}")
+    for key, value in status_map.items():
+        rep.check("V7", value == enums["statusMap"].get(key), f"statusMap[{key}] 与真相源不符：{value} != {enums['statusMap'].get(key)}")
+
+
+# ---------------------------------------------------------------- 枚举镜像
+
+
+def _get(doc: Any, dotted: str) -> Any:
+    node = doc
+    for part in dotted.split("."):
+        if isinstance(node, dict):
+            node = node.get(part)
+        elif isinstance(node, list):
+            try:
+                node = node[int(part)]
+            except (ValueError, IndexError):
+                return None
+        else:
+            return None
+    return node
+
+
+MIRRORS: list[tuple[str, list[tuple[str, str]]]] = [
+    ("taskTypes", [
+        ("task-sheet", "$defs.taskType.enum"),
+        ("receipt", "properties.type.enum"),
+        ("protocol-view", "properties.tasks.items.properties.type.enum"),
+        ("delivery-package", "properties.tasks.items.properties.type.enum"),
+    ]),
+    ("taskStatuses", [
+        ("task-sheet", "$defs.taskStatus.enum"),
+        ("task-state-index", "$defs.taskStatus.enum"),
+        ("state-event", "properties.from.enum"),
+        ("state-event", "properties.to.enum"),
+        ("escalation", "properties.currentStatus.enum"),
+        ("protocol-view", "properties.tasks.items.properties.status.properties.framework.enum"),
+        ("delivery-package", "properties.queueSnapshot.items.properties.status.enum"),
+    ]),
+    ("terminalStatuses", [
+        ("task-state-index", "$defs.terminalStatus.enum"),
+        ("task-state-index", "$defs.archivedTask.properties.status.$ref"),
+        ("receipt", "properties.finalStatus.enum"),
+        ("delivery-package", "properties.tasks.items.properties.finalStatus.enum"),
+    ]),
+    ("roles", [
+        ("task-sheet", "$defs.role.enum"),
+        ("agent-card", "$defs.role.enum"),
+        ("protocol-view", "properties.tasks.items.properties.agentRole.enum"),
+    ]),
+    ("sideEffects", [
+        ("tool-contract", "$defs.sideEffect.enum"),
+        ("tool-audit-event", "properties.sideEffect.enum"),
+    ]),
+    ("artifactKinds", [("task-sheet", "$defs.artifactKind.enum")]),
+    ("availabilities", [("agent-card", "$defs.availability.enum")]),
+    ("toolCategories", [
+        ("tool-contract", "$defs.toolCategory.enum"),
+        ("tool-audit-event", "properties.category.enum"),
+    ]),
+    ("failureReasonCodes", [
+        ("task-state-index", "$defs.failureReasonCode.enum"),
+        ("receipt", "properties.failureReasonCode.enum"),
+    ]),
+    ("failureClasses", []),
+    ("eventTypes", [("state-event", "properties.type.enum")]),
+    ("approvalNodes", [
+        ("approval", "properties.node.enum"),
+        ("delivery-package", "properties.pendingApprovals.items.properties.node.enum"),
+    ]),
+    ("approvalDecisions", [("approval", "properties.decision.enum")]),
+    ("reviewVerdicts", [
+        ("task-state-index", "$defs.taskRecord.properties.verdict.oneOf.0.properties.result.enum"),
+        ("receipt", "properties.reviewVerdict.enum"),
+        ("delivery-package", "properties.tasks.items.properties.reviewVerdict.enum"),
+    ]),
+]
+
+
+def check_enums(reg: Registry, rep: Report) -> None:
+    enums = reg.enums
+    for key, targets in MIRRORS:
+        canonical = enums.get(key)
+        if canonical is None:
+            rep.fail("V14", f"contract-enums 缺真相源键 {key}")
+            continue
+        for contract, path in targets:
+            actual = _get(reg.schemas[contract], path)
+            if isinstance(actual, str) and actual.startswith("#"):
+                actual = _resolve_local_ref(reg.schemas[contract], actual)
+                if isinstance(actual, dict):
+                    actual = actual.get("enum", actual.get("type"))
+                    if actual == "string":
+                        continue
+            if actual is None:
+                rep.fail("V14", f"{contract} 的 {path} 不存在，无法镜像 {key}")
+                continue
+            if contract in {"receipt", "delivery-package"} and key in ("failureReasonCodes", "reviewVerdicts"):
+                actual = [v for v in actual if v is not None]
+            if sorted(actual) != sorted(canonical):
+                rep.fail("V14", f"{contract}.{path} 与 contract-enums.{key} 不一致：多 {sorted(set(actual) - set(canonical))} 少 {sorted(set(canonical) - set(actual))}")
+            else:
+                rep.check("V14", True, f"{contract}.{path} 与 {key} 一致")
+
+    # 非可派发角色不得出现在任何可派发枚举
+    for role in enums.get("nonRoutableRoles", []):
+        for contract in ("task-sheet", "agent-card", "protocol-view"):
+            doc = reg.schemas[contract]
+            for path in ("$defs.role.enum", "properties.role.enum", "properties.tasks.items.properties.agentRole.enum"):
+                got = _get(doc, path)
+                if isinstance(got, list):
+                    rep.check("V14", role not in got, f"{contract}.{path} 不得包含非可派发角色 {role}")
+
+    # taskIdPattern / contractRefPattern 全仓一致
+    id_pattern = enums["taskIdPattern"]
+    for contract in ("task-sheet", "task-state-index", "state-event", "receipt", "escalation", "approval", "delivery-package", "protocol-view"):
+        doc = reg.schemas[contract]
+        found = _collect_patterns(doc)
+        rep.check("V14", id_pattern in found, f"{contract} 的 taskId 模式与 contract-enums.taskIdPattern 不一致")
+    ref_pattern = enums["contractRefPattern"]
+    for contract, path in (("task-sheet", "$defs.contractRef.pattern"), ("receipt", "properties.contractRef.pattern"), ("protocol-view", "properties.contractRef.pattern")):
+        rep.check("V14", _get(reg.schemas[contract], path) == ref_pattern, f"{contract} 的 contractRef 模式与真相源不一致")
+
+    # transitions 表自身健全：键集等于状态集，值域合法，冻结态与终态为空出边
+    transitions = enums.get("transitions", {})
+    rep.check("V14", set(transitions) == set(enums["taskStatuses"]), f"transitions 键集必须等于 taskStatuses，实为 {sorted(transitions)}")
+    for src, dsts in transitions.items():
+        rep.check("V14", set(dsts) <= set(enums["taskStatuses"]), f"transitions[{src}] 含未知状态：{sorted(set(dsts) - set(enums['taskStatuses']))}")
+    for terminal in enums["terminalStatuses"] + enums.get("frozenStatuses", []):
+        rep.check("V14", transitions.get(terminal) == [], f"{terminal} 必须是空出边状态")
+    rep.check("V14", "auth-required" in enums.get("frozenStatuses", []), "auth-required 必须在 frozenStatuses 中")
+    rep.check("V14", "auth-required" in enums["terminalStatuses"] or transitions.get("auth-required") == [], "auth-required 不得有出边")
+    rep.check("V14", set(enums.get("statusMap", {})) == set(enums["taskStatuses"]), "statusMap 键集必须等于 taskStatuses")
+    for src, dsts in transitions.items():
+        rep.check("V14", all((src, to) in {(s, t) for s, ts in transitions.items() for t in ts} for to in dsts), "transitions 自洽")
+
+
+def _resolve_local_ref(doc: Any, ref: str) -> Any:
+    node = doc
+    for part in ref.lstrip("#/").split("/"):
+        node = node[part]
+    return node
+
+
+def _collect_patterns(node: Any) -> list[str]:
+    found: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "pattern" and isinstance(value, str):
+                found.append(value)
+            else:
+                found.extend(_collect_patterns(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(_collect_patterns(item))
+    return found
+
+
+# ---------------------------------------------------------------- 模板漂移
+
+
+TEMPLATE_TARGETS: list[tuple[str, str, bool]] = [
+    ("templates/task-sheet.template.md", "task-sheet", True),
+    ("templates/tool.template.md", "tool-contract", True),
+    ("templates/agent-card.template.md", "agent-card", True),
+    ("templates/review.template.md", "review-handover", True),
+    # 人读视图：机读本体是 receipt.json，模板只允许放指针字段
+    ("templates/receipt.template.md", "receipt", False),
+]
+
+VIEW_ONLY_KEYS = {"receiptRef", "deliveryRecordRef", "sourceRef"}
+
+
+def check_templates(reg: Registry, rep: Report) -> None:
+    for relpath, contract, full in TEMPLATE_TARGETS:
+        path = ROOT / relpath
+        if not path.exists():
+            rep.fail("V9", f"缺模板 {relpath}")
+            continue
+        meta, _ = load_frontmatter(path)
+        schema_paths = _schema_paths(reg.schemas[contract], reg.schemas[contract])
+        keys = _instance_paths(meta)
+        if full:
+            for req in reg.schemas[contract].get("required", []):
+                rep.check("V9", req in keys, f"{relpath} 缺必填字段 {req}")
+            unknown = sorted(k for k in keys if k not in schema_paths and not k.endswith(".additionalProperties"))
+            rep.check("V9", not unknown, f"{relpath} 含 schema 未定义字段：{unknown}")
+        else:
+            unknown = sorted(k for k in keys if k not in schema_paths and k not in VIEW_ONLY_KEYS)
+            rep.check("V9", not unknown, f"{relpath} 含非指针字段：{unknown}")
+
+
+def _schema_paths(schema: Any, root: Any, prefix: str = "") -> set[str]:
+    out: set[str] = set()
+    if not isinstance(schema, dict):
+        return out
+    if "$ref" in schema:
+        try:
+            target = _resolve_local_ref(root, schema["$ref"])
+        except Exception:
+            return out
+        return _schema_paths(target, root, prefix)
+    for combinator in ("oneOf", "anyOf", "allOf"):
+        for branch in schema.get(combinator, []) if isinstance(schema.get(combinator), list) else []:
+            out |= _schema_paths(branch, root, prefix)
+    props = schema.get("properties")
+    if isinstance(props, dict):
+        for key, value in props.items():
+            out.add(prefix + key)
+            out |= _schema_paths(value, root, prefix + key + ".")
+    items = schema.get("items")
+    if isinstance(items, dict):
+        out |= _schema_paths(items, root, prefix)
+    return out
+
+
+def _instance_paths(obj: Any, prefix: str = "") -> set[str]:
+    out: set[str] = set()
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            out.add(prefix + key)
+            out |= _instance_paths(value, prefix + key + ".")
+    elif isinstance(obj, list):
+        for item in obj:
+            out |= _instance_paths(item, prefix)
+    return out
+
+
+# ---------------------------------------------------------------- 链接 / 编码
+
+
+LINK_RE = re.compile(r"\]\((?!http|https|mailto|#)([^)\s]+)")
+
+
+def check_links(reg: Registry, rep: Report) -> None:
+    for path in sorted(ROOT.rglob("*.md")):
+        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+            continue
+        text = path.read_text(encoding="utf-8")
+        for raw in LINK_RE.findall(text):
+            target = raw.split("#")[0].strip()
+            if not target or target.startswith("<"):
+                continue
+            resolved = (path.parent / target).resolve()
+            rep.check("V4", resolved.exists(), f"{rel(path)} 的链接目标不存在：{raw}")
+            if resolved.is_dir():
+                continue
+
+
+def check_encoding(reg: Registry, rep: Report) -> None:
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+            continue
+        raw = path.read_bytes()
+        rep.check("V5", not raw.startswith(b"\xef\xbb\xbf"), f"{rel(path)} 带 UTF-8 BOM")
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            rep.fail("V5", f"{rel(path)} 非 UTF-8：{exc}")
+            continue
+        rep.check("V5", b"\r\n" not in raw, f"{rel(path)} 含 CRLF 行尾")
+
+
+# ---------------------------------------------------------------- 工件指针
+
+
+def check_pointers(reg: Registry, rep: Report) -> None:
+    pointer_dirs = list((ROOT / "examples").glob("*.json"))
+    fixture_dir = ROOT / "conformance/fixtures"
+    if fixture_dir.exists():
+        pointer_dirs += [p for p in fixture_dir.rglob("*.json") if p.suffix == ".json"]
+    for path in pointer_dirs:
+        try:
+            data = load_json(path)
+        except Exception:
+            continue
+        for pointer in _collect_pointers(data):
+            resolved = (ROOT / pointer).resolve()
+            rep.check("V3", resolved.exists(), f"{rel(path)} 的工件指针不存在：{pointer}")
+
+
+def _collect_pointers(node: Any) -> list[str]:
+    out: list[str] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in {"taskSheet", "deliveryRecord", "reply"} and isinstance(value, str):
+                if not value.startswith("<"):
+                    out.append(value)
+            out.extend(_collect_pointers(value))
+    elif isinstance(node, list):
+        for item in node:
+            out.extend(_collect_pointers(item))
+    return out
+
+
+# ---------------------------------------------------------------- README 覆盖
+
+
+def check_readme(reg: Registry, rep: Report) -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    groups = {
+        "docs": sorted((ROOT / "docs").rglob("*.md")),
+        "schemas": sorted((ROOT / "schemas").glob("*.json")),
+        "templates": sorted((ROOT / "templates").glob("*")),
+        "examples": sorted((ROOT / "examples").glob("*.json")),
+        "conformance": [
+            ROOT / "conformance/run.py",
+            ROOT / "conformance/checks.py",
+            ROOT / "conformance/acf_core.py",
+            ROOT / "conformance/state_projection.py",
+            ROOT / "conformance/rebuild_index.py",
+            ROOT / "conformance/expected.json",
+        ],
+        "governance": [ROOT / "CONTRACTS.md", ROOT / "GLOSSARY.md", ROOT / "QUICKSTART.md", ROOT / "CODEOWNERS"],
+    }
+    for group, paths in groups.items():
+        for path in paths:
+            if not path.exists():
+                rep.fail("V10", f"{group} 清单里的文件不存在：{rel(path)}")
+                continue
+            name = path.name
+            rep.check("V10", name in readme, f"README 未收录 {rel(path)}")
+
+
+# ---------------------------------------------------------------- 版本三轴
+
+
+def check_versions(reg: Registry, rep: Report) -> None:
+    versions = reg.versions
+    declared = versions.get("contracts", {})
+    rep.check("V12", set(declared) == set(SCHEMA_FILES), f"versions.json 契约集合与 schemas 目录不一致：缺 {sorted(set(SCHEMA_FILES) - set(declared))} 多 {sorted(set(declared) - set(SCHEMA_FILES))}")
+    for name, entry in declared.items():
+        doc = reg.schemas.get(name)
+        if not doc:
+            continue
+        actual = doc["$id"].rsplit(":", 1)[-1]
+        rep.check("V12", actual == entry.get("version"), f"{name} 的 $id 版本 {actual} 与 versions.json {entry.get('version')} 不一致")
+        rep.check("V12", entry.get("path") == SCHEMA_FILES[name], f"versions.json 中 {name} 的 path 与 schemas 实际路径不一致")
+    framework = versions.get("framework", {})
+    rep.check("V12", bool(framework.get("version")), "versions.json 缺 framework.version")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    rep.check("V12", f"## [{framework.get('version')}]" in changelog, f"CHANGELOG 缺 framework {framework.get('version')} 条目")
+    enums_version = (versions.get("enums") or {}).get("version")
+    actual_enums = reg.enums.get("schemaVersion")
+    rep.check("V12", enums_version == actual_enums, f"contract-enums 的 schemaVersion {actual_enums} 与 versions.json {enums_version} 不一致")
+    compat = versions.get("compatibility", [])
+    rep.check("V12", len(compat) >= 1 and all({"range", "meaning"} <= set(item) for item in compat), "versions.json 的 compatibility 每条必须含 range 与 meaning")
+
+
+# ---------------------------------------------------------------- CHANGELOG 闸门
+
+
+def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None = None) -> None:
+    """V11：改动触及规范面时必须同时改 CHANGELOG。
+
+    两种取改动集的方式：
+      - 默认：读工作区 `git status --porcelain`（本地提交前用）
+      - base：读 `git diff --name-only <base>...HEAD`（CI 里对基线比对，避免干净 checkout 下恒真）
+    """
+    if not enabled:
+        return
+    import subprocess
+
+    if base:
+        cmd = ["git", "diff", "--name-only", f"{base}...HEAD"]
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        if proc.returncode != 0:
+            rep.fail("V11", f"git diff 基线 {base} 不可用：{proc.stderr.strip()}")
+            return
+        changed = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    else:
+        cmd = ["git", "status", "--porcelain"]
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        if proc.returncode != 0:
+            rep.fail("V11", f"git status 不可用：{proc.stderr.strip()}")
+            return
+        changed = []
+        for line in proc.stdout.splitlines():
+            if not line.strip():
+                continue
+            path = line[3:].strip()
+            if " -> " in path:  # 重命名条目取新路径
+                path = path.split(" -> ")[-1].strip()
+            changed.append(path)
+
+    governed = [p for p in changed if p.split("/")[0] in {"docs", "schemas", "templates", "examples", "adapters", "conformance"} or p in {"CODEOWNERS", "CONTRACTS.md", "GLOSSARY.md", "QUICKSTART.md"}]
+    has_entry = "CHANGELOG.md" in changed
+    rep.check("V11", not governed or has_entry, f"改动触及规范面但 CHANGELOG.md 未更新：{governed[:5]}")
+
+
+# ---------------------------------------------------------------- 不变量
+
+
+def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    enums = reg.enums
+    transitions = enums["transitions"]
+    terminals = set(enums["terminalStatuses"])
+
+    # INV-01 任务单必填字段非空
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        if not str(sheet.get("objective") or "").strip():
+            out.append(("INV-01", f"{tid} 缺 objective"))
+        if not sheet.get("successCriteria"):
+            out.append(("INV-01", f"{tid} 的 successCriteria 为空"))
+        scope_files = (sheet.get("scope") or {}).get("files") or []
+        if not scope_files and not sheet.get("exclusions"):
+            out.append(("INV-01", f"{tid} 既无 scope.files 也无 exclusions"))
+
+    for index in facts.indexes:
+        for task in index.get("tasks", []):
+            tid = task.get("taskId", "<无 taskId>")
+            status = task.get("status")
+            history = task.get("history") or []
+
+            # INV-02 状态词汇统一
+            if status not in transitions:
+                out.append(("INV-02", f"{tid} 的状态 {status} 不在 contract-enums.transitions 中"))
+
+            # INV-03 history 起点与末条一致
+            if history:
+                if history[0].get("from") != "backlog":
+                    out.append(("INV-03", f"{tid} 的首条迁移 from={history[0].get('from')}，应为 backlog"))
+                if history[-1].get("to") != status:
+                    out.append(("INV-03", f"{tid} 末条迁移 to={history[-1].get('to')} 与状态 {status} 不一致"))
+
+            # INV-04 终态闭合
+            verdict = task.get("verdict")
+            if status in terminals:
+                if status in {"completed", "rejected"}:
+                    if not isinstance(verdict, dict):
+                        out.append(("INV-04", f"{tid} 处于 {status} 但缺 verdict"))
+                    elif status == "completed" and verdict.get("result") not in {"passed", "conditional-pass"}:
+                        out.append(("INV-04", f"{tid} 状态 completed 但结论为 {verdict.get('result')}"))
+                    elif status == "rejected" and verdict.get("result") != "rejected":
+                        out.append(("INV-04", f"{tid} 状态 rejected 但结论为 {verdict.get('result')}"))
+
+            # INV-04b 历史长度即迁移数，不为空
+            if status != "backlog" and not history:
+                out.append(("INV-03", f"{tid} 处于 {status} 但无迁移历史"))
+
+            # INV-05 迁移合法 / INV-06 时间单调
+            last_at = ""
+            for entry in history:
+                src, dst = entry.get("from"), entry.get("to")
+                if src != dst and dst not in transitions.get(src, []):
+                    out.append(("INV-05", f"{tid} 非法迁移 {src} -> {dst}"))
+                at = str(entry.get("at") or "")
+                if last_at and at < last_at:
+                    out.append(("INV-06", f"{tid} 历史时间倒退：{last_at} -> {at}"))
+                last_at = at
+
+            # INV-07 裸中断
+            if status == "input-required":
+                if not str(task.get("waitingOn") or "").strip():
+                    out.append(("INV-07", f"{tid} 处于 input-required 但缺 waitingOn"))
+                if not str(task.get("triggerReason") or "").strip():
+                    out.append(("INV-07", f"{tid} 处于 input-required 但缺 triggerReason"))
+
+            # INV-08 死信隔离
+            if task.get("deadLetter"):
+                if status not in terminals:
+                    out.append(("INV-08", f"{tid} 已标记死信但状态 {status} 不是终态"))
+                if not str(task.get("deadLetterReason") or "").strip():
+                    out.append(("INV-08", f"{tid} 已标记死信但缺 deadLetterReason"))
+            elif task.get("deadLetterReason"):
+                out.append(("INV-08", f"{tid} 有 deadLetterReason 但 deadLetter 未置真"))
+
+        # INV-09 依赖无环
+        graph = {t.get("taskId"): list(t.get("dependsOn") or []) for t in index.get("tasks", [])}
+        for tid, deps in graph.items():
+            if _reaches(graph, tid, tid):
+                out.append(("INV-09", f"{tid} 的 dependsOn 成环"))
+
+        # INV-10 归档只收终态且无运行态字段
+        runtime_keys = {"agent", "verdict", "history", "waitingOn", "triggerReason", "claimedAt", "deadline", "deadLetter", "deadLetterReason"}
+        for entry in index.get("archivedTasks", []):
+            tid = entry.get("taskId", "<无 taskId>")
+            if entry.get("status") not in terminals:
+                out.append(("INV-10", f"{tid} 以非终态 {entry.get('status')} 归档"))
+            extra = sorted(runtime_keys & set(entry))
+            if extra:
+                out.append(("INV-10", f"{tid} 归档残留运行态字段：{extra}"))
+
+    # INV-11 回执与任务单/索引三方一致
+    index_by_task: dict[str, dict[str, Any]] = {}
+    for index in facts.indexes:
+        for task in index.get("tasks", []):
+            index_by_task[task.get("taskId")] = task
+    for receipt in facts.receipts:
+        tid = receipt.get("taskId")
+        sheet = next((s for s in facts.sheets if s.get("taskId") == tid), None)
+        if sheet is not None:
+            for key in ("contextId", "type"):
+                if sheet.get(key) != receipt.get(key):
+                    out.append(("INV-11", f"{tid} 的 {key} 在任务单与回执不一致：{sheet.get(key)} != {receipt.get(key)}"))
+            if _norm_baseline(sheet.get("baselineRef")) != _norm_baseline(receipt.get("baselineRef")):
+                out.append(("INV-11", f"{tid} 的 baselineRef 在任务单与回执不一致"))
+        record = index_by_task.get(tid)
+        if record is not None:
+            if record.get("status") != receipt.get("finalStatus") and record.get("status") not in terminals:
+                out.append(("INV-11", f"{tid} 索引状态 {record.get('status')} 与回执 finalStatus {receipt.get('finalStatus')} 不一致"))
+            if record.get("contextId") and record.get("contextId") != receipt.get("contextId"):
+                out.append(("INV-11", f"{tid} 的 contextId 在索引与回执不一致"))
+
+        # INV-12 证据无占位
+        for gate in receipt.get("gateResults", []):
+            command = str(gate.get("command") or "")
+            if not command.strip() or "<" in command or "todo" in command.lower() or "待" in command:
+                out.append(("INV-12", f"{tid} 的门禁证据是占位：{command!r}"))
+
+        # INV-13 结论与范围一致
+        if receipt.get("reviewVerdict") == "passed":
+            if receipt.get("scopeCheck") != "in-scope":
+                out.append(("INV-13", f"{tid} 结论 passed 但 scopeCheck={receipt.get('scopeCheck')}"))
+            if receipt.get("parallelArtifactsExcluded") is not True:
+                out.append(("INV-13", f"{tid} 结论 passed 但未声明并行产物已排除"))
+            if receipt.get("noOutscopeRefactor") is not True:
+                out.append(("INV-13", f"{tid} 结论 passed 但未声明无相邻重构"))
+
+        # INV-14 终态必有原因
+        terminal = receipt.get("finalStatus")
+        if terminal in {"failed", "rejected"} and not receipt.get("failureReasonCode"):
+            out.append(("INV-14", f"{tid} 终态 {terminal} 但缺 failureReasonCode"))
+        if terminal == "canceled" and not str(receipt.get("cancellationReason") or "").strip():
+            out.append(("INV-14", f"{tid} 终态 canceled 但缺 cancellationReason"))
+
+    # INV-15 / INV-16 日志 → 投影
+    for pointer, events in facts.journals:
+        seqs = [e.get("eventSeq") for e in events]
+        if len(set(seqs)) != len(seqs):
+            out.append(("INV-16", f"{pointer} 的 eventSeq 重复"))
+        ids = [e.get("eventId") for e in events]
+        if len(set(ids)) != len(ids):
+            out.append(("INV-16", f"{pointer} 的 eventId 重复"))
+        keys = [e.get("idempotencyKey") for e in events]
+        if len(set(keys)) != len(keys):
+            out.append(("INV-16", f"{pointer} 的 idempotencyKey 重复"))
+        if [s for s in seqs if isinstance(s, int)] != sorted(s for s in seqs if isinstance(s, int)):
+            out.append(("INV-16", f"{pointer} 的事件未按 eventSeq 单调递增"))
+        if any(not isinstance(s, int) for s in seqs):
+            out.append(("INV-16", f"{pointer} 含非整数 eventSeq"))
+        for index in facts.indexes:
+            projection = index.get("projection")
+            if not isinstance(projection, dict):
+                continue
+            if projection.get("journalPointer") != pointer:
+                continue
+            last = max([s for s in seqs if isinstance(s, int)], default=0)
+            if projection.get("lastEventSeq") != last:
+                out.append(("INV-15", f"索引 lastEventSeq={projection.get('lastEventSeq')} 与日志末条 {last} 不一致"))
+            try:
+                rebuilt = state_projection.normalize(state_projection.project(events, pointer))
+            except state_projection.ProjectionError as exc:
+                out.append(("INV-15", f"{pointer} 无法投影：{exc}"))
+                continue
+            if state_projection.normalize(index) != rebuilt:
+                out.append(("INV-15", "索引与日志重新投影结果不一致（索引被手改或投影器漂移）"))
+
+    # 升级/审批/交付包的跨字段一致性（归入 INV-07 家族：中断必须可决断）
+    for escalation in facts.escalations:
+        tid = escalation.get("taskId")
+        if len(escalation.get("options") or []) < 2:
+            out.append(("INV-07", f"{tid} 的升级消息少于两个可选方案"))
+        if not str(escalation.get("waitingOn") or "").strip():
+            out.append(("INV-07", f"{tid} 的升级消息缺 waitingOn"))
+    for approval in facts.approvals:
+        if approval.get("decision") == "approved-with-conditions" and not approval.get("conditions"):
+            out.append(("INV-14", f"{approval.get('approvalId')} 附条件通过但未写条件"))
+        if approval.get("node") == "sensitive-action" and not approval.get("scope"):
+            out.append(("INV-14", f"{approval.get('approvalId')} 敏感动作审批缺生效范围"))
+
+    return out
+
+
+def _norm_baseline(value: Any) -> Any:
+    return None if value in (None, "", "null") else value
+
+
+def _reaches(graph: dict[str, list[str]], start: str, target: str) -> bool:
+    stack = list(graph.get(start, []))
+    seen = set()
+    while stack:
+        node = stack.pop()
+        if node == target:
+            return True
+        if node in seen:
+            continue
+        seen.add(node)
+        stack.extend(graph.get(node, []))
+    return False
+
+
+CheckFn = Callable[[Registry, Report], None]
+
+STATIC_CHECKS: list[tuple[str, CheckFn]] = [
+    ("契约 $id 与声明一致", check_schemas),
+    ("样例契约校验", check_examples),
+    ("枚举镜像一致", check_enums),
+    ("模板↔schema 漂移", check_templates),
+    ("工件指针存在", check_pointers),
+    ("相对链接可达", check_links),
+    ("编码一致性", check_encoding),
+    ("README 索引覆盖", check_readme),
+    ("版本三轴一致", check_versions),
+    ("样例枚举值采信真相源", check_enum_pointers),
+]
+
+
+def load_fixture_facts(path: Path, registry: Registry) -> Facts:
+    from .acf_core import facts_from_dir
+
+    return facts_from_dir(path, registry)
+
+
+def fixture_contract(path: Path) -> str | None:
+    for parent in path.parents:
+        if parent.name in {"valid", "invalid"}:
+            continue
+        if parent.parent.name in {"valid", "invalid"}:
+            from .acf_core import FIXTURE_SCHEMA_BY_DIR
+
+            return FIXTURE_SCHEMA_BY_DIR.get(parent.name)
+    return None

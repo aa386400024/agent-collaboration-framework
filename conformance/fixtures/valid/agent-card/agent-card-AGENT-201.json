@@ -1,0 +1,14 @@
+{
+  "agentId": "AGENT-201",
+  "role": "executor",
+  "skills": ["implementation", "gate-evidence"],
+  "tools": ["workspace-read", "workspace-write", "gate-execution"],
+  "resources": ["schemas", "templates"],
+  "limits": {
+    "canDo": ["按切片实现改动"],
+    "cannotDo": ["扩大切片范围"],
+    "requiresApproval": ["对外发布"]
+  },
+  "availability": "available",
+  "note": "示例代理；不得同时担任同一任务的执行者与验收者。"
+}

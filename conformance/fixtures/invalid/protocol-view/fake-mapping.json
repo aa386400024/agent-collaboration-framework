@@ -1,0 +1,16 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:protocol-view:1.0.0",
+  "tasks": [],
+  "statusMap": {
+    "backlog": "DRAFT",
+    "ready": "QUEUED",
+    "submitted": "SUBMITTED",
+    "working": "WORKING",
+    "input-required": "INPUT_REQUIRED",
+    "completed": "COMPLETED",
+    "failed": "FAILED",
+    "canceled": "CANCELED",
+    "rejected": "REJECTED"
+  },
+  "groupIds": ["demo-context"]
+}

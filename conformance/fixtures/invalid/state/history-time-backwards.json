@@ -1,0 +1,15 @@
+{
+  "version": "1.1.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
+  "tasks": [
+    {
+      "taskId": "EX-405",
+      "status": "working",
+      "history": [
+        {"at": "2026-11-16T01:00:00+08:00", "from": "backlog", "to": "ready", "by": "orchestrator"},
+        {"at": "2026-11-16T01:05:00+08:00", "from": "ready", "to": "submitted", "by": "orchestrator"},
+        {"at": "2026-11-16T01:04:00+08:00", "from": "submitted", "to": "working", "by": "executor"}
+      ]
+    }
+  ]
+}

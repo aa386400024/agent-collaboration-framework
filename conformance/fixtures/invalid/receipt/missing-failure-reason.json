@@ -1,0 +1,28 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-303",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": null,
+  "finalStatus": "failed",
+  "changedFiles": {"added": [], "modified": [], "deleted": [], "deletionChecks": []},
+  "artifactRefs": {"taskSheet": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "deliveryRecord": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "reply": null},
+  "gateResults": [
+    {"command": "python conformance/run.py", "exitCode": 1, "errors": 3, "warnings": 0}
+  ],
+  "reproNotes": "失败但无原因码。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [{"item": "失败项", "result": "fail"}],
+  "fieldAlignment": {"result": "aligned"},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": null,
+  "verdictRationale": "失败未定性。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

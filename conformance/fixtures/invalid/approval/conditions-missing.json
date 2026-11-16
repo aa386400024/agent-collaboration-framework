@@ -1,0 +1,11 @@
+{
+  "approvalId": "APR-9001",
+  "taskId": "EX-305",
+  "node": "sensitive-action",
+  "decision": "approved-with-conditions",
+  "scope": ["对外发布"],
+  "approvedBy": "human-owner",
+  "approvedAt": "2026-11-16T03:00:00+08:00",
+  "validUntil": null,
+  "maxUses": 1
+}

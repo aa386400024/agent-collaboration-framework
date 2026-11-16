@@ -1,0 +1,16 @@
+{
+  "handoverKind": "review",
+  "schemaVersion": "1.1.0",
+  "reviewId": "REVIEW-201",
+  "taskId": "EX-201",
+  "contextId": "demo-context",
+  "proposal": "按单载体原则把任务单字段收进 frontmatter，并让校验器直接验证 frontmatter。",
+  "risks": ["模板与 schema 双写会再次漂移"],
+  "alternatives": ["保留 Markdown 表格 + JSON 双载体；可读性好但两套真相源"],
+  "disputes": ["正文能否重复 frontmatter 字段"],
+  "recommendation": "正文只解释不复制字段；冲突以 frontmatter 为准。",
+  "createdBy": "reviewer",
+  "createdAt": "2026-11-16T02:00:00+08:00",
+  "producedBy": "reviewer",
+  "producedAt": "2026-11-16T02:00:00+08:00"
+}

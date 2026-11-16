@@ -1,0 +1,3 @@
+{"eventId":"EV-5001","eventSeq":1,"taskId":"EX-501","type":"created","from":"backlog","to":"backlog","by":"orchestrator","at":"2026-11-16T01:00:00+08:00","idempotencyKey":"EX-501:created:1","payload":{"contextId":"demo-context","type":"documentation","title":"索引被手改"}}
+{"eventId":"EV-5002","eventSeq":2,"taskId":"EX-501","type":"promoted","from":"backlog","to":"ready","by":"orchestrator","at":"2026-11-16T01:05:00+08:00","idempotencyKey":"EX-501:promoted:1"}
+{"eventId":"EV-5003","eventSeq":3,"taskId":"EX-501","type":"claimed","from":"ready","to":"submitted","by":"orchestrator","at":"2026-11-16T01:10:00+08:00","idempotencyKey":"EX-501:claimed:1","payload":{"agent":"executor"}}

@@ -1,0 +1,28 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-301",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": null,
+  "finalStatus": "completed",
+  "changedFiles": {"added": [], "modified": [], "deleted": [], "deletionChecks": []},
+  "artifactRefs": {"taskSheet": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "deliveryRecord": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "reply": null},
+  "gateResults": [
+    {"command": "<门禁命令>", "exitCode": 0, "errors": 0, "warnings": 0}
+  ],
+  "reproNotes": "占位命令无法复现。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [{"item": "占位", "result": "pass"}],
+  "fieldAlignment": {"result": "aligned"},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "占位命令，不应通过。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

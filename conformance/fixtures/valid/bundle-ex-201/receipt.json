@@ -1,0 +1,28 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-201",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": "<baseline-ref>",
+  "finalStatus": "completed",
+  "changedFiles": {"added": ["schemas/task-sheet.schema.json"], "modified": [], "deleted": [], "deletionChecks": []},
+  "artifactRefs": {"taskSheet": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "deliveryRecord": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "reply": null, "others": []},
+  "gateResults": [
+    {"command": "python conformance/run.py", "exitCode": 0, "errors": 0, "warnings": 0}
+  ],
+  "reproNotes": "配对用例：与同目录任务单核对四字段一致。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [{"item": "task-sheet 必填字段", "result": "pass"}],
+  "fieldAlignment": {"result": "aligned"},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "配对一致。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

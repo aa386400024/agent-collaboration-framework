@@ -1,0 +1,51 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-201",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": "<baseline-ref>",
+  "dependsOn": [],
+  "policyRefs": [],
+  "finalStatus": "completed",
+  "changedFiles": {
+    "added": ["schemas/task-sheet.schema.json"],
+    "modified": ["templates/task-sheet.template.md"],
+    "deleted": [],
+    "deletionChecks": []
+  },
+  "artifactRefs": {
+    "taskSheet": "<adapter-root>/tasks/ex-201-task-sheet.md",
+    "deliveryRecord": "<adapter-root>/archive/ex-201-delivery-record.md",
+    "reply": null,
+    "others": []
+  },
+  "gateResults": [
+    {
+      "command": "python conformance/run.py",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "specFiles": null,
+      "machine": "DESKTOP-EXAMPLE",
+      "wallClock": "4.2s",
+      "note": "全量契约校验"
+    }
+  ],
+  "reproNotes": "仓库根执行 gateResults[0].command 即可复现；既有债另登记。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [
+    {"item": "task-sheet 必填字段", "result": "pass", "note": null}
+  ],
+  "fieldAlignment": {"result": "aligned", "note": null},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "五类核对全清。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

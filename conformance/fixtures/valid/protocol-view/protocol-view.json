@@ -1,0 +1,30 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:protocol-view:1.0.0",
+  "tasks": [
+    {
+      "taskId": "EX-201",
+      "title": "示例任务：冻结任务单字段",
+      "type": "documentation",
+      "status": {"framework": "completed", "protocol": "COMPLETED", "stage": "terminal"},
+      "groupId": "demo-context",
+      "agentRole": "executor",
+      "artifactReferences": [
+        {"kind": "deliveryRecord", "ref": "conformance/fixtures/valid/receipt/receipt-EX-201.json"}
+      ]
+    }
+  ],
+  "statusMap": {
+    "backlog": null,
+    "ready": null,
+    "submitted": "SUBMITTED",
+    "working": "WORKING",
+    "input-required": "INPUT_REQUIRED",
+    "auth-required": "AUTH_REQUIRED",
+    "completed": "COMPLETED",
+    "failed": "FAILED",
+    "canceled": "CANCELED",
+    "rejected": "REJECTED"
+  },
+  "groupId": "demo-context",
+  "groupIds": ["demo-context"]
+}

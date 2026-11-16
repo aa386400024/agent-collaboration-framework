@@ -1,0 +1,28 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-302",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": null,
+  "finalStatus": "completed",
+  "changedFiles": {"added": [], "modified": [], "deleted": [], "deletionChecks": []},
+  "artifactRefs": {"taskSheet": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "deliveryRecord": "conformance/fixtures/valid/bundle-ex-201/task-sheet.md", "reply": null},
+  "gateResults": [
+    {"command": "python conformance/run.py", "exitCode": 0, "errors": 0, "warnings": 0}
+  ],
+  "reproNotes": "越界却判通过。",
+  "scopeCheck": "deviated",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [{"item": "越界", "result": "fail"}],
+  "fieldAlignment": {"result": "aligned"},
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": false,
+  "reviewVerdict": "passed",
+  "verdictRationale": "越界判通过，不应成立。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

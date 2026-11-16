@@ -1,0 +1,14 @@
+{
+  "eventId": "AUD-0001",
+  "actorRef": "executor",
+  "correlationId": "EX-201",
+  "taskId": "EX-201",
+  "toolId": "TOOL-READ-WORKSPACE",
+  "category": "workspace-read",
+  "sideEffect": "read-only",
+  "resources": ["schemas", "templates"],
+  "result": "allowed",
+  "reason": null,
+  "approvalId": null,
+  "recordedAt": "2026-11-16T01:26:00+08:00"
+}

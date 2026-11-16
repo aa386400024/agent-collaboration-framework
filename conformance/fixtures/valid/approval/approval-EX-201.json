@@ -1,0 +1,12 @@
+{
+  "approvalId": "APR-0002",
+  "taskId": "EX-201",
+  "node": "sensitive-action",
+  "decision": "approved",
+  "scope": ["conformance/fixtures"],
+  "validUntil": "2026-11-16T18:00:00+08:00",
+  "maxUses": 1,
+  "approvedBy": "human-owner",
+  "approvedAt": "2026-11-16T03:10:00+08:00",
+  "rationale": "只读校验，无外部副作用。"
+}

@@ -1,0 +1,49 @@
+name: contracts
+
+# 契约闸门：每次 push / PR 都跑同一条本地命令，保证"本地能过、CI 也能过"。
+# 规则正文见 docs/tools.md §8；校验器用法见 conformance/README.md。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: 契约与不变量闸门
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出（取全历史，供基线比对）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 安装 python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装校验依赖
+        run: python -m pip install --upgrade pip jsonschema pyyaml
+
+      - name: 契约闸门（PR：与目标分支比对改动集，检查 CHANGELOG 同步）
+        if: github.event_name == 'pull_request'
+        run: python conformance/run.py --verbose --changelog-base "origin/${{ github.base_ref }}"
+
+      - name: 契约闸门（push：全量结构闸门）
+        if: github.event_name != 'pull_request'
+        run: python conformance/run.py --verbose
+
+      - name: 事件日志重建幂等（独立取证）
+        run: |
+          python conformance/rebuild_index.py \
+            --journal conformance/fixtures/valid/state-plane/journal.jsonl \
+            --out "$RUNNER_TEMP/rebuild-1.json"
+          python conformance/rebuild_index.py \
+            --journal conformance/fixtures/valid/state-plane/journal.jsonl \
+            --out "$RUNNER_TEMP/rebuild-2.json"
+          cmp "$RUNNER_TEMP/rebuild-1.json" "$RUNNER_TEMP/rebuild-2.json"
+          echo "两次重建逐字节一致"
