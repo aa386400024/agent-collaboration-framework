@@ -1,0 +1,34 @@
+
+=== 任务单：templates/task-sheet.template.md vs schemas/task-sheet.schema.json ===
+schema 字段数: 29 | required: ['contextId', 'createdAt', 'status', 'taskId', 'title', 'type']
+模板中出现但 schema 未定义的字段（疑似漂移）: ['scope.files', 'scope.interfaces', 'scope.modules']
+schema 必填但模板未出现: 无
+
+=== 工具声明：templates/tool.template.md vs schemas/tool-contract.schema.json ===
+schema 字段数: 24 | required: ['allowedRoles', 'category', 'sideEffect', 'toolId']
+模板中出现但 schema 未定义的字段（疑似漂移）: ['name', 'required', 'type']
+schema 必填但模板未出现: 无
+
+=== 能力声明：templates/agent-card.template.md vs schemas/agent-card.schema.json ===
+schema 字段数: 11 | required: ['agentId', 'availability', 'role']
+模板中出现但 schema 未定义的字段（疑似漂移）: 无
+schema 必填但模板未出现: 无
+
+=== 意见交接件：templates/review.template.md vs schemas/review-handover.schema.json ===
+schema 字段数: 20 | required: ['alternatives', 'contextId', 'createdAt', 'createdBy', 'disputes', 'proposal', 'recommendation', 'reviewId', 'risks', 'taskId']
+模板中出现但 schema 未定义的字段（疑似漂移）: ['decision', 'rationale', 'resolvedAt', 'resolvedBy']
+schema 必填但模板未出现: 无
+
+=== 回执：receipt-contract.md §1 规范清单 vs receipt.template.md ===
+规范字段数: 23 ['artifactRefs', 'backlogItems', 'baselineRef', 'changedFiles', 'contextId', 'contractChecks', 'dependsOn', 'deviationTable', 'fieldAlignment', 'finalStatus', 'gateResults', 'manualReviewList', 'noOutscopeRefactor', 'openQuestions', 'parallelArtifactsExcluded', 'policyRefs', 'reproNotes', 'reviewVerdict', 'schemaVersion', 'scopeCheck', 'taskId', 'type', 'verdictRationale']
+模板缺失的规范字段: 无
+模板多出的字段: 无
+
+=== 回执七组 vs 验收五类的覆盖 ===
+  落地: 字段 2 个，在 acceptance §2 出现 1 个
+  证据: 字段 2 个，在 acceptance §2 出现 1 个
+  范围: 字段 3 个，在 acceptance §2 出现 0 个
+  契约: 字段 3 个，在 acceptance §2 出现 0 个
+  遗留: 字段 3 个，在 acceptance §2 出现 2 个
+  偏差: 字段 1 个，在 acceptance §2 出现 0 个
+  结论: 字段 3 个，在 acceptance §2 出现 0 个

@@ -1,0 +1,98 @@
+=== [1] JSON 解析 ===
+OK    examples/example-agent-card.json
+OK    examples/example-protocol-view.json
+OK    examples/example-review-handover.json
+OK    examples/example-task-state-index.json
+OK    examples/example-tool-audit-record.json
+OK    examples/example-tool-contract.json
+OK    schemas/agent-card.schema.json
+OK    schemas/contract-enums.json
+OK    schemas/review-handover.schema.json
+OK    schemas/task-sheet.schema.json
+OK    schemas/task-state-index.schema.json
+OK    schemas/tool-contract.schema.json
+schema $id -> {"urn:agent-collaboration-framework:schema:agent-card:1.0.0": "schemas/agent-card.schema.json", "urn:agent-collaboration-framework:schema:review-handover:1.0.0": "schemas/review-handover.schema.json", "urn:agent-collaboration-framework:schema:task-sheet:1.0.0": "schemas/task-sheet.schema.json", "urn:agent-collaboration-framework:schema:task-state-index:1.0.0": "schemas/task-state-index.schema.json", "urn:agent-collaboration-framework:schema:tool-contract:1.0.0": "schemas/tool-contract.schema.json"}
+
+=== [2] 样例对 schema 校验（按 schemaRef 解析） ===
+NOT-A-SCHEMA (无 $id): schemas/contract-enums.json
+PASS  examples/example-agent-card.json -> urn:agent-collaboration-framework:schema:agent-card:1.0.0
+UNRESOLVED examples/example-protocol-view.json schemaRef = urn:agent-collaboration-framework:protocol-view:1.0.0 （仓库内不存在该 $id）
+PASS  examples/example-review-handover.json -> urn:agent-collaboration-framework:schema:review-handover:1.0.0
+PASS  examples/example-task-state-index.json -> urn:agent-collaboration-framework:schema:task-state-index:1.0.0
+FAIL  examples/example-tool-audit-record.json -> urn:agent-collaboration-framework:schema:tool-contract:1.0.0 错误数 1
+      - <root> : 'allowedRoles' is a required property
+PASS  examples/example-tool-contract.json -> urn:agent-collaboration-framework:schema:tool-contract:1.0.0
+
+--- 2b. 附加：不按 schemaRef、按“对象类型”交叉试探 ---
+examples/example-tool-audit-record.json 按 urn:agent-collaboration-framework:schema:tool-contract:1.0.0 校验 => FAIL(1)
+      - <root> : 'allowedRoles' is a required property
+examples/example-protocol-view.json 按 urn:agent-collaboration-framework:schema:task-state-index:1.0.0 校验 => FAIL(4)
+      - <root> : 'version' is a required property
+      - tasks/0/status : {'framework': 'working', 'protocol': 'WORKING', 'stage': 'active'} is not of type 'string'
+      - tasks/0/status : {'framework': 'working', 'protocol': 'WORKING', 'stage': 'active'} is not one of ['backlog', 'ready', 'submitted', 'working', 'input-require
+      - tasks/0/taskId : 'TASK-EX-001' does not match '^[A-Z0-9]+-[0-9]+$'
+
+=== [3] contract-enums.json 与各 schema 的枚举镜像一致性 ===
+MATCH taskTypes @ task-sheet/$defs/taskType
+MATCH taskStatuses @ task-sheet/$defs/taskStatus
+MATCH taskStatuses @ state-index/$defs/taskStatus
+MATCH taskIdPattern @ task-sheet/$defs/taskId
+MATCH taskIdPattern @ state-index/$defs/taskId
+MATCH taskIdPattern @ review-handover/$defs/taskId
+MATCH reviewVerdicts @ state-index/verdict.result
+
+--- 3b. 终态集合一致性 ---
+docs/state-machine.md §3 终态（人工摘录）: ['completed', 'failed', 'canceled', 'rejected']
+contract-enums.finalStatuses      : ['completed', 'failed', 'rejected']
+=> 缺口: ['canceled']
+
+--- 3c. 角色枚举三处镜像 ---
+MATCH role(task-sheet agentRole) @ task-sheet
+MATCH role(tool-contract) @ tool-contract/$defs/role
+DRIFT role(agent-card) @ agent-card/$defs/role
+   canonical: ['orchestrator', 'executor', 'reviewer', 'researcher', 'critic']
+   mirror   : ['human', 'orchestrator', 'executor', 'reviewer', 'researcher', 'critic']
+contract-enums 是否收录 role 枚举: False
+contract-enums 是否收录 sideEffect 枚举: False
+contract-enums 是否收录 artifact kind 枚举: False
+contract-enums 是否收录 availability 枚举: False
+contract-enums 键集合: ['fileKind', 'schemaVersion', 'description', 'taskTypes', 'taskStatuses', 'finalStatuses', 'reviewVerdicts', 'taskIdPattern']
+
+--- 3d. 无 schema 覆盖的契约（有规范/模板/样例但无机读契约） ---
+已有 schema: ['urn:agent-collaboration-framework:schema:agent-card:1.0.0', 'urn:agent-collaboration-framework:schema:review-handover:1.0.0', 'urn:agent-collaboration-framework:schema:task-sheet:1.0.0', 'urn:agent-collaboration-framework:schema:task-state-index:1.0.0', 'urn:agent-collaboration-framework:schema:tool-contract:1.0.0']
+规范中存在的契约但无 schema: receipt(回执/交付记录) / escalation(升级消息) / delivery-package(夜间交付包) / audit-record(调用审计独立记录) / protocol-view(协议视图)
+
+=== [4] 引用可达性（文档相对链接 + § 章节指针） ===
+相对链接总数: 205 | 断链: 0
+可疑章节指针: 0
+
+=== [5] 编码一致性（V5：无 BOM + LF） ===
+BOM 文件: 无 | CRLF 文件: 无
+
+=== [6] 零业务耦合泄漏扫描 ===
+  'roleBindings': ['adapters/README.md']
+  'projectId': ['adapters/README.md']
+
+=== [7] README 声明 vs 实际文件 ===
+README 树中列出的一级条目: ['CHANGELOG.md', 'LICENSE', 'README.md', 'acceptance.md', 'adapters/', 'agent-card.schema.json', 'agent-card.template.md', 'autonomous-loop.md', 'context-and-memory.md', 'contract-enums.json', 'docs/', 'evolution.md', 'example-agent-card.json', 'example-review-handover.json', 'example-task-state-index.json', 'example-tool-contract.json', 'examples/', 'human-in-the-loop.md', 'receipt-contract.md', 'receipt.template.md', 'reliability.md', 'review-handover.schema.json', 'review.template.md', 'roles.md', 'schemas/', 'security-and-policy.md#', 'state-machine.md', 'task-contract.md', 'task-sheet.schema.json', 'task-sheet.template.md', 'task-state-index.schema.json', 'templates/', 'tool-contract.schema.json', 'tool.template.md', 'tools.md']
+README 树列出的 examples: ['agent-card.schema.json', 'contract-enums.json', 'example-agent-card.json', 'example-review-handover.json', 'example-task-state-index.json', 'example-tool-contract.json', 'review-handover.schema.json', 'task-sheet.schema.json', 'task-state-index.schema.json', 'tool-contract.schema.json']
+MENTIONED  examples/example-agent-card.json
+MISSING-IN-README  examples/example-protocol-view.json
+MENTIONED  examples/example-review-handover.json
+MENTIONED  examples/example-task-state-index.json
+MISSING-IN-README  examples/example-tool-audit-record.json
+MENTIONED  examples/example-tool-contract.json
+
+=== [8] 文档入链统计（README 七个问题表覆盖） ===
+docs/acceptance.md                     README 提及: 3  全仓入链: 12
+docs/autonomous-loop.md                README 提及: 0  全仓入链: 1
+docs/context-and-memory.md             README 提及: 1  全仓入链: 3
+docs/evolution.md                      README 提及: 1  全仓入链: 5
+docs/human-in-the-loop.md              README 提及: 1  全仓入链: 9
+docs/receipt-contract.md               README 提及: 3  全仓入链: 8
+docs/reliability.md                    README 提及: 1  全仓入链: 8
+docs/roles.md                          README 提及: 3  全仓入链: 13
+docs/security-and-policy.md            README 提及: 1  全仓入链: 6
+docs/state-machine.md                  README 提及: 2  全仓入链: 9
+docs/task-contract.md                  README 提及: 1  全仓入链: 11
+docs/tools.md                          README 提及: 0  全仓入链: 4
