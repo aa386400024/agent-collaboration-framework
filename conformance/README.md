@@ -11,6 +11,7 @@
 python conformance/run.py                    # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose          # 逐项打印（含通过项），用于取证
 python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG
+python -m unittest discover -s conformance/tests -v   # 校验器单测（13 条）
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json --stamp
 ```
@@ -35,7 +36,8 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 22 个反例的**预期错误码**与理由 |
+| `expected.json` | 23 个反例的**预期错误码**与理由 |
+| `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
 | `fixtures/invalid/` | 必须**触发**预期错误码的反例单元 |
 
@@ -48,7 +50,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V1 | 任务单契约 | `frontmatter` 不符合 `task-sheet.schema.json` |
 | V2 | 状态平面 | 索引 / 事件结构不符合 schema（`if` 条件缺 `required` 曾导致空真误判，已修） |
 | V3 | 工件指针 | 回执或索引登记的指针不存在 |
-| V4 | 相对链接 | Markdown 相对链接目标不存在 |
+| V4 | 相对链接 | Markdown 相对链接目标不存在（**只覆盖真超链接**，见 §6） |
 | V5 | 编码 | 带 BOM / 含 CRLF / 非 UTF-8 |
 | V6 | 工具契约 | 工具声明不符合 schema，或类别不在 8 值枚举 |
 | V7 | 其余契约族 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 交接件不合规 |
@@ -78,7 +80,8 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 2. `checks.py` 写函数并挂进 `STATIC_CHECKS`；
 3. `examples/` 或 `fixtures/` 补正例；
 4. `fixtures/invalid/` + `expected.json` 补反例；
-5. `python conformance/run.py` 全绿，把真实数字写进交付记录。
+5. `python conformance/run.py` 全绿，把真实数字写进交付记录；
+6. 若新增/修改的判定容易被后续重构改坏（条件分支、路径解析、排序、CLI 参数），在 `tests/` 补一条单测。
 
 顺序颠倒（先写检查再补文档）会造成"代码有、规范无"，V10/V11 迟早会把这类漂移挑出来。
 
@@ -87,6 +90,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 ## 6. 实现边界（务必知道）
 
 - **只做结构**：本校验器不判断"改动是否正确"，语义判断仍归 reviewer（`docs/acceptance.md` §5）。
+- **V4 覆盖有限（已声明，不返工）**：V4 只校验**真正的 Markdown 超链接**（方括号文字后紧跟圆括号相对路径的写法）。本仓的交叉引用绝大多数写成行内代码形式（如 `` `docs/acceptance.md` §2.4 ``），这类**文本引用不是超链接**，V4 覆盖不到；当前实际覆盖约 1 条链接。判定：把全文改成超链接需要改动每一处引用、收益低于成本，故登记为非目标（`NON-GOALS.md` #11），文本引用由验收清单人工复核。**不要把"V4 通过"读成"全仓引用无断链"。**
 - **V11 依赖改动集来源**：不带参数时读 `git status --porcelain`（本地提交前用），在干净 checkout 的 CI 里会恒真；CI 必须传 `--changelog-base origin/<base>` 改为与基线比对。两种模式共用同一判据表，不另写一份脚本。
 - **输出可写到仓外**：`rebuild_index.py --out` 支持绝对路径（如 CI 的 `$RUNNER_TEMP`）；仓库内路径显示相对路径，仓库外显示绝对路径。
 - **V13 依赖投影器**：重建使用 `state_projection.project`，与生产投影器必须是同一实现，否则校验的是另一套逻辑。
@@ -95,7 +99,22 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 7. 依赖
+## 7. 单测（`tests/`）
+
+`tests/test_checks.py` 13 条，覆盖 fixtures 覆盖不到的"判据本身"：
+
+| 用例组 | 锁定的判定 |
+| --- | --- |
+| `TestConditionalTraps` | `if/then` 空真：字段缺失时不得触发 `then`；`deadLetter: true` 必须要求原因 |
+| `TestEnumMirrors` | 13 组枚举镜像路径可解析、与真相源逐值一致 |
+| `TestProjection` | 投影 / `normalize` 确定性、`tasks` 按 `taskId` 稳定排序 |
+| `TestTransitionTable` | 终态与冻结态无出边、`submitted` 含 `completed`/`rejected`、`working` 含 `ready` |
+| `TestCounterexamples` | 每个反例单元都已登记 `codes` + `why`（零触发守卫的前置条件） |
+| `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |
+
+单测**不替代** fixtures：fixtures 证明"护栏能拦住已知坏样本"，单测证明"护栏的判据没被改坏"。两者任一失败都算闸门失败；CI 依次执行。
+
+## 8. 依赖
 
 ```
 jsonschema>=4.18

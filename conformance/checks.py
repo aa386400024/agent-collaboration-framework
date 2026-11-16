@@ -564,9 +564,14 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
                 if src != dst and dst not in transitions.get(src, []):
                     out.append(("INV-05", f"{tid} 非法迁移 {src} -> {dst}"))
                 at = str(entry.get("at") or "")
-                if last_at and at < last_at:
+                if last_at and _is_backwards(last_at, at):
                     out.append(("INV-06", f"{tid} 历史时间倒退：{last_at} -> {at}"))
                 last_at = at
+
+            # INV-06b 领取不得晚于租约到期
+            claimed, deadline = task.get("claimedAt"), task.get("deadline")
+            if claimed and deadline and _is_backwards(str(deadline), str(claimed)):
+                out.append(("INV-06", f"{tid} 领取时间 {claimed} 晚于租约到期 {deadline}"))
 
             # INV-07 裸中断
             if status == "input-required":
@@ -590,7 +595,7 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             if _reaches(graph, tid, tid):
                 out.append(("INV-09", f"{tid} 的 dependsOn 成环"))
 
-        # INV-10 归档只收终态且无运行态字段
+        # INV-10 归档只收终态且无运行态字段；tasks[] 与 archivedTasks[] 不相交
         runtime_keys = {"agent", "verdict", "history", "waitingOn", "triggerReason", "claimedAt", "deadline", "deadLetter", "deadLetterReason"}
         for entry in index.get("archivedTasks", []):
             tid = entry.get("taskId", "<无 taskId>")
@@ -599,6 +604,11 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             extra = sorted(runtime_keys & set(entry))
             if extra:
                 out.append(("INV-10", f"{tid} 归档残留运行态字段：{extra}"))
+        active_ids = {t.get("taskId") for t in index.get("tasks", [])}
+        archived_ids = {e.get("taskId") for e in index.get("archivedTasks", [])}
+        overlap = active_ids & archived_ids
+        if overlap:
+            out.append(("INV-10", f"tasks[] 与 archivedTasks[] 的 taskId 重叠（同一任务既在途又归档）：{sorted(overlap)}"))
 
     # INV-11 回执与任务单/索引三方一致
     index_by_task: dict[str, dict[str, Any]] = {}
@@ -693,6 +703,28 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
 
 def _norm_baseline(value: Any) -> Any:
     return None if value in (None, "", "null") else value
+
+
+def _parse_dt(value: str):
+    """解析 ISO 8601；带 Z 的按 UTC。解析不了返回 None（交由字符串比较兜底）。"""
+    from datetime import datetime
+
+    text = value.strip().replace("Z", "+00:00", 1) if value.strip().endswith("Z") else value.strip()
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _is_backwards(earlier: str, later: str) -> bool:
+    """判断 later 早于 earlier（时间倒退）。两者都能解析时按真实时刻比，否则按字符串比。"""
+    a, b = _parse_dt(earlier), _parse_dt(later)
+    if a is not None and b is not None:
+        try:
+            return b < a
+        except TypeError:  # 一个带时区一个不带，退回字符串比较
+            return later < earlier
+    return later < earlier
 
 
 def _reaches(graph: dict[str, list[str]], start: str, target: str) -> bool:

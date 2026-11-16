@@ -13,6 +13,7 @@
     "invalid/state/deadletter-nonterminal.json": {"codes": ["INV-08"], "why": "死信标记挂在非终态上"},
     "invalid/state/depends-cycle.json": {"codes": ["INV-09"], "why": "依赖成环，永不解锁"},
     "invalid/state/archived-with-runtime.json": {"codes": ["V2", "INV-10"], "why": "归档条目残留运行态字段"},
+    "invalid/state/archived-still-active.json": {"codes": ["INV-10"], "why": "同一 taskId 既在 tasks[] 又在 archivedTasks[]，归档边界失效"},
     "invalid/state-rebuilt-diverged/": {"codes": ["INV-15"], "why": "索引与日志重新投影不一致"},
     "invalid/state-journal-dup/": {"codes": ["INV-16"], "why": "eventSeq 重复"},
     "invalid/receipt/gate-placeholder.json": {"codes": ["INV-12"], "why": "门禁命令为占位 <门禁命令>"},

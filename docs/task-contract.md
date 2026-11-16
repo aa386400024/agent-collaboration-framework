@@ -66,7 +66,7 @@
 | `type` | enum | 是 | `implementation` / `review` / `investigation` / `documentation` / `fix` / `verification` |
 | `title` | string | 是 | 一句话标题 |
 | `status` | enum | 是 | **立项快照**：立项时状态；运行态以状态索引为唯一权威源，任务单不得回写（见 §6.3） |
-| `baselineRef` | string | 否 | 版本锚点（版本控制标识或等价版本标识） |
+| `baselineRef` | string | 否 | 版本锚点，**可解析形式**：`<tag>@<commit>`、40 位 commit SHA、或适配层声明的等价锚点；不得写"最新""当前分支"这类不可比较值 |
 | `dependsOn` | string[] | 否 | 上游 `taskId` 数组；上游完成才解锁 |
 | `policyRefs` | string[] | 否 | 策略规则锚点数组，具体指向由适配层定义 |
 | `createdAt` | string(date-time) | 是 | ISO 8601 日期时间，**必须带时区偏移** |
@@ -184,6 +184,8 @@
 
 **不回填、不二次补录**：下列运行态字段不进入归档条目，也不得在归档后补录 —— `contextId` / `type` / `agent` / `claimedAt` / `dependsOn` / `policyRefs` / `createdAt` / `baselineRef` / `deadline` / `verdict` / `history`。该口径自本规范生效起适用于新归档条目；既有历史条目保持现状，不追溯回填或补录（历史不改写，见 §6.2）。
 
+**归档触发（唯一）**：同时满足三条才可归档 —— ① 任务处于四个终态之一；② 回执与交付记录成对存在；③ 任务单 `retention` 声明的保留窗口已到期（未声明则由适配层给默认窗口）。任一不满足即留在 `tasks[]`。归档后 `tasks[]` 与 `archivedTasks[]` 的 `taskId` 集合**必须不相交**（INV-10 校验）。
+
 > **指针字段的口径**：`artifacts.taskSheet` 与 `artifacts.deliveryRecord` 是 schema **显式定义**的契约字段；`reply` 属 `additionalProperties` **放宽项**（用于兼容既有回执指针），**不是**显式契约字段，不得据此扩大归档字段集合。
 
 > schema 的 `additionalProperties` 放宽仅为向前兼容，**不得**作为运行态字段的回填通道。
@@ -219,5 +221,5 @@
 - 扩展需同步更新：任务单 schema、状态索引 schema（如涉及）、模板骨架、`docs/task-contract.md` 字段表；
 - 契约版本以 `$id` 末尾版本为准，并由 `schemas/versions.json` 登记三轴（framework / enums / contracts）；版本不一致由 V12 拦截；
 - 扩展若为**破坏性**（删字段、收窄枚举、改语义），必须在 `versions.json` 的 `breakingIn` 与 `CHANGELOG.md` 同时写明，并给出迁移方式；
-- 消费端按**契约版本**分派解析，不得在消费端复算口径（见 `docs/acceptance.md` §4）；
+- 消费端按**契约版本**分派解析，不得在消费端复算口径（见 `docs/acceptance.md` §2.4 的 4.3 版本随数据下发）；
 - 扩展记录进 `CHANGELOG.md`，版本号按语义化版本递增。

@@ -48,8 +48,8 @@ invariants:
   - id: INV-06
     title: 时间单调
     applies: task-state-index
-    rule: 同一任务的 history.at 不得倒退
-    rationale: 时间倒退说明事件被补写或时区混用，任何审计结论都不可信。
+    rule: 同一任务的 history.at 不得倒退；claimedAt 不得晚于 deadline
+    rationale: 时间倒退说明事件被补写或时区混用；领取晚于租约到期说明租约已失效却被占用，任何审计结论都不可信。
     implementation: checks.invariants -> INV-06
     counterexample: conformance/fixtures/invalid/state/history-time-backwards.json
   - id: INV-07
