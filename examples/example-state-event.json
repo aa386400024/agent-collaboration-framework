@@ -1,0 +1,20 @@
+{
+  "note": "中性占位样例：一条状态事件（立项）。日志为 JSON Lines，一行一条，只追加不修改。",
+  "eventId": "EV-0001",
+  "eventSeq": 1,
+  "taskId": "EX-201",
+  "type": "created",
+  "from": "backlog",
+  "to": "backlog",
+  "by": "orchestrator",
+  "at": "2026-11-16T01:00:00+08:00",
+  "idempotencyKey": "EX-201:created:1",
+  "reason": null,
+  "payload": {
+    "contextId": "demo-context",
+    "type": "documentation",
+    "title": "示例任务：冻结任务单字段",
+    "baselineRef": "<baseline-ref>",
+    "dependsOn": []
+  }
+}

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.1.0",
   "title": "Agent Collaboration Framework - Agent Card Contract",
   "description": "代理能力声明契约（Agent Card）。编排者按能力声明而非代理名字路由任务；承载代理角色、能力标签、允许工具、资源范围、已知边界与可用性。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。通用层不含项目取值、命令名与路径，具体取值由适配层声明。",
   "type": "object",
@@ -97,14 +97,13 @@
     "role": {
       "type": "string",
       "enum": [
-        "human",
         "orchestrator",
         "executor",
         "reviewer",
         "researcher",
         "critic"
       ],
-      "description": "角色枚举；与任务单 agentRole 取值一致，另含 human。"
+      "description": "角色枚举；取值口径与 schemas/contract-enums.json 的 roles 一致。human 属非可派发角色（contract-enums.nonRoutableRoles），不出现在本枚举，也不接受派发。"
     },
     "availability": {
       "type": "string",

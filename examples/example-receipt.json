@@ -1,0 +1,74 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "note": "中性占位样例：机读回执，与同 taskId 的交付记录（人读）成对；指针互引。全部标识与数字为演示值。",
+  "taskId": "EX-101",
+  "contextId": "demo-context",
+  "type": "documentation",
+  "baselineRef": "<baseline-ref>",
+  "dependsOn": [],
+  "policyRefs": [],
+  "finalStatus": "completed",
+  "changedFiles": {
+    "added": [
+      "docs/example.md"
+    ],
+    "modified": [
+      "README.md"
+    ],
+    "deleted": [],
+    "deletionChecks": []
+  },
+  "artifactRefs": {
+    "taskSheet": "<adapter-root>/tasks/ex-101-task-sheet.md",
+    "deliveryRecord": "<adapter-root>/archive/ex-101-delivery-record.md",
+    "reply": "<adapter-root>/archive/relay-response-ex-101.json",
+    "others": []
+  },
+  "gateResults": [
+    {
+      "command": "python conformance/run.py",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "specFiles": 0,
+      "machine": "DESKTOP-EXAMPLE",
+      "wallClock": "4.2s",
+      "note": "全量契约校验"
+    }
+  ],
+  "reproNotes": "从仓库根执行 gateResults 中的命令即可复现；既有债基线单列于 backlogItems，不与本次新增混记。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [
+    {
+      "item": "docs 章节编号与索引一致",
+      "result": "pass",
+      "note": null
+    },
+    {
+      "item": "回执七组字段齐备",
+      "result": "pass",
+      "note": null
+    }
+  ],
+  "fieldAlignment": {
+    "result": "aligned",
+    "note": "共享字段与状态索引一致；枚举取 contract-enums 真相源。"
+  },
+  "backlogItems": [
+    {
+      "id": "DEBT-EX-001",
+      "impact": "示例债项，仅演示登记格式",
+      "schedule": "另行排期"
+    }
+  ],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "五类核对全清：产物存在且非空；门禁证据可复现；改动落在授权切片内；契约字段对齐；遗留项已登记。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

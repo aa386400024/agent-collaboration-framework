@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.0.0",
-  "note": "中性占位样例，非任何真实任务：任务标识 EX-000 / EX-001 / EX-002 与归组标识 demo-context 均为演示值，路径统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "version": "1.1.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
+  "note": "中性占位样例，非任何真实任务：任务标识 EX-000 / EX-001 / EX-002 与归组标识 demo-context 均为演示值，路径统一使用 <adapter-root> 前缀。索引是事件日志的只读投影；本样例未启用事件溯源，故不带 projection 块。",
   "tasks": [
     {
       "taskId": "EX-001",
@@ -25,7 +25,8 @@
       },
       "verdict": {
         "result": "passed",
-        "rationale": "五类核对全清：产物存在且非空；门禁证据可复现；改动落在授权切片内；契约字段对齐；遗留项已登记。"
+        "rationale": "五类核对全清：产物存在且非空；门禁证据可复现；改动落在授权切片内；契约字段对齐；遗留项已登记。",
+        "failureReasonCode": null
       },
       "history": [
         {
@@ -38,25 +39,29 @@
           "at": "2026-01-01T09:02:00+08:00",
           "from": "ready",
           "to": "submitted",
-          "by": "orchestrator"
+          "by": "orchestrator",
+          "reason": "派发"
         },
         {
           "at": "2026-01-01T09:05:00+08:00",
           "from": "submitted",
           "to": "working",
-          "by": "executor"
+          "by": "executor",
+          "reason": "领取"
         },
         {
           "at": "2026-01-01T10:10:00+08:00",
           "from": "working",
           "to": "submitted",
-          "by": "executor"
+          "by": "executor",
+          "reason": "交付"
         },
         {
           "at": "2026-01-01T10:30:00+08:00",
           "from": "submitted",
           "to": "completed",
-          "by": "reviewer"
+          "by": "reviewer",
+          "reason": "验收通过"
         }
       ]
     },
@@ -75,6 +80,8 @@
       "createdAt": "2026-01-02T09:00:00+08:00",
       "claimedAt": "2026-01-02T09:03:00+08:00",
       "deadline": "2026-01-02T18:00:00+08:00",
+      "waitingOn": "任务单引用的策略锚点编号待确认",
+      "triggerReason": "任务单的 policyRefs 指向的规则编号在策略库中不存在",
       "artifacts": {
         "taskSheet": "<adapter-root>/tasks/ex-002-task-sheet.md",
         "deliveryRecord": null,
@@ -92,19 +99,22 @@
           "at": "2026-01-02T09:03:00+08:00",
           "from": "ready",
           "to": "submitted",
-          "by": "orchestrator"
+          "by": "orchestrator",
+          "reason": "派发"
         },
         {
           "at": "2026-01-02T09:04:00+08:00",
           "from": "submitted",
           "to": "working",
-          "by": "executor"
+          "by": "executor",
+          "reason": "领取"
         },
         {
           "at": "2026-01-02T09:40:00+08:00",
           "from": "working",
           "to": "input-required",
-          "by": "executor"
+          "by": "executor",
+          "reason": "策略锚点无法解析"
         }
       ]
     }

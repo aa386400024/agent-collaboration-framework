@@ -1,6 +1,6 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:agent-card:1.0.0",
-  "note": "中性占位样例，非任何真实代理：代理标识 AGENT-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "schemaRef": "urn:agent-collaboration-framework:schema:agent-card:1.1.0",
+  "note": "中性占位样例，非任何真实代理：代理标识 AGENT-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。human 不是可派发角色，不出现在 role 枚举中。",
   "agentId": "AGENT-EX-001",
   "role": "executor",
   "skills": [

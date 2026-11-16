@@ -1,0 +1,20 @@
+{
+  "note": "中性占位样例：一次敏感动作审批记录。无记录视为未批准；审批只在 scope 与有效期内生效。",
+  "approvalId": "APR-0001",
+  "taskId": "EX-101",
+  "node": "sensitive-action",
+  "decision": "approved-with-conditions",
+  "scope": [
+    "<adapter-root>/release",
+    "对外发布动作"
+  ],
+  "conditions": [
+    "仅在收尾闸门全绿后执行",
+    "发布前需在交付记录写明目标环境"
+  ],
+  "validUntil": "2026-11-16T18:00:00+08:00",
+  "maxUses": 1,
+  "approvedBy": "<human-approver>",
+  "approvedAt": "2026-11-16T10:00:00+08:00",
+  "rationale": "范围与动作明确，附条件通过。"
+}

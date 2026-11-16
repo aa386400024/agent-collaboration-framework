@@ -1,0 +1,124 @@
+# 不变量目录（唯一登记处）
+#
+# 约定：
+#   1. 每条不变量必须同时具备：可执行实现（conformance/checks.py 的 invariants() 按 id 一一对应）
+#      + 至少一个反例 fixture（conformance/fixtures/invalid/**，并在 conformance/expected.json 登记预期错误码）。
+#   2. 没有反例的不变量视为「未落地」，conformance/run.py 会因覆盖不足而失败。
+#   3. 新增不变量：先在此登记 -> 再写实现 -> 再补反例 -> 最后跑 run.py 全绿；顺序不可颠倒。
+#   4. severity: error 阻断交付；warn 记录但不阻断（当前全部为 error，warn 尚未启用）。
+#
+schemaVersion: "1.0.0"
+severityScale: [error, warn]
+invariants:
+  - id: INV-01
+    title: 任务单必填字段非空
+    applies: task-sheet
+    rule: objective 非空、successCriteria 至少一条、scope.files 或 exclusions 至少一项
+    rationale: 缺这些字段的任务单无法验收，也无法判定越界；空切片等于没有边界。
+    implementation: checks.invariants -> INV-01
+    counterexample: conformance/fixtures/invalid/task-sheet/empty-objective.md
+  - id: INV-02
+    title: 状态词汇唯一
+    applies: task-state-index
+    rule: 索引中出现的 status 必须命中 contract-enums.transitions 的键集
+    rationale: 索引是唯一权威状态源，多一个状态值就会出现"两端都认、中间不认"的碎片。
+    implementation: checks.invariants -> INV-02
+    counterexample: conformance/fixtures/invalid/state/unknown-status.json
+  - id: INV-03
+    title: 迁移史完整且与终态一致
+    applies: task-state-index
+    rule: history 首条 from 必须为 backlog；末条 to 必须等于记录 status；非 backlog 态必须有历史
+    rationale: 投影漂移的直接症状就是"状态和迁移史不一致"；这条拦住手改索引。
+    implementation: checks.invariants -> INV-03
+    counterexample: conformance/fixtures/invalid/state/history-drift.json
+  - id: INV-04
+    title: 终态闭合
+    applies: task-state-index
+    rule: completed 必有 verdict 且 result ∈ {passed, conditional-pass}；rejected 必有 result=rejected
+    rationale: 没有结论的完成等于没验收。
+    implementation: checks.invariants -> INV-04
+    counterexample: conformance/fixtures/invalid/state/completed-without-verdict.json
+  - id: INV-05
+    title: 迁移合法
+    applies: task-state-index
+    rule: 每条 history 的 (from, to) 必须命中 transitions[from]；src==dst 的初始化迁移除外
+    rationale: 迁移表是唯一合法路径；绕过它等于绕过状态机。
+    implementation: checks.invariants -> INV-05
+    counterexample: conformance/fixtures/invalid/state/illegal-transition.json
+  - id: INV-06
+    title: 时间单调
+    applies: task-state-index
+    rule: 同一任务的 history.at 不得倒退
+    rationale: 时间倒退说明事件被补写或时区混用，任何审计结论都不可信。
+    implementation: checks.invariants -> INV-06
+    counterexample: conformance/fixtures/invalid/state/history-time-backwards.json
+  - id: INV-07
+    title: 中断必须可决断
+    applies: task-state-index, escalation
+    rule: input-required 必须写 waitingOn 与 triggerReason；升级消息至少两个可选方案
+    rationale: 裸中断和"请指示"式升级都会把决策成本推回给人，却没有给出判断材料。
+    implementation: checks.invariants -> INV-07
+    counterexample: conformance/fixtures/invalid/state/input-required-bare.json
+  - id: INV-08
+    title: 死信隔离
+    applies: task-state-index
+    rule: deadLetter 为真 ⇒ 状态是终态且 deadLetterReason 非空；有 deadLetterReason ⇒ deadLetter 为真
+    rationale: 反复失败的任务必须隔离，禁止借 input-required 占位并日后被复活。
+    implementation: checks.invariants -> INV-08
+    counterexample: conformance/fixtures/invalid/state/deadletter-nonterminal.json
+  - id: INV-09
+    title: 依赖无环
+    applies: task-state-index
+    rule: dependsOn 沿链不得回到自身
+    rationale: 环会导致任务永远等不到解锁，且无法解释队列为空却不收尾。
+    implementation: checks.invariants -> INV-09
+    counterexample: conformance/fixtures/invalid/state/depends-cycle.json
+  - id: INV-10
+    title: 归档只收终态且不带运行态
+    applies: task-state-index
+    rule: archivedTasks.status ∈ terminalStatuses；归档条目不得残留 agent / verdict / history 等运行态字段
+    rationale: 归档是轻量指针；带运行态字段的归档等于第二份状态真相源。
+    implementation: checks.invariants -> INV-10
+    counterexample: conformance/fixtures/invalid/state/archived-with-runtime.json
+  - id: INV-11
+    title: 回执与任务单、索引三方一致
+    applies: receipt, task-sheet, task-state-index
+    rule: taskId / contextId / type / baselineRef 在任务单与回执间一致；索引 status 与回执 finalStatus 不矛盾
+    rationale: 三源不一致时任何一方都无法作为验收依据。
+    implementation: checks.invariants -> INV-11
+    counterexample: conformance/fixtures/invalid/bundle-ex-301/
+  - id: INV-12
+    title: 门禁证据无占位
+    applies: receipt
+    rule: gateResults[].command 非空且不得含 <…> 占位、todo、待执行
+    rationale: 占位命令无法复现，等于没有证据。
+    implementation: checks.invariants -> INV-12
+    counterexample: conformance/fixtures/invalid/receipt/gate-placeholder.json
+  - id: INV-13
+    title: 结论与范围一致
+    applies: receipt
+    rule: reviewVerdict=passed ⇒ scopeCheck=in-scope 且 parallelArtifactsExcluded=true 且 noOutscopeRefactor=true
+    rationale: 越界或混入并行产物的任务不可能"通过"。
+    implementation: checks.invariants -> INV-13
+    counterexample: conformance/fixtures/invalid/receipt/passed-out-of-scope.json
+  - id: INV-14
+    title: 非通过必有原因
+    applies: receipt, approval
+    rule: failed / rejected ⇒ failureReasonCode；canceled ⇒ cancellationReason；附条件通过 ⇒ conditions 非空
+    rationale: 没有原因码的失败无法归因，也无法沉淀成规则。
+    implementation: checks.invariants -> INV-14
+    counterexample: conformance/fixtures/invalid/receipt/missing-failure-reason.json
+  - id: INV-15
+    title: 索引是日志的忠实投影
+    applies: task-state-index, state-event
+    rule: projection.lastEventSeq 等于日志末条 eventSeq；删除索引后重新投影必须与索引逐字节一致（忽略 rebuiltAt）
+    rationale: 这是"索引可重建、不可手改"的唯一证据；不成立则事件溯源退化为空话。
+    implementation: checks.invariants -> INV-15
+    counterexample: conformance/fixtures/invalid/state-rebuilt-diverged/
+  - id: INV-16
+    title: 日志唯一且单调
+    applies: state-event
+    rule: eventSeq / eventId / idempotencyKey 各自唯一，且 eventSeq 严格递增
+    rationale: 重复投递与乱序会让投影结果依赖读取顺序，重建不再可复现。
+    implementation: checks.invariants -> INV-16
+    counterexample: conformance/fixtures/invalid/state-journal-dup/

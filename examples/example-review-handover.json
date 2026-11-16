@@ -1,11 +1,11 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.0.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.1.0",
   "note": "中性占位样例，非任何真实任务：reviewId、taskId、contextId 与提交方均为演示值。字段可扩展、不删除既有字段。",
   "handoverKind": "review",
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "reviewId": "REVIEW-001",
-  "taskId": "TASK-001",
-  "contextId": "CTX-EX-001",
+  "taskId": "EX-001",
+  "contextId": "demo-context",
   "proposal": "在切片范围内按既定契约实现；优先复用已有纯函数与既有门禁，不新增未声明依赖。",
   "risks": [
     "相邻模块可能被顺手改动而超出切片范围",

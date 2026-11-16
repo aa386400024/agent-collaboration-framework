@@ -1,0 +1,71 @@
+{
+  "note": "中性占位样例：一次自治循环结束后的交付包。只存指针与汇总，不复制工件正文。",
+  "packageId": "PKG-EX-20261116",
+  "cycle": {
+    "startedAt": "2026-11-16T01:00:00+08:00",
+    "endedAt": "2026-11-16T07:30:00+08:00",
+    "mode": "human-on-the-loop",
+    "queueSize": 6,
+    "stopReason": "queue-empty"
+  },
+  "counts": {
+    "passed": 1,
+    "conditionalPass": 0,
+    "rejected": 0,
+    "failed": 0,
+    "deadLettered": 1
+  },
+  "tasks": [
+    {
+      "taskId": "EX-101",
+      "contextId": "demo-context",
+      "type": "documentation",
+      "finalStatus": "completed",
+      "reviewVerdict": "passed",
+      "artifactRefs": {
+        "taskSheet": "<adapter-root>/tasks/ex-101-task-sheet.md",
+        "deliveryRecord": "<adapter-root>/archive/ex-101-delivery-record.md",
+        "reply": "<adapter-root>/archive/relay-response-ex-101.json"
+      },
+      "repairCount": 0
+    }
+  ],
+  "deadLetters": [
+    {
+      "taskId": "EX-103",
+      "failureEvidence": [
+        "python conformance/run.py 退出码 1，失败 3 项"
+      ],
+      "attemptedPaths": [
+        "修 schema 后重跑",
+        "回退到上一版 baseline 重跑"
+      ],
+      "decisionPoint": "该契约是否需要拆分为两份契约"
+    }
+  ],
+  "leftovers": {
+    "backlogItems": [
+      "DEBT-EX-001：示例债项"
+    ],
+    "openQuestions": [
+      "策略锚点的稳定编号策略"
+    ],
+    "manualReviewList": [
+      "EX-102 的附条件通过是否可转通过"
+    ]
+  },
+  "pendingApprovals": [
+    {
+      "taskId": "EX-104",
+      "node": "external-release",
+      "action": "对外发布 v2.0.0 说明"
+    }
+  ],
+  "queueSnapshot": [
+    {
+      "taskId": "EX-102",
+      "status": "input-required",
+      "pointer": "<adapter-root>/tasks/ex-102-task-sheet.md"
+    }
+  ]
+}

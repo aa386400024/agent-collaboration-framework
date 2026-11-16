@@ -1,11 +1,11 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:protocol-view:1.0.0",
-  "note": "中性占位样例，非任何真实队列：协议视图是框架内部任务 / 状态 / 工件 / 归组标识到标准协议模型的只读投影，不回写索引；标识与时间戳为演示值。",
+  "contractRef": "urn:agent-collaboration-framework:schema:protocol-view:1.0.0",
+  "note": "中性占位样例，非任何真实队列：协议视图是框架内部任务 / 状态 / 工件 / 归组标识到标准协议模型的只读投影，不回写索引。backlog / ready 属编排前置态，映射为 null——不为它们虚构 DRAFT / QUEUED。",
   "tasks": [
     {
-      "taskId": "TASK-EX-001",
-      "title": "示例任务",
-      "type": "implementation",
+      "taskId": "EX-001",
+      "title": "示例任务：填写一份任务单并回执",
+      "type": "documentation",
       "status": {
         "framework": "working",
         "protocol": "WORKING",
@@ -24,11 +24,12 @@
     }
   ],
   "statusMap": {
-    "backlog": "DRAFT",
-    "ready": "QUEUED",
+    "backlog": null,
+    "ready": null,
     "submitted": "SUBMITTED",
     "working": "WORKING",
     "input-required": "INPUT_REQUIRED",
+    "auth-required": "AUTH_REQUIRED",
     "completed": "COMPLETED",
     "failed": "FAILED",
     "canceled": "CANCELED",
@@ -36,7 +37,7 @@
   },
   "artifacts": [
     {
-      "taskId": "TASK-EX-001",
+      "taskId": "EX-001",
       "kind": "deliveryRecord",
       "ref": "<adapter-root>/archive/<delivery-record-file>"
     }

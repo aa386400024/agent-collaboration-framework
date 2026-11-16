@@ -1,12 +1,75 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
   "title": "Agent Collaboration Framework - Task State Index Contract",
-  "description": "状态索引契约。轻量状态存储：工件正文留在文件，本索引只存指针与状态。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。",
+  "description": "状态索引契约。v1.1.0 起索引是事件日志（state-event）的只读投影：projection 字段记录投影来源与末条事件序号，禁止手改投影中的状态；新增 waitingOn / triggerReason / deadLetter / deadLetterReason 与 verdict.failureReasonCode；归档仅接受终态；时间字段一律 ISO 8601 带时区。",
   "type": "object",
   "additionalProperties": true,
   "required": [
     "version"
+  ],
+  "allOf": [
+    {
+      "properties": {
+        "tasks": {
+          "items": {
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "input-required"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "waitingOn",
+                    "triggerReason"
+                  ],
+                  "properties": {
+                    "waitingOn": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "triggerReason": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "deadLetter"
+                  ],
+                  "properties": {
+                    "deadLetter": {
+                      "const": true
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "deadLetterReason"
+                  ],
+                  "properties": {
+                    "deadLetterReason": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
   ],
   "properties": {
     "version": {
@@ -19,7 +82,7 @@
         "string",
         "null"
       ],
-      "description": "本索引所遵循的契约来源标识。"
+      "description": "本索引所遵循的契约引用（urn:...:task-state-index:X.Y.Z）。"
     },
     "note": {
       "type": [
@@ -27,6 +90,35 @@
         "null"
       ],
       "description": "索引说明：存储形态、字段约定与例外。"
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "journalPointer",
+        "lastEventSeq"
+      ],
+      "description": "投影来源。存在时表示本索引由事件日志重建，禁止手改；缺失表示该部署未启用事件溯源。",
+      "properties": {
+        "journalPointer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "事件日志路径指针。"
+        },
+        "lastEventSeq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "已投影的末条事件序号；与日志末条 eventSeq 必须一致。"
+        },
+        "rebuiltAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "投影重建时间。"
+        }
+      }
     },
     "tasks": {
       "type": "array",
@@ -65,7 +157,34 @@
         "rejected",
         "auth-required"
       ],
-      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED；backlog 与 ready 为编排前置态。"
+      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。auth-required 为冻结预留值。"
+    },
+    "terminalStatus": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "failed",
+        "canceled",
+        "rejected"
+      ],
+      "description": "终态枚举；取值口径与 schemas/contract-enums.json 的 terminalStatuses 一致。"
+    },
+    "failureReasonCode": {
+      "type": "string",
+      "enum": [
+        "contract-invalid",
+        "input-invalid",
+        "permission-denied",
+        "deterministic-defect",
+        "flaky-observation",
+        "preexisting-debt",
+        "timeout",
+        "dependency-blocked",
+        "external-input-missing",
+        "cancelled-by-human",
+        "dead-lettered"
+      ],
+      "description": "失败原因码；取值口径与 schemas/contract-enums.json 的 failureReasonCodes 一致。"
     },
     "taskRecord": {
       "type": "object",
@@ -102,7 +221,7 @@
         },
         "status": {
           "$ref": "#/$defs/taskStatus",
-          "description": "当前状态。"
+          "description": "当前状态（投影值，禁止手改）。"
         },
         "agent": {
           "type": [
@@ -140,13 +259,15 @@
             "string",
             "null"
           ],
-          "description": "创建时间。"
+          "format": "date-time",
+          "description": "创建时间（ISO 8601 带时区）。"
         },
         "claimedAt": {
           "type": [
             "string",
             "null"
           ],
+          "format": "date-time",
           "description": "领取时间；租约到点自动释放。"
         },
         "deadline": {
@@ -154,7 +275,34 @@
             "string",
             "null"
           ],
+          "format": "date-time",
           "description": "截止时间，同时是领取租约的到期点。"
+        },
+        "waitingOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "等待项：input-required 时必填，写明缺什么（输入 / 授权 / 裁决）。"
+        },
+        "triggerReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "中断触发原因：input-required 时必填。"
+        },
+        "deadLetter": {
+          "type": "boolean",
+          "default": false,
+          "description": "死信标记：反复失败或达返修上限的任务隔离，不占用 input-required。"
+        },
+        "deadLetterReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "死信原因：deadLetter 为真时必填。"
         },
         "artifacts": {
           "$ref": "#/$defs/artifactPointers",
@@ -176,7 +324,7 @@
                     "conditional-pass",
                     "rejected"
                   ],
-                  "description": "验收结论三级之一。"
+                  "description": "验收结论三级之一；取值口径与 schemas/contract-enums.json 的 reviewVerdicts 一致。"
                 },
                 "rationale": {
                   "type": [
@@ -184,6 +332,17 @@
                     "null"
                   ],
                   "description": "结论依据摘要。"
+                },
+                "failureReasonCode": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/failureReasonCode"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "打回时的失败原因码；result 为 rejected 时必填。"
                 }
               }
             },
@@ -242,8 +401,8 @@
       "properties": {
         "at": {
           "type": "string",
-          "minLength": 1,
-          "description": "迁移发生时间。"
+          "format": "date-time",
+          "description": "迁移发生时间（ISO 8601 带时区）。"
         },
         "from": {
           "$ref": "#/$defs/taskStatus",
@@ -256,13 +415,20 @@
         "by": {
           "type": "string",
           "minLength": 1,
-          "description": "执行迁移的角色。"
+          "description": "执行迁移的角色或执行方。"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "迁移原因；释放、打回、取消、死信时必须写明。"
         }
       }
     },
     "archivedTask": {
       "type": "object",
-      "additionalProperties": true,
+      "additionalProperties": false,
       "required": [
         "taskId",
         "status"
@@ -273,12 +439,12 @@
           "description": "任务唯一标识。"
         },
         "status": {
-          "$ref": "#/$defs/taskStatus",
-          "description": "归档时的终态。"
+          "$ref": "#/$defs/terminalStatus",
+          "description": "归档时的终态；只允许四个终态。"
         },
         "artifacts": {
           "type": "object",
-          "additionalProperties": true,
+          "additionalProperties": false,
           "properties": {
             "taskSheet": {
               "type": [
@@ -293,9 +459,16 @@
                 "null"
               ],
               "description": "交付记录路径指针。"
+            },
+            "reply": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "回执原文路径指针。"
             }
           },
-          "description": "归档只保留工件指针，不保留运行态字段。"
+          "description": "归档只保留工件指针，不保留运行态字段；additionalProperties 关闭，禁止运行态字段回填。"
         }
       }
     }

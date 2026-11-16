@@ -1,0 +1,51 @@
+{
+  "note": "中性占位样例：任务进入 input-required 时提交的升级消息。判断所需信息必须自带，不许写「请指示」。",
+  "taskId": "EX-002",
+  "contextId": "demo-context",
+  "currentStatus": "input-required",
+  "waitingOn": "策略锚点编号待确认",
+  "attemptedPaths": [
+    {
+      "path": "按任务单原样引用 policyRefs 指向的规则",
+      "conclusion": "规则编号在策略库中不存在，脚本返回 404 等价结果"
+    },
+    {
+      "path": "退化为按章节标题模糊匹配",
+      "conclusion": "命中 3 条规则，无法判定适用哪一条，交由人裁决"
+    }
+  ],
+  "failureEvidence": [
+    {
+      "command": "python tools/resolve_policy.py --ref <policy-anchor>#<rule-id>",
+      "exitCode": 1,
+      "summary": "规则编号不存在",
+      "count": 1
+    }
+  ],
+  "options": [
+    {
+      "id": "A",
+      "approach": "由人给出正确规则编号，任务按原计划继续",
+      "cost": "一次人工确认",
+      "risk": "阻塞时长取决于人响应",
+      "benefit": "不改变切片范围"
+    },
+    {
+      "id": "B",
+      "approach": "把策略锚点改为章节级引用，放宽精确性要求",
+      "cost": "需要 reviewer 复核口径",
+      "risk": "规则精度下降",
+      "benefit": "不阻塞"
+    },
+    {
+      "id": "C",
+      "approach": "取消本任务，另开任务先补策略库索引",
+      "cost": "重新派单",
+      "risk": "交付延后",
+      "benefit": "根因被修掉"
+    }
+  ],
+  "recommendedDecision": "采用 A：请给出正确规则编号；若策略库本身缺条目，则改走 C。",
+  "raisedBy": "executor",
+  "raisedAt": "2026-11-16T09:40:00+08:00"
+}

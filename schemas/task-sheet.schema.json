@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.1.0",
   "title": "Agent Collaboration Framework - Task Sheet Contract",
-  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。",
+  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -14,9 +14,17 @@
     "createdAt"
   ],
   "properties": {
+    "contractRef": {
+      "$ref": "#/$defs/contractRef",
+      "description": "本任务单遵循的契约引用；未填时按适配层声明的默认版本解析。"
+    },
     "taskId": {
       "$ref": "#/$defs/taskId",
       "description": "任务唯一标识，形如 XX-000。"
+    },
+    "parentTaskId": {
+      "$ref": "#/$defs/taskId",
+      "description": "父任务标识（嵌套委派时填写）；沿 parentTaskId 链可回溯到根任务。"
     },
     "contextId": {
       "type": "string",
@@ -34,14 +42,14 @@
     },
     "status": {
       "$ref": "#/$defs/taskStatus",
-      "description": "任务状态，取值见状态机规范。"
+      "description": "立项快照：任务单允许记录的状态。运行态以状态索引 tasks[].status 为唯一权威源；任务单不得在立项后被回写状态（见 docs/task-contract.md §6.3）。"
     },
     "baselineRef": {
       "type": [
         "string",
         "null"
       ],
-      "description": "版本锚点：开工基线的版本控制标识或等价版本标识。"
+      "description": "版本锚点：开工基线的版本控制标识或等价版本标识，形式 <tag>@<commit> 或 <commit>。"
     },
     "dependsOn": {
       "type": "array",
@@ -62,8 +70,8 @@
     },
     "createdAt": {
       "type": "string",
-      "format": "date",
-      "description": "创建日期，ISO 日期格式。"
+      "format": "date-time",
+      "description": "创建时间，ISO 8601 日期时间，必须带时区偏移。"
     },
     "objective": {
       "type": [
@@ -104,7 +112,7 @@
         "$ref": "#/$defs/taskId"
       },
       "default": [],
-      "description": "前置任务标识数组。"
+      "description": "前置任务标识数组；返修任务必须指向被拒任务。"
     },
     "constraints": {
       "type": "array",
@@ -144,18 +152,11 @@
         "minLength": 1
       },
       "default": [],
-      "description": "所需工具类别；具体工具由适配层声明。"
+      "description": "所需工具类别；取值见 schemas/contract-enums.json 的 toolCategories。"
     },
     "agentRole": {
-      "type": "string",
-      "enum": [
-        "orchestrator",
-        "executor",
-        "reviewer",
-        "researcher",
-        "critic"
-      ],
-      "description": "承接角色：orchestrator / executor / reviewer / researcher / critic。"
+      "$ref": "#/$defs/role",
+      "description": "承接角色；human 不是可派发角色，不出现在本枚举。"
     },
     "artifacts": {
       "type": "array",
@@ -223,10 +224,15 @@
         "string",
         "null"
       ],
-      "description": "保留策略。"
+      "description": "保留策略；归档触发依据，口径见 docs/state-machine.md §5.1。"
     }
   },
   "$defs": {
+    "contractRef": {
+      "type": "string",
+      "pattern": "^urn:agent-collaboration-framework:schema:[a-z0-9-]+:[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "契约引用模式；与 schemas/contract-enums.json 的 contractRefPattern 一致。"
+    },
     "taskId": {
       "type": "string",
       "pattern": "^[A-Z0-9]+-[0-9]+$",
@@ -258,7 +264,32 @@
         "rejected",
         "auth-required"
       ],
-      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。本框架取标准任务状态集合的子集，并增加 backlog 与 ready 两个编排前置态；auth-required 为预留值。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED。终态 completed、failed、canceled、rejected 不可逆。"
+      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。auth-required 为冻结预留值，禁止进入。映射：submitted=SUBMITTED，working=WORKING，input-required=INPUT_REQUIRED，auth-required=AUTH_REQUIRED，completed=COMPLETED，failed=FAILED，canceled=CANCELED，rejected=REJECTED；backlog 与 ready 为编排前置态，无标准对应值。"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "orchestrator",
+        "executor",
+        "reviewer",
+        "researcher",
+        "critic"
+      ],
+      "description": "可派发角色；取值口径与 schemas/contract-enums.json 的 roles 一致。human 不参与路由。"
+    },
+    "artifactKind": {
+      "type": "string",
+      "enum": [
+        "document",
+        "dataset",
+        "schema",
+        "code",
+        "report",
+        "spec",
+        "test",
+        "other"
+      ],
+      "description": "工件类型；取值口径与 schemas/contract-enums.json 的 artifactKinds 一致。"
     },
     "reference": {
       "type": "object",
@@ -273,7 +304,7 @@
           "description": "引用工件的路径或标识。"
         },
         "kind": {
-          "type": "string",
+          "$ref": "#/$defs/artifactKind",
           "description": "引用类型。"
         },
         "note": {
@@ -338,17 +369,7 @@
           "description": "产物落点路径；具体目录由适配层声明。"
         },
         "kind": {
-          "type": "string",
-          "enum": [
-            "document",
-            "dataset",
-            "schema",
-            "code",
-            "report",
-            "spec",
-            "test",
-            "other"
-          ],
+          "$ref": "#/$defs/artifactKind",
           "description": "产物类型。"
         }
       }

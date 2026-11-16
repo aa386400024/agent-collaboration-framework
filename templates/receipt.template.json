@@ -1,0 +1,59 @@
+{
+  "note": "机读回执模板。与交付记录（人读，templates/receipt.template.md）成对：同一 taskId、两份文件、指针互引。字段与 schemas/receipt.schema.json 一一对应，不留可选空位——不适用时显式写 null。",
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "<任务标识>",
+  "contextId": "<归组标识>",
+  "type": "implementation",
+  "baselineRef": "<开工基线锚点；无则 null>",
+  "dependsOn": [],
+  "policyRefs": [],
+  "finalStatus": "completed",
+  "changedFiles": {
+    "added": ["<新增文件路径>"],
+    "modified": ["<修改文件路径>"],
+    "deleted": [],
+    "deletionChecks": []
+  },
+  "artifactRefs": {
+    "taskSheet": "<任务单路径>",
+    "deliveryRecord": "<交付记录路径>",
+    "reply": null,
+    "others": []
+  },
+  "gateResults": [
+    {
+      "command": "<实际执行的完整命令>",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "specFiles": null,
+      "machine": null,
+      "wallClock": null,
+      "note": null
+    }
+  ],
+  "reproNotes": "<关键路径如何复现；失败项定性；既有债基线与本次新增分开记录>",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [
+    {
+      "item": "<契约条目>",
+      "result": "pass",
+      "note": null
+    }
+  ],
+  "fieldAlignment": {
+    "result": "aligned",
+    "note": null
+  },
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "<五类核对各条结果摘要>",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

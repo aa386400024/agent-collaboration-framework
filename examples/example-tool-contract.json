@@ -1,6 +1,6 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:tool-contract:1.0.0",
-  "note": "中性占位样例，非任何真实工具：工具标识 TOOL-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。字段可扩展、不删除既有字段。",
+  "schemaRef": "urn:agent-collaboration-framework:schema:tool-contract:1.1.0",
+  "note": "中性占位样例，非任何真实工具：工具标识 TOOL-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。类别取值必须能在 contract-enums.toolCategories 找到。",
   "toolId": "TOOL-EX-001",
   "category": "workspace-read",
   "description": "示例工具：读取工作区内任务单与工件文件内容，不修改任何状态。",
@@ -37,6 +37,6 @@
   "audit": {
     "actorRef": "<caller-role-or-executor>",
     "correlationId": "<task-id-or-receipt-id>",
-    "recordedAt": "2026-01-01T09:00:00+08:00"
+    "recordedAt": "2026-11-16T09:00:00+08:00"
   }
 }

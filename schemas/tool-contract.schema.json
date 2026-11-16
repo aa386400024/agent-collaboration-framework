@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:tool-contract:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:tool-contract:1.1.0",
   "title": "Agent Collaboration Framework - Tool Contract",
   "description": "工具声明契约。承载一个标准工具类别的标识、授权角色、副作用级别、作用资源范围、输入 / 输出契约与审计字段。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。通用层不含项目取值、命令名与路径，具体取值由适配层声明。",
   "type": "object",
@@ -18,9 +18,8 @@
       "description": "工具唯一标识，中性标识，形如 TOOL-READ-WORKSPACE。"
     },
     "category": {
-      "type": "string",
-      "minLength": 1,
-      "description": "工具类别；取值为中性通用类别名（工作区读写、闸门执行、版本控制、检索、状态存储、归档、对外发布等），具体命令由适配层声明。"
+      "$ref": "#/$defs/toolCategory",
+      "description": "工具类别；取值口径与 schemas/contract-enums.json 的 toolCategories 一致，具体命令由适配层声明。"
     },
     "description": {
       "type": [
@@ -178,6 +177,20 @@
     }
   },
   "$defs": {
+    "toolCategory": {
+      "type": "string",
+      "enum": [
+        "workspace-read",
+        "workspace-write",
+        "gate-execution",
+        "version-control",
+        "retrieval",
+        "state-store",
+        "artifact-archive",
+        "artifact-publish"
+      ],
+      "description": "工具类别枚举；取值口径与 schemas/contract-enums.json 的 toolCategories 一致。新增类别须同步真相源与本文档。"
+    },
     "sideEffect": {
       "type": "string",
       "enum": [

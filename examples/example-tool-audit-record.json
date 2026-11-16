@@ -1,9 +1,9 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:tool-contract:1.0.0",
-  "note": "中性占位样例，非任何真实调用：标识与时间戳为演示值，资源范围统一使用 <adapter-root> 前缀。审计记录只追加、不修改既有条目；字段可扩展、不删除既有字段。",
-  "auditId": "AUD-EX-001",
-  "actorRef": "<caller-role-or-executor>",
-  "correlationId": "<task-id-or-receipt-id>",
+  "note": "中性占位样例：一次工具调用的审计事件。审计链只追加不修改；denied 必须写原因。",
+  "eventId": "AUD-0001",
+  "actorRef": "executor",
+  "correlationId": "<task-id>",
+  "taskId": "<task-id-or-null>",
   "toolId": "TOOL-EX-001",
   "category": "workspace-read",
   "sideEffect": "read-only",
@@ -11,8 +11,8 @@
     "<adapter-root>/tasks",
     "<adapter-root>/archive"
   ],
-  "taskId": "<task-id-or-null>",
   "result": "allowed",
   "reason": null,
-  "recordedAt": "2026-01-01T09:00:00+08:00"
+  "approvalId": null,
+  "recordedAt": "2026-11-16T09:00:00+08:00"
 }
