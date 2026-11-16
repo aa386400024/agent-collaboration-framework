@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范层**：角色模型、任务契约、状态机、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、演进路线。
 >
-> 版本 1.1.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ Markdown 模板 + 适配层规范
+> 版本 1.4.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ Markdown 模板 + 适配层规范
 > 本仓库**不含**运行时代码、编排引擎、脚本、CI 配置与第三方依赖。
 
 ---
@@ -63,22 +63,26 @@ agent-collaboration-framework/
 │   ├── tools.md              # 工具契约：类别、声明结构、权限收口与审计
 │   ├── autonomous-loop.md    # 自治循环：环上循环模型、决策边界、返修与死信、交付包
 │   └── evolution.md          # 四级演进路线
-├── schemas/                  # JSON Schema（Draft 2020-12）
+├── schemas/                  # JSON Schema（Draft 2020-12）与枚举数据真相源
 │   ├── task-sheet.schema.json
 │   ├── task-state-index.schema.json
 │   ├── tool-contract.schema.json
-│   └── agent-card.schema.json
+│   ├── agent-card.schema.json
+│   ├── review-handover.schema.json
+│   └── contract-enums.json   # 枚举取值与标识模式数据真相源（非 Schema）
 ├── templates/                # Markdown 模板骨架
 │   ├── task-sheet.template.md
 │   ├── receipt.template.md
 │   ├── tool.template.md
-│   └── agent-card.template.md
+│   ├── agent-card.template.md
+│   └── review.template.md
 ├── adapters/                 # 适配层规范（只定义映射项，不含取值）
 │   └── README.md
 └── examples/                 # 中性占位样例
     ├── example-task-state-index.json
     ├── example-tool-contract.json
-    └── example-agent-card.json
+    ├── example-agent-card.json
+    └── example-review-handover.json
 ```
 
 阅读顺序建议：`roles.md` → `task-contract.md` → `state-machine.md` → `receipt-contract.md` → `acceptance.md`；其余规范按需查阅。
@@ -123,6 +127,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 状态索引 | `schemas/task-state-index.schema.json` | 全部任务的运行态指针与归档指针 |
 | 工具声明 | `schemas/tool-contract.schema.json` | 每个工具类别的授权角色、副作用级别与 IO 契约 |
 | 能力声明 | `schemas/agent-card.schema.json` | 代理角色、能力标签、允许工具、资源范围、边界与可用性 |
+| 意见交接件 | `schemas/review-handover.schema.json` | 协商轮方案意见、风险、备选、争议点与裁决 |
+
+`schemas/contract-enums.json` 是跨契约复用的枚举取值与标识模式数据真相源（非 Schema）：适配层读取其中常量，不在自身代码里手写镜像；各 Schema 文件内的 `enum` / `pattern` 为自包含镜像，取值须与该文件一致。
 
 两条通用规则：
 

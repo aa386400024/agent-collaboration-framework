@@ -111,5 +111,6 @@
 | 租约、超时释放、重试、失败定性、崩溃恢复 | `docs/reliability.md` |
 | 角色隔离与能力声明 | `docs/roles.md` §3、§5 |
 | 验收五类、三级结论、脚本化分界 | `docs/acceptance.md` |
+| 协商轮意见与裁决交接件 | `schemas/review-handover.schema.json`；`docs/roles.md` §2.6 |
 | 工具类别、副作用分级与审计 | `docs/tools.md` |
 | 演进档位与触发条件 | `docs/evolution.md` |

@@ -15,8 +15,7 @@
   ],
   "properties": {
     "taskId": {
-      "type": "string",
-      "pattern": "^[A-Z0-9]+-[0-9]+$",
+      "$ref": "#/$defs/taskId",
       "description": "任务唯一标识，形如 XX-000。"
     },
     "contextId": {
@@ -25,15 +24,7 @@
       "description": "同主题多任务的归组标识；返修新任务沿用同一值。"
     },
     "type": {
-      "type": "string",
-      "enum": [
-        "implementation",
-        "review",
-        "investigation",
-        "documentation",
-        "fix",
-        "verification"
-      ],
+      "$ref": "#/$defs/taskType",
       "description": "任务类型。"
     },
     "title": {
@@ -55,8 +46,7 @@
     "dependsOn": {
       "type": "array",
       "items": {
-        "type": "string",
-        "pattern": "^[A-Z0-9]+-[0-9]+$"
+        "$ref": "#/$defs/taskId"
       },
       "default": [],
       "description": "上游任务标识数组；上游全部完成才解锁本任务。"
@@ -111,8 +101,7 @@
     "priorTasks": {
       "type": "array",
       "items": {
-        "type": "string",
-        "pattern": "^[A-Z0-9]+-[0-9]+$"
+        "$ref": "#/$defs/taskId"
       },
       "default": [],
       "description": "前置任务标识数组。"
@@ -238,6 +227,23 @@
     }
   },
   "$defs": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[0-9]+$",
+      "description": "任务唯一标识模式；取值口径与 schemas/contract-enums.json 的 taskIdPattern 一致。"
+    },
+    "taskType": {
+      "type": "string",
+      "enum": [
+        "implementation",
+        "review",
+        "investigation",
+        "documentation",
+        "fix",
+        "verification"
+      ],
+      "description": "任务类型；取值口径与 schemas/contract-enums.json 的 taskTypes 一致。"
+    },
     "taskStatus": {
       "type": "string",
       "enum": [
@@ -252,7 +258,7 @@
         "rejected",
         "auth-required"
       ],
-      "description": "状态枚举。本框架取标准任务状态集合的子集，并增加 backlog 与 ready 两个编排前置态；auth-required 为预留值。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED。终态 completed、failed、canceled、rejected 不可逆。"
+      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。本框架取标准任务状态集合的子集，并增加 backlog 与 ready 两个编排前置态；auth-required 为预留值。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED。终态 completed、failed、canceled、rejected 不可逆。"
     },
     "reference": {
       "type": "object",

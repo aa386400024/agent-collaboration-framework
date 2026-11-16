@@ -46,6 +46,11 @@
     }
   },
   "$defs": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+-[0-9]+$",
+      "description": "任务唯一标识模式；取值口径与 schemas/contract-enums.json 的 taskIdPattern 一致。"
+    },
     "taskStatus": {
       "type": "string",
       "enum": [
@@ -60,7 +65,7 @@
         "rejected",
         "auth-required"
       ],
-      "description": "状态枚举。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED；backlog 与 ready 为编排前置态。"
+      "description": "状态枚举；取值口径与 schemas/contract-enums.json 的 taskStatuses 一致。映射关系：submitted 对应 SUBMITTED，working 对应 WORKING，input-required 对应 INPUT_REQUIRED，auth-required 对应 AUTH_REQUIRED，completed 对应 COMPLETED，failed 对应 FAILED，canceled 对应 CANCELED，rejected 对应 REJECTED；backlog 与 ready 为编排前置态。"
     },
     "taskRecord": {
       "type": "object",
@@ -71,8 +76,7 @@
       ],
       "properties": {
         "taskId": {
-          "type": "string",
-          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "$ref": "#/$defs/taskId",
           "description": "任务唯一标识。"
         },
         "contextId": {
@@ -117,8 +121,7 @@
         "dependsOn": {
           "type": "array",
           "items": {
-            "type": "string",
-            "pattern": "^[A-Z0-9]+-[0-9]+$"
+            "$ref": "#/$defs/taskId"
           },
           "default": [],
           "description": "上游任务标识数组。"
@@ -266,8 +269,7 @@
       ],
       "properties": {
         "taskId": {
-          "type": "string",
-          "pattern": "^[A-Z0-9]+-[0-9]+$",
+          "$ref": "#/$defs/taskId",
           "description": "任务唯一标识。"
         },
         "status": {

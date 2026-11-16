@@ -1,0 +1,33 @@
+{
+  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.0.0",
+  "note": "中性占位样例，非任何真实任务：reviewId、taskId、contextId 与提交方均为演示值。字段可扩展、不删除既有字段。",
+  "handoverKind": "review",
+  "schemaVersion": "1.0.0",
+  "reviewId": "REVIEW-001",
+  "taskId": "TASK-001",
+  "contextId": "CTX-EX-001",
+  "proposal": "在切片范围内按既定契约实现；优先复用已有纯函数与既有门禁，不新增未声明依赖。",
+  "risks": [
+    "相邻模块可能被顺手改动而超出切片范围",
+    "既有技术债基线可能被误记为本批新增"
+  ],
+  "alternatives": [
+    "按现状直接实现；改动面最小，但需在偏差表注明例外",
+    "先补前置重构再实现；更干净，但扩大本次切片范围"
+  ],
+  "disputes": [
+    "是否允许在本切片内调整相邻旧文件的既有口径"
+  ],
+  "recommendation": "采纳切片内实现；相邻旧文件不就地重构，相关问题另开任务登记。",
+  "createdBy": "AGENT-EX-002",
+  "createdAt": "2026-11-16T09:00:00Z",
+  "resolution": {
+    "decision": "adopt-with-revision",
+    "rationale": "意见与切片边界一致；相邻重构项转入遗留登记，不进入本次变更集。",
+    "resolvedBy": "AGENT-EX-001",
+    "resolvedAt": "2026-11-16T09:30:00Z"
+  },
+  "producedBy": "AGENT-EX-002",
+  "producedAt": "2026-11-16T09:00:00Z",
+  "note": "示例占位；真实裁决口径由适配层声明。"
+}

@@ -143,3 +143,4 @@ roleBindings:
 | 任务单的角色指派 | `roleBindings` |
 | 状态索引的存放位置 | `directories.stateIndex` |
 | 工件的来源追溯中的项目标识 | `projectId` |
+| 跨契约枚举取值与标识模式 | 读取 `schemas/contract-enums.json` 中的常量，不在适配层手写枚举与正则镜像 |
