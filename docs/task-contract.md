@@ -1,8 +1,20 @@
 # 任务与工件契约
 
 > 规范层 · 任务单字段组、工件模型、概念映射、来源追溯、不可变规则
-> 机读契约：`schemas/task-sheet.schema.json`（任务单）｜`schemas/task-state-index.schema.json`（状态索引）
+> 机读契约：`schemas/task-sheet.schema.json`（任务单）｜`schemas/task-state-index.schema.json`（状态索引）｜`schemas/state-event.schema.json`（状态事件）
 > 相关：`docs/state-machine.md`｜`docs/receipt-contract.md`｜`docs/acceptance.md`
+
+---
+
+## 0. 单载体原则（v2.0.0）
+
+任务单只有**一份真相源**：Markdown 文件的 **YAML frontmatter**。frontmatter 就是 `schemas/task-sheet.schema.json` 的实例，校验器直接解析 frontmatter 做契约校验；正文只写解释、依据与取舍，**不复制字段值**。
+
+| 反模式 | 后果 | 本规范的规定 |
+| --- | --- | --- |
+| 正文表格写一份字段、frontmatter 再写一份 | 两份数据必然漂移，校验无法判定以谁为准 | 正文出现字段说明时，冲突一律以 frontmatter 为准；禁止把正文当数据源 |
+| 只有 Markdown 表格、没有机读载体 | 校验物理不可执行（v1.4.0 的真实缺陷） | frontmatter 必须存在且字段齐全，否则任务单不成立 |
+| 另存一份 JSON 副本 | 同一事实两份文件 | 仅回执有独立 JSON 本体（见 `docs/receipt-contract.md` §0），任务单不设 JSON 副本 |
 
 ---
 
@@ -10,8 +22,9 @@
 
 | 契约 | 载体 | 作用 | 谁写 | 谁校验 |
 | --- | --- | --- | --- | --- |
-| 任务单 | Markdown（frontmatter + 正文） | 定义一个工作单元的目标、范围、门禁与风险 | 编排者立项 | 双方 + 验收者 |
-| 状态索引 | JSON | 记录全部任务的运行态指针、领取、依赖与迁移历史 | 编排者 | 编排者 + 验收者 |
+| 任务单 | Markdown（frontmatter 全量 + 正文解释） | 定义一个工作单元的目标、范围、门禁与风险 | 编排者立项 | 双方 + 验收者 + `conformance` |
+| 状态索引 | JSON（事件日志的投影） | 记录全部任务的运行态指针、领取、依赖与迁移历史 | 仅由 `rebuild_index` 生成 | 编排者 + 验收者 + INV-15 |
+| 事件日志 | JSON Lines | 状态变化的唯一写面 | 单写者（编排者或持锁执行方） | INV-16 |
 | 工件 | 文件 | 承载交付物正文 | 执行者 | 验收者 |
 
 **分工不重叠**：任务单是**契约本体**（要做什么）；状态索引是**运行态指针**（现在到哪、产物在哪）；工件是**正文**（实际做了什么）。
@@ -46,15 +59,17 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
+| `contractRef` | string | 否 | 本任务单遵循的契约引用 `urn:...:task-sheet:X.Y.Z`；未填时按适配层默认版本解析 |
 | `taskId` | string | 是 | 唯一标识，格式 `^[A-Z0-9]+-[0-9]+$` |
+| `parentTaskId` | string | 否 | 父任务标识（嵌套委派时填写）；沿 `parentTaskId` 链回溯到根任务，用于 `docs/roles.md` §4.4 的任务标识路径 |
 | `contextId` | string | 是 | 同主题多任务归组；返修新任务沿用 |
 | `type` | enum | 是 | `implementation` / `review` / `investigation` / `documentation` / `fix` / `verification` |
 | `title` | string | 是 | 一句话标题 |
-| `status` | enum | 是 | 见 `docs/state-machine.md` §1 |
+| `status` | enum | 是 | **立项快照**：立项时状态；运行态以状态索引为唯一权威源，任务单不得回写（见 §6.3） |
 | `baselineRef` | string | 否 | 版本锚点（版本控制标识或等价版本标识） |
 | `dependsOn` | string[] | 否 | 上游 `taskId` 数组；上游完成才解锁 |
 | `policyRefs` | string[] | 否 | 策略规则锚点数组，具体指向由适配层定义 |
-| `createdAt` | string(date) | 是 | ISO 日期 |
+| `createdAt` | string(date-time) | 是 | ISO 8601 日期时间，**必须带时区偏移** |
 
 ### 3.2 目标组
 
@@ -84,14 +99,14 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `requiredSkills` | string[] | 否 | 路由所需能力标签 |
-| `requiredTools` | string[] | 否 | 所需工具，具体工具由适配层声明 |
-| `agentRole` | enum | 否 | `orchestrator` / `executor` / `reviewer` / `researcher` / `critic` |
+| `requiredTools` | string[] | 否 | 所需工具类别，取值见 `docs/tools.md` §2 的 8 类；具体工具由适配层声明 |
+| `agentRole` | enum | 否 | `orchestrator` / `executor` / `reviewer` / `researcher` / `critic`；`human` 不可派发，不出现在本枚举 |
 
 ### 3.6 交付物组
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `artifacts` | object[] | 否 | 产出清单，元素含 `artifacts[].name` / `artifacts[].path` / `artifacts[].kind` |
+| `artifacts` | object[] | 否 | 产出清单，元素含 `artifacts[].name` / `artifacts[].path` / `artifacts[].kind`；`kind` 取 8 值枚举 `document` / `dataset` / `schema` / `code` / `report` / `spec` / `test` / `other` |
 | `artifactSchema` | string | 否 | 产出结构标识（如结构化产出的字段契约名） |
 | `deliveryPath` | string | 否 | 落点（由适配层给出目录映射） |
 
@@ -184,9 +199,25 @@
 
 ---
 
+### 6.3 任务单冻结与状态唯一权威源（v2.0.0）
+
+| 项 | 规定 |
+| --- | --- |
+| 冻结时点 | 任务单在 `ready` 之后**冻结**；`objective`、`successCriteria`、`scope`、`exclusions`、`gates` 不得在派发后修改 |
+| `status` 语义 | 任务单上的 `status` 是**立项快照**，仅供登记与检索；它不是运行态真相源，不得回写 |
+| 运行态真相源 | 状态索引 `tasks[].status`（由 `state-event` 日志投影而来） |
+| 变更需求 | 目标或切片变化 → 新开任务（沿用 `contextId`），不改冻结的任务单 |
+| 例外 | 仅在 `backlog` 阶段允许修订；修订后必须重跑 `python conformance/run.py` |
+
+> 允许"任务单 + 索引 + 回执"三处都出现同一字段（如 `taskId`、`baselineRef`），但**只允许一处权威**：任务标识与基线以任务单为准，运行态以索引为准，交付结论以回执为准。三方不一致即 INV-11 违规。
+
+---
+
 ## 7. 字段扩展规则
 
 - 新增能力以**附加字段**承载，既有字段不删、不改语义、不改必填性；
 - 扩展需同步更新：任务单 schema、状态索引 schema（如涉及）、模板骨架、`docs/task-contract.md` 字段表；
+- 契约版本以 `$id` 末尾版本为准，并由 `schemas/versions.json` 登记三轴（framework / enums / contracts）；版本不一致由 V12 拦截；
+- 扩展若为**破坏性**（删字段、收窄枚举、改语义），必须在 `versions.json` 的 `breakingIn` 与 `CHANGELOG.md` 同时写明，并给出迁移方式；
 - 消费端按**契约版本**分派解析，不得在消费端复算口径（见 `docs/acceptance.md` §4）；
 - 扩展记录进 `CHANGELOG.md`，版本号按语义化版本递增。

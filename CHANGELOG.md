@@ -14,6 +14,71 @@
 
 ---
 
+## [2.0.0] - 2026-11-16
+
+**从"规范文档仓"升级为"规范 + 契约 + 校验"仓。** 契约不再只是一组 Markdown 表格：每份契约都有可执行的 schema 与反例，状态平面改为事件溯源，校验器与 CI 进入仓库。此次变更包含**准破坏性变更**（见下"兼容性"小节），故递增主版本。
+
+### 边界变更（对外语义）
+
+- 仓库定位由"纯文本规范仓"改为"规范 + 契约 + 校验仓"：新增 `conformance/`（校验器）与 `.github/workflows/contracts.yml`（CI）。
+- 1.4.0 及以前在 README / `docs/evolution.md` 声称的"本仓库不含运行时代码、CI 配置与依赖清单"**不再成立**，已同步改写。仓库仍不含代理调度器、编排引擎与业务实现。
+- `LICENSE` 不变（MIT）。
+
+### 新增契约（5 份）
+
+- `schemas/state-event.schema.json` 1.0.0：状态事件，14 种事件类型，`eventId` / `eventSeq` / `idempotencyKey` 三重唯一。
+- `schemas/receipt.schema.json` 1.0.0：机读回执，21 个必填字段，七组字段 + 3 组 `allOf` 条件。
+- `schemas/escalation.schema.json` 1.0.0：升级消息，`options` 至少两个。
+- `schemas/approval.schema.json` 1.0.0：审批记录，6 个审批节点、3 种决策。
+- `schemas/delivery-package.schema.json` 1.0.0：夜间交付包，8 个必填分组。
+- `schemas/tool-audit-event.schema.json` 1.0.0：工具调用审计事件，`allowed` 需无 `reason` 限制、`denied` 必填 `reason`、`sensitive` 已批准必带 `approvalId`。
+
+### 升级契约（3 份）
+
+- `schemas/task-sheet.schema.json` 1.0.0 → **1.1.0**：新增 `contractRef`、`parentTaskId`；`createdAt` 收紧为 `date-time`；`artifactKind` 收敛为 8 值 `$defs`；`role` 收敛为 5 值 `$defs`。
+- `schemas/task-state-index.schema.json` 1.0.0 → **1.1.0**：新增 `projection`（`journalPointer` / `lastEventSeq` / `rebuiltAt`）、`waitingOn` / `triggerReason`、`deadLetter` / `deadLetterReason`、`verdict.failureReasonCode`；`archivedTask` 收紧为 `additionalProperties: false`；两处 `if` 补 `required` 修掉**空真陷阱**（字段缺失时条件恒真，导致所有任务被误判违规）。
+- `schemas/tool-contract.schema.json` / `agent-card.schema.json` / `review-handover.schema.json` → **1.1.0**：工具类别收敛为 8 值枚举；能力声明去 `human`、增 `availability` 4 值；意见交接件时间字段收紧为 `date-time`。
+
+### 新增机制
+
+**单载体原则**：任务单、工具声明、能力声明、意见交接件的字段只由 Markdown `frontmatter` 承载，`frontmatter` 即 schema 实例，正文只写解释与理由——修掉 1.4.0 的根本缺陷"同一字段两份载体、校验物理不可执行"。回执为机读 JSON，交付记录为人读 Markdown，两份文件同 `taskId`、指针互引（`receiptRef` / `deliveryRecord.ref`）。
+
+**事件溯源**：`state/journal.jsonl` 是唯一写面（append-only），`state/index.json` 是其只读投影（带 `projection` 块）。`python conformance/rebuild_index.py` 重建，幂等（`rebuiltAt` 恒 `null` 时逐字节一致）作为 DoD 证据，由 INV-15 / INV-16 校验。
+
+**16 条不变量**：`schemas/invariants.yaml` 定规范目录，`conformance/checks.py` 用函数注册表求值，无 DSL；每条必须有反例 fixture。
+
+**迁移表补全与修正**：`transitions` 新增 `submitted → completed`（只能由 reviewer 触发）、`submitted → rejected`（必须带 `verdict.failureReasonCode` 并新开返修任务）、`working → ready`（仅租约超时 / 失联的显式释放，须写 `releaseReason`）；`auth-required` 冻结（`frozenStatuses` 收录、出边为空），缺授权一律进 `input-required` 并附升级消息。
+
+**校验器与 CI**：`conformance/` 六个模块（`run.py` / `checks.py` / `acf_core.py` / `state_projection.py` / `rebuild_index.py` / `expected.json`），V1–V14 十四类护栏，22 个反例单元；`python conformance/run.py --changelog-gate` 挂进 CI。收尾实测（本机，2026-11-16）：**检查项 488、失败 0、fixtures 34/34 通过、不变量落地覆盖 16/16**（加 `--changelog-gate` 为 489 项、失败 0）；改造前的基线为 475 项 / 27 项失败，27 项全部落在文档层（README 收录、治理件缺失、CHANGELOG 条目），随本次收尾清零。
+
+**版本三轴**：`schemas/versions.json` 登记 `framework` / `enums` / `contracts` 三轴与 `compatibility` 区间；V12 校验 `$id` 版本与登记一致。
+
+**治理件**：`CONTRACTS.md`（契约清单与变更流程）、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS`、`conformance/README.md`、`docs/rfc/RFC-0001-event-sourced-state.md`。
+
+### 兼容性（准破坏性变更）
+
+| 变更 | 影响 | 适配方式 |
+| --- | --- | --- |
+| `finalStatus` 由 3 值扩为 4 值（新增 `canceled`） | 严格校验旧枚举的消费方会拒收 | 适配层声明 `unknownEnumPolicy: tolerant`（默认）；`canceled` 必填 `cancellationReason` |
+| 任务单 `status` 语义降级为"立项快照" | 依赖任务单回写运行态的流程失效 | 运行态改读状态索引；任务单冻结，不再回写 |
+| `auth-required` 冻结 | 依赖该状态的流程无出边 | 一律改走 `input-required` + `escalation` |
+| `finalStatus` / `reviewVerdict` 分离 | 原先混用一个字段的流程需拆分 | 终态看 `finalStatus`，验收结论看 `reviewVerdict` |
+| `archivedTask` 收紧 | 归档条目带运行态字段会被拒 | 归档只留 `taskId` / `status` / `artifacts` |
+
+### 历史留痕补记（F-07）
+
+1.4.0 的变更记录声称"字段集合均未调整"，但 commit `49f0eb5` 实际改动 4 文件、+127 行且未入 CHANGELOG。本次补记：该提交属**未记录的契约扩展**，已在 2.0.0 的 schema 重写中一并归位并纳入版本三轴；此后契约改动必须同时更新 `CHANGELOG.md` 与 `schemas/versions.json`，否则 V11 / V12 拦截。
+
+### 校验与回归
+
+- 全套 schema 由 `Draft202012Validator` + `FormatChecker` 校验样例与 fixtures；
+- 反例统计口径修正：反例必须**触发**登记的预期错误码且不得零触发才算通过（此前把"预期失败"误记为 fixture 失败，导致 34/34 被误报为 10/34）；
+- 枚举镜像路径修正：`agent-card` 的角色 / 可用性走 `$defs.role.enum` / `$defs.availability.enum`；
+- `receipt.gateResults[].specFiles` 由 `integer` 改为 `["integer","null"]`（用例数不适用时显式 `null`）；
+- `reviews/evidence/*.out.txt` 行尾归一为 LF，全仓文本无 BOM、无 CRLF。
+
+---
+
 ## [1.4.0] - 2026-11-16
 
 契约复用与协商轮意见标准件成型：跨契约枚举 / 标识模式收敛为单一数据真相源；新增意见交接件 Schema、模板与中性样例；补熔断扩展位参数与计数口径。纯规范与 Schema 新增，无运行时代码、无脚本、无依赖清单。

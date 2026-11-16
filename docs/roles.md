@@ -104,24 +104,25 @@
 ### 4.4 嵌套委派
 
 - 子团队领头者对上层屏蔽内部结构；上层只与领头者交互，不感知其内部进一步委派。
-- 嵌套层级与任务标识路径保留在工件来源追溯中，保证审计可追到根任务。
+- 嵌套层级用任务单的 `parentTaskId` 表达（v2.0.0）：子任务填父任务标识，沿链回溯到根任务；`taskId` 本身不扩模式、不编码层级，保持 `^[A-Z0-9]+-[0-9]+$` 的向后兼容。
+- 任务标识路径保留在工件来源追溯（`docs/task-contract.md` §5）中，保证审计可追到根任务；状态索引不为层级开新字段。
 
 ---
 
 ## 5. 能力声明（Agent Card 概念位）
 
-编排者按**能力声明**而不是按名字路由任务。能力声明是一个结构化描述，包含：
+编排者按**能力声明**而不是按名字路由任务。能力声明的机读契约是 `schemas/agent-card.schema.json`（v1.1.0），字段以文件 **frontmatter** 承载（单载体原则，见 `docs/task-contract.md` §0），正文只写解释。
 
 | 字段 | 含义 |
 | --- | --- |
-| `role` | 角色标识（见 §1） |
+| `role` | 角色标识，取 `contract-enums.roles` 的 5 值之一 |
 | `skills` | 能力标签，用于匹配任务的 `requiredSkills` |
-| `tools` | 允许使用的工具集合（与权限模型对齐，见 `docs/security-and-policy.md`） |
+| `tools` | 允许使用的工具集合（与权限模型对齐，见 `docs/security-and-policy.md`），推荐填 §2 的 8 类工具类别 |
 | `resources` | 允许访问的资源范围 |
 | `limits` | 已知边界：能做 / 不能做 / 需要升级 |
-| `availability` | 当前是否可被派发 |
+| `availability` | 可派发性，取 `contract-enums.availabilities` 的 4 值：`available` / `busy` / `offline` / `blocked` |
 
-> 本版本只规定**声明的字段**与**使用方式**，不规定声明文件的位置与格式 —— 那属于适配层（见 `adapters/README.md`）。
+> **`human` 不可派发**：`role` 的 schema 枚举与工具声明里的 `allowedRoles` 都不含 `human`（`contract-enums.nonRoutableRoles` 显式登记）。人只出现在决策、批准、裁决记录里，不出现在领取记录里——这一点由 V14 枚举镜像检查兜底，写错即闸门失败。
 
 ---
 
@@ -141,5 +142,6 @@
 ## 7. 角色与状态机的关系
 
 - 角色决定**谁**可以做某次迁移；状态机决定**哪些**迁移合法。
-- 合法迁移表见 `docs/state-machine.md` §4；每次迁移都必须向状态索引追加一条 `history` 记录（时间、原状态、新状态、执行者）。
-- 领取（`submitted`）记录领取者与领取时间；释放（回到 `ready`）记录释放原因。
+- 合法迁移表见 `docs/state-machine.md` §4；每次迁移都必须向状态索引追加一条 `history` 记录（时间、原状态、新状态、执行者），而索引本身由事件日志投影生成（§8）。
+- 领取（`submitted`）记录领取者与领取时间；释放（回到 `ready`）必须记录 `releaseReason`。
+- `submitted → completed` 只由 `reviewer` 触发；`submitted → rejected` 必须带 `verdict.failureReasonCode`。

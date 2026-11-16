@@ -88,3 +88,8 @@
 - 审计记录**追加写**，既有记录不改写；需要修订时写新记录并指向被修订项；
 - 审计记录支持按任务标识 / 角色 / 时间检索与回放；
 - 协议本身通常只提供关联标识而不提供防篡改证据链，**防篡改由工件不可变规则与日志追加写兜底**。
+
+**v2.0.0 的两条机读载体**：
+
+- 工具调用审计落 `schemas/tool-audit-event.schema.json`，字段含 `eventId` / `actorRef` / `taskId` / `toolId` / `category` / `sideEffect` / `result` / `reason` / `approvalId`；`denied` 无原因、`sensitive` 无审批编号的记录 schema 直接拒收（见 `docs/tools.md` §7）。
+- 状态审计落 `schemas/state-event.schema.json` 的追加日志；日志是唯一写面，索引只是投影，"改索引掩盖动作"会被 INV-15 的重建比对发现（见 `docs/state-machine.md` §8）。

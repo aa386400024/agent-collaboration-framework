@@ -1,7 +1,8 @@
 # 状态机
 
 > 规范层 · 状态枚举、迁移路径、有效迁移约束、状态规则、协议映射注释
-> 机读契约：`schemas/task-state-index.schema.json`（`status` 枚举与 `history` 记录）
+> 机读契约：`schemas/task-state-index.schema.json`（`status` 枚举与 `history` 记录）、`schemas/state-event.schema.json`（唯一写入面）
+> 迁移表真相源：`schemas/contract-enums.json` 的 `transitions`；本文 §4.1 与它必须逐条一致，由 `conformance/run.py` 的 V14 与 INV-05 双重校验
 > 相关：`docs/task-contract.md`｜`docs/reliability.md`｜`docs/human-in-the-loop.md`
 
 ---
@@ -19,9 +20,9 @@
 | `failed` | 终态 | 错误结束，附原因 | 不可恢复错误 / 超时 |
 | `canceled` | 终态 | 完成前取消，释放资源 | 人工取消 / 需求作废 |
 | `rejected` | 终态 | 验收打回，附原因 | 验收不通过 |
-| `auth-required` | 预留 | 需要认证 / 授权 | 当前形态不使用，枚举保留 |
+| `auth-required` | 冻结预留 | 需要认证 / 授权（v2 冻结） | 当前形态禁止进入；需要授权一律走 `input-required` |
 
-> `auth-required` 为**预留枚举值**：本形态不启用，保留是为了将来接入需要认证的外部代理时不必改契约。
+> `auth-required` 为**冻结预留枚举值**：v2 起禁止进入（`contract-enums.frozenStatuses` 收录，`transitions['auth-required']` 为空数组）。保留是为了将来接入需要认证的外部代理时不必改契约；在此之前，任何"缺授权"都必须进入 `input-required` 并按 `schemas/escalation.schema.json` 提交升级消息。
 
 ---
 
@@ -39,7 +40,7 @@
 | `rejected` | `REJECTED` |
 | `backlog` / `ready` | 无对应 —— 本框架额外增加的**编排前置**态 |
 
-**映射原则**：本框架取标准状态集合的**子集**并增加两个编排前置态；一旦进入标准终态，其语义与标准协议一致。schema 的 `status` 枚举处带有本映射的注释。
+**映射原则**：本框架取标准状态集合的**子集**并增加两个编排前置态；一旦进入标准终态，其语义与标准协议一致。映射的唯一真相源是 `schemas/contract-enums.json` 的 `statusMap`：`backlog` / `ready` 映射为 `null`，**不得**为它们虚构 `DRAFT` / `QUEUED` 等协议值；schema 的 `status` 枚举处带有本映射的注释。
 
 ---
 
@@ -70,12 +71,15 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | --- | --- |
 | `backlog` | `ready`、`canceled` |
 | `ready` | `submitted`、`backlog`、`canceled` |
-| `submitted` | `working`、`ready`（释放）、`canceled`、`failed`、`input-required` |
-| `working` | `submitted`（回执）、`input-required`、`failed`、`canceled` |
+| `submitted` | `working`、`ready`（释放）、`completed`（验收通过）、`rejected`（验收打回）、`canceled`、`failed`、`input-required` |
+| `working` | `submitted`（回执）、`ready`（租约释放）、`input-required`、`failed`、`canceled` |
 | `input-required` | `working`、`ready`、`failed`、`canceled` |
 | `completed` / `failed` / `canceled` / `rejected` | 无（终态不可变） |
 
 > `rejected` 的后续动作**不是**迁移回 `ready`，而是在同一 `contextId` 下**新开一个任务**。索引中保留被拒任务作为不可变记录，新任务通过 `priorTasks` 指向它。
+>
+> `submitted → completed` 只能由 reviewer 在五类核对与三级结论完成后触发；执行者不得自行把任务置为 `completed`。
+> `working → ready` 只允许在租约超时或执行方失联后的**显式释放**时发生，必须写 `releaseReason`；它不是"退回重做"的捷径。
 
 ---
 
@@ -92,6 +96,9 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 7 | **领取留痕** | 领取时写入 `claimedAt` 与领取者；释放时同样留痕 |
 | 8 | **归档只读** | 归档记录只保留任务标识、终态与工件指针 |
 | 9 | **终态工件只登记已交付** | 终态任务只登记已交付的工件指针；清单之外的半成品文件不登记为交付工件（见 §5.1） |
+| 10 | **单写者与事件驱动** | 状态变化只能通过向事件日志追加一条 `state-event` 发生；索引由日志投影重建，禁止手改（见 §8） |
+| 11 | **死信隔离** | 反复失败或达返修上限的任务标记 `deadLetter` 并进入终态；禁止借 `input-required` 长期占位、日后复活 |
+| 12 | **中断必有决断材料** | `input-required` 必须同时具备 `waitingOn`、`triggerReason` 与升级消息（至少两个可选方案），否则视为裸中断 |
 
 ### 5.1 终态任务的工件归宿
 
@@ -123,6 +130,28 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 依赖 | `tasks[].dependsOn` |
 | 租约到期点 | `tasks[].deadline` |
 | 工件指针 | `tasks[].artifacts.taskSheet` / `artifacts.deliveryRecord` / `artifacts.reply` |
-| 验收结论 | `tasks[].verdict.result` / `verdict.rationale` |
-| 迁移历史 | `tasks[].history[]`（元素含 `at` / `from` / `to` / `by`） |
-| 归档 | `archivedTasks[]`（元素含 `taskId` / `status` / `artifacts`） |
+| 验收结论 | `tasks[].verdict.result` / `verdict.rationale` / `verdict.failureReasonCode` |
+| 中断等待 | `tasks[].waitingOn` / `tasks[].triggerReason` |
+| 死信 | `tasks[].deadLetter` / `tasks[].deadLetterReason` |
+| 迁移历史 | `tasks[].history[]`（元素含 `at` / `from` / `to` / `by` / `reason`） |
+| 归档 | `archivedTasks[]`（元素含 `taskId` / `status` / `artifacts`，`additionalProperties: false`） |
+| 投影来源 | `projection.journalPointer` / `projection.lastEventSeq` / `projection.rebuiltAt` |
+
+---
+
+## 8. 事件溯源与投影（v2.0.0）
+
+状态平面是**事件溯源**的：
+
+| 概念 | 落地位置 | 约束 |
+| --- | --- | --- |
+| 唯一写面 | `state/journal.jsonl`（JSON Lines，一行一条 `schemas/state-event.schema.json`） | 只追加，不修改、不删除；删除行等于篡改审计 |
+| 只读投影 | `state/index.json`（`schemas/task-state-index.schema.json`） | 带 `projection` 块时禁止手改；缺失表示该部署未启用事件溯源 |
+| 重建 | `python conformance/rebuild_index.py --journal <日志> --out <索引>` | 同一日志重建必须逐字节一致（`rebuiltAt` 除外），由 INV-15 校验 |
+| 幂等 | `eventSeq` / `eventId` / `idempotencyKey` 三重唯一 | 重复投递不产生第二条事件（INV-16） |
+| 并发 | 单写者：日志写入必须持锁或用单一写入进程 | 多写者不合并、不重排；冲突时以 `eventSeq` 小者为先并重新投递 |
+
+事件类型 14 种，取值与语义以 `schemas/contract-enums.json` 的 `eventTypes` 为准；`created`、`dead-lettered`、`archived` 三类事件的 `from`/`to` 不参与迁移合法性校验（初始化与状态补充），其余事件必须命中 `transitions[from]`。
+
+**重建即验收**：索引是否可信，不看它写了什么，看"删掉它能不能重建出来"。重建不一致一律视为索引被手改，交付不成立。
+

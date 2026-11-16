@@ -1,0 +1,112 @@
+# QUICKSTART — 10 分钟接入
+
+> 目标：让一个新项目在 10 分钟内跑通一次"立项 → 派发 → 回执 → 验收 → 归档"的闭环，并且每一步都能被机器校验。
+> 详细规则见 `docs/`，契约清单见 `CONTRACTS.md`，术语见 `GLOSSARY.md`。
+
+---
+
+## 0. 前置
+
+| 项 | 要求 |
+| --- | --- |
+| python | 3.11+ |
+| 依赖 | `jsonschema`（4.x）、`pyyaml`（6.x） |
+| 版本控制 | 可用 git（V11 闸门依赖 `git status`） |
+
+```bash
+python -c "import jsonschema, yaml; print(jsonschema.__version__)"
+python conformance/run.py            # 先确认基线全绿
+```
+
+---
+
+## 1. 三分钟：声明适配层
+
+复制 `adapters/README.md` §4 的骨架，填上八类映射项：`projectId`、`directories`、`tools` / `gates`、`policyAnchors`、`frameworkVersionRange`、`roleBindings`、`statePlane`、`conformance`。
+
+- `directories.stateJournal` 指向 `journal.jsonl`，`directories.stateIndex` 指向投影文件；
+- `statePlane.lock` 选一种互斥方式（`file-lock` / `single-writer` / `serial-queue`）；
+- `conformance.unknownEnumPolicy` 默认写 `tolerant`。
+
+---
+
+## 2. 三分钟：立项
+
+1. 复制 `templates/task-sheet.template.md`，改名 `TASK-001.<slug>.md`；
+2. 填写 `frontmatter`：`taskId` / `contextId` / `type` / `title` / `status: backlog` / `createdAt`（带时区）/ `objective` / `successCriteria` / `scope.files` 或 `exclusions` / `gates[]`；
+3. 校验单张任务单：
+
+```bash
+python conformance/run.py --verbose
+```
+
+> `frontmatter` 就是 schema 实例。正文只写解释，不要复制字段值——重复即漂移，冲突一律以 `frontmatter` 为准。
+
+---
+
+## 3. 两分钟：状态推进
+
+每次状态变化**只做一件事**：向 `journal.jsonl` 追加一条事件，然后重建索引。
+
+```bash
+# 1) 追加事件（一条 JSON 一行，字段见 schemas/state-event.schema.json）
+#    必填：eventId / eventSeq / type / taskId / from / to / actor / at / idempotencyKey
+# 2) 重建投影
+python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json
+# 3) 校验
+python conformance/run.py
+```
+
+不要手改 `index.json`：它是投影，手改会被 INV-15 抓住（重建结果与提交内容不一致）。
+
+---
+
+## 4. 一分钟：交付与验收
+
+1. 执行方产出两份文件：`RECEIPT-001.receipt.json`（机读，按 `schemas/receipt.schema.json`）与 `TASK-001.delivery.md`（人读，按 `templates/receipt.template.md`）；
+2. 两份文件同 `taskId`，指针互引：交付记录写 `receiptRef`，回执 `artifactRefs.deliveryRecord` 指回交付记录；
+3. 回执必须写：`contractRef`、七组字段、`finalStatus`（四终态）、`reviewVerdict`、`gateResults`（命令 / 退出码 / 错误 / 警告 / 用例数）；
+4. reviewer 按 `docs/acceptance.md` 的 2.0 映射表逐类核对；
+5. 通过则事件日志追加 `submitted → completed`（只能 reviewer 触发），打回则 `submitted → rejected` 并在同 `contextId` 新开返修任务。
+
+---
+
+## 5. 一分钟：接进 CI
+
+`.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → `python conformance/run.py --changelog-gate`。接入项目只需把仓路径与分支过滤改成自己的。
+
+本地提交前的最小动作：
+
+```bash
+python conformance/run.py --changelog-gate
+```
+
+改了 `docs/`、`schemas/`、`templates/`、`examples/`、`adapters/`、`conformance/`、`CONTRACTS.md`、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS` 任一项，就必须同时改 `CHANGELOG.md`，否则 V11 直接失败。
+
+---
+
+## 6. 十项自查（交付前逐条打勾）
+
+- [ ] 任务单 `frontmatter` 字段齐全，`successCriteria` 至少一条；
+- [ ] `createdAt` 是带时区的 `date-time`；
+- [ ] 事件日志追加了本次迁移，索引已重建；
+- [ ] 回执七组字段齐全，无 `<...>` 占位；
+- [ ] `finalStatus` 与 `reviewVerdict` 分开填；
+- [ ] `canceled` 有 `cancellationReason`，`failed` / `rejected` 有 `failureReasonCode`；
+- [ ] 交付记录与回执同 `taskId`、指针互引；
+- [ ] 归档只留 `taskId` / `status` / `artifacts`；
+- [ ] 反例 fixture 确实触发了预期错误码（看 `--verbose` 输出）；
+- [ ] `python conformance/run.py` 全绿，数字已记进交付记录。
+
+---
+
+## 7. 常见失败
+
+| 现象 | 原因 | 处置 |
+| --- | --- | --- |
+| `V14 枚举镜像不一致` | 改了 `contract-enums.json` 但没同步 schema 镜像 | 逐处同步 `enum`，不要改判定逻辑 |
+| `V12 版本三轴不一致` | schema `$id` 版本与 `versions.json` 不同 | 两处同时改，并在 CHANGELOG 记条目 |
+| `INV-15 索引与日志投影不一致` | 手改了 `index.json` 或投影器漂移 | 删索引重建；若仍不一致，查 `state_projection.py` |
+| `INV-07 裸中断` | `input-required` 没写 `waitingOn` / `triggerReason` | 补字段并附升级消息（≥2 方案） |
+| `V5 含 CRLF` | Windows 编辑器或 PowerShell 重定向写入 | 统一 LF，勿用 `>` 重定向写仓内文件 |
+| `V3 工件指针不存在` | 回执 `artifactRefs` 指向未生成的交付记录 | 先产出文件，再写指针 |

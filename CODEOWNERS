@@ -1,0 +1,25 @@
+# CODEOWNERS — 契约与校验器责任人
+#
+# 语法：GitHub CODEOWNERS（路径后跟 owner handle）。
+# 接入方 fork 本仓时，把 @zoran 换成自己组织的 handle；不要留空 owner。
+#
+# 责任边界：
+#   - 契约（schemas/）与校验器（conformance/）的改动必须由契约责任人评审；
+#   - 规范正文（docs/）与治理件由规范责任人评审；
+#   - 模板与样例随对应契约同批评审，不单独放行。
+
+*                       @zoran
+
+/schemas/               @zoran
+/conformance/           @zoran
+/templates/             @zoran
+/examples/              @zoran
+/docs/                  @zoran
+/adapters/              @zoran
+/.github/               @zoran
+
+/CONTRACTS.md           @zoran
+/GLOSSARY.md            @zoran
+/QUICKSTART.md          @zoran
+/CHANGELOG.md           @zoran
+/README.md              @zoran

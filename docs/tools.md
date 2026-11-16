@@ -1,6 +1,7 @@
 # 工具契约
 
 > 规范层 · 标准工具类别、声明结构、输入 / 输出契约、副作用分级、权限收口与调用审计
+> 机读契约：`schemas/tool-contract.schema.json`（工具声明）｜`schemas/tool-audit-event.schema.json`（调用审计事件）
 > 相关：`docs/security-and-policy.md` §1–§2（权限模型与副作用分级）｜`docs/roles.md` §5（能力声明）｜`docs/evolution.md` §3.2（L1 工具标准化）｜`adapters/README.md` §3.3（工具与闸门映射）
 
 ---
@@ -30,7 +31,7 @@
 | `artifact-archive` | 归档工件与回执 | 受限写 | 任务单与交付记录成对归档；归档条目只保留轻量指针 |
 | `artifact-publish` | 对外发布或不可逆发布 | 敏感操作 | 必须绑定审批节点与留痕；默认禁止自动执行 |
 
-> 类别可按接入方需要扩展；新增类别沿用本节的职责、副作用与资源声明方式。类别名是中性标识，不绑定特定厂商或工具框架。
+> 类别为**封闭枚举**（8 值），真相源为 `schemas/contract-enums.json` 的 `toolCategories`；schema 中 `category` 直接 `$ref` 到同一枚举。扩展类别必须同时改真相源、schema 与本节表格，并由 V14 与 V6 双重校验——不允许只在文档加一行。
 
 ## 3. 工具声明结构
 
@@ -39,7 +40,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `toolId` | string | 是 | 工具唯一标识，中性标识，形如 `TOOL-READ-WORKSPACE` |
-| `category` | string | 是 | 工具类别，取值见 §2 或扩展类别 |
+| `category` | enum | 是 | 工具类别，取 §2 的 8 个值之一（封闭枚举，见 `contract-enums.toolCategories`） |
 | `description` | string | 否 | 工具职责一句话说明 |
 | `sideEffect` | enum | 是 | 副作用级别：`read-only` / `restricted-write` / `sensitive`，定义见 §5 |
 | `allowedRoles` | role[] | 是 | 允许调用的角色白名单；未列出的角色一律拒绝 |
@@ -78,30 +79,47 @@
 
 ## 7. 调用审计记录
 
-每次工具调用必须留下可追溯记录，审计关联标识见 `docs/security-and-policy.md` §7：
+每次工具调用必须追加一条审计事件（机读契约 `schemas/tool-audit-event.schema.json`），审计关联标识见 `docs/security-and-policy.md` §7：
 
 | 字段 | 说明 |
 | --- | --- |
+| `eventId` | 审计事件唯一标识，形如 `AUD-0001` |
 | `actorRef` | 调用方角色或执行方标识 |
 | `correlationId` | 关联本次调用与任务单 / 交付记录 / 回执的标识 |
-| `resources` | 本次调用实际作用的资源范围 |
+| `taskId` | 关联任务标识；无任务关联为 `null` |
+| `toolId` | 被调用工具标识 |
+| `category` | 本次调用命中的工具类别（8 值之一） |
 | `sideEffect` | 本次调用的副作用级别 |
-| `recordedAt` | 调用记录时间，ISO 时间戳 |
+| `resources` | 本次调用实际作用的资源范围 |
+| `result` | `allowed` / `denied` |
+| `reason` | 拒绝原因；`denied` 必填 |
+| `approvalId` | 敏感操作对应的审批记录标识；`sensitive` 且 `allowed` 时必填 |
+| `recordedAt` | 调用记录时间，ISO 8601 带时区 |
 
-审计记录与任务审计链衔接：`taskId` 贯穿任务单、交付记录、回执与提交信息，保证工具调用可回溯到具体任务。
+审计记录与任务审计链衔接：`taskId` 贯穿任务单、交付记录、回执与提交信息，保证工具调用可回溯到具体任务。审计链只追加不修改；`denied` 无原因或 `sensitive` 无审批编号的记录不得入库（schema `allOf` 直接拦截）。
 
 ## 8. 标准机读校验护栏
 
-下列检查项是框架自带的机读校验口径；规则在此成文，具体可执行脚本属工具链落地物（L1 演进承载），框架仓不提供脚本运行时。检查分界与 `docs/acceptance.md` §3 一致：输入确定、判据确定、可重复的归可脚本化；涉及语义与意图的仍由人工 / 编排者判断。
+下列检查项是框架自带的机读校验口径。**自 v2.0.0 起这些护栏不再是"口径"而是可执行闸门**：实现位于 `conformance/checks.py`，入口为 `python conformance/run.py`，`conformance/expected.json` 为每个反例登记预期错误码。检查分界与 `docs/acceptance.md` §3 一致：输入确定、判据确定、可重复的归可脚本化；涉及语义与意图的仍由人工 / 编排者判断。
 
-| # | 护栏检查项 | 判据 | 分界 |
+| # | 护栏检查项 | 判据 | 实现 |
 | --- | --- | --- | --- |
-| V1 | 任务单契约校验 | 任务单必填字段齐全、字段组符合 `schemas/task-sheet.schema.json` | 可脚本化 |
-| V2 | 状态索引契约校验 | 索引结构、归档轻量指针、版本模式符合 `schemas/task-state-index.schema.json` | 可脚本化 |
-| V3 | 工件指针存在性 | 索引与任务单登记的工件指针存在且非空，可反查交付记录 | 可脚本化 |
-| V4 | 相对链接可达 | 文档内相对链接目标存在；断链归零或显式标注 | 可脚本化 |
-| V5 | 编码一致性 | 文本工件无 BOM、换行与约定编码一致（如纯 LF） | 可脚本化 |
-| V6 | 工具契约校验 | 工具声明符合 `schemas/tool-contract.schema.json`；副作用级别与角色授权齐全 | 可脚本化 |
+| V1 | 任务单契约校验 | 任务单 frontmatter 必填字段齐全、字段组符合 `schemas/task-sheet.schema.json` | `checks.check_schemas` / `check_examples` / fixtures `valid/task-sheet`、`invalid/task-sheet` |
+| V2 | 状态平面契约校验 | 索引结构、归档严格化、`projection` 与 `history` 符合 `schemas/task-state-index.schema.json`；事件符合 `schemas/state-event.schema.json` | `checks._validate_file` + fixtures `invalid/state` |
+| V3 | 工件指针存在性 | 索引 / 回执登记的工件指针存在且非空；`<...>` 占位不计 | `checks.check_pointers` |
+| V4 | 相对链接可达 | 文档内相对链接目标存在；断链归零或显式标注 | `checks.check_links` |
+| V5 | 编码一致性 | 文本工件无 BOM、纯 LF、严格 UTF-8 | `checks.check_encoding` |
+| V6 | 工具契约校验 | 工具声明符合 `schemas/tool-contract.schema.json`；类别命中 8 值枚举，角色白名单与副作用齐全 | `checks.check_examples` + fixtures `valid/tool-contract` |
+| V7 | 其余契约族校验 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 意见交接件各自符合其 schema | `checks.check_examples` + fixture 目录 |
+| V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-16 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
+| V9 | 模板↔schema 漂移 | 模板 frontmatter 的键集合必须落在 schema 的字段路径内；schema 必填字段必须在模板出现 | `checks.check_templates` |
+| V10 | README 索引覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件必须被 README 收录 | `checks.check_readme` |
+| V11 | CHANGELOG 同步 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（CI 用 `--changelog-gate`） | `checks.check_changelog` |
+| V12 | 版本三轴一致 | 每份 schema 的 `$id` 版本 = `schemas/versions.json` 登记版本；framework 版本在 CHANGELOG 有条目 | `checks.check_versions` |
+| V13 | 事件日志重放幂等 | 从日志重建索引两次结果逐字节一致；与提交的索引一致 | `conformance/state_projection` + INV-15 |
+| V14 | 枚举镜像一致 | schema 中每个枚举必须与 `contract-enums` 真相源逐值一致；`taskId` / `contractRef` 模式全仓一致 | `checks.check_enums` |
+
+> 新增护栏的完整流程：先在 `docs/tools.md` §8 登记编号 → 再写检查函数 → 再补正例与反例 → 最后 `python conformance/run.py` 全绿。缺任一步视为未落地。
 
 ## 9. 与其他规范的指针关系
 

@@ -1,9 +1,9 @@
 # agent-collaboration-framework
 
-> 通用多 Agent 协作框架的**规范层**：角色模型、任务契约、状态机、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、演进路线。
+> 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 1.4.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ Markdown 模板 + 适配层规范
-> 本仓库**不含**运行时代码、编排引擎、脚本、CI 配置与第三方依赖。
+> 版本 2.0.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
+> 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
 
 ---
 
@@ -11,35 +11,38 @@
 
 多 agent 协作里真正会失控的通常不是代码，而是**契约**：谁做什么、做到什么程度算完、凭什么说做完了、卡住了找谁拍板。本框架把这四件事定义成可机读、可核对、可追溯的契约，其余全部交给接入项目。
 
-框架回答七个问题：
+框架回答八个问题：
 
 | # | 问题 | 规范 |
 | --- | --- | --- |
 | 1 | 谁来做 | 角色、职责、边界、隔离规则 —— `docs/roles.md` |
 | 2 | 做什么 | 任务单字段组与工件模型 —— `docs/task-contract.md` |
-| 3 | 做到哪一步 | 九态状态机与迁移规则 —— `docs/state-machine.md` |
-| 4 | 怎么算交付 | 七组字段回执 —— `docs/receipt-contract.md` |
+| 3 | 做到哪一步 | 十态状态机、迁移规则与事件溯源 —— `docs/state-machine.md` |
+| 4 | 怎么算交付 | 七组字段回执与交付记录 —— `docs/receipt-contract.md` |
 | 5 | 凭什么信 | 五类验收与三级结论 —— `docs/acceptance.md` |
-| 6 | 崩了怎么办 | 可靠性 —— `docs/reliability.md`；上下文与记忆 —— `docs/context-and-memory.md` |
+| 6 | 崩了怎么办 | 可靠性、死信与事件日志 —— `docs/reliability.md`；上下文与记忆 —— `docs/context-and-memory.md` |
 | 7 | 谁能拍板 | 安全与策略 —— `docs/security-and-policy.md`；人在环 —— `docs/human-in-the-loop.md` |
+| 8 | 怎么自动化 | 工具契约 —— `docs/tools.md`；自治循环 —— `docs/autonomous-loop.md` |
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
 
+**v2.0.0 的关键变化**：规范从"只能读"变成"必须过闸"。任务单、回执、状态平面、事件日志、工具声明、能力声明、升级、审批、交付包、协议视图、审计事件全部有可校验的 schema；16 条不变量逐条有反例；CI 每次改动都跑同一套闸门。
+
 ---
 
-## 2. 两层模型
+## 2. 三层模型
 
 | 层 | 位置 | 内容 | 谁维护 |
 | --- | --- | --- | --- |
-| **通用层** | 本仓库 | 规范文档、契约 schema、模板、示例、适配层规范 | 框架维护者 |
-| **适配层** | 各接入项目 | 项目标识、目录映射、工具与闸门命令、策略锚点、框架版本依赖 | 接入项目 |
+| **规范层** | 本仓库 `docs/` | 语义规则、不变量、边界 | 框架维护者 |
+| **契约层** | 本仓库 `schemas/` `templates/` | 机读 schema、枚举真相源、模板 | 框架维护者 |
+| **适配层** | 各接入项目 | 项目标识、目录映射、工具与闸门命令、策略锚点、版本区间 | 接入项目 |
 
-两层的关系是**语义 / 落点**：
+- 规范层说：任务单必须有 `baselineRef` 这个版本锚点；
+- 契约层说：`baselineRef` 是字符串，`status` 只能取枚举里的十个值；
+- 适配层说：本项目的版本锚点取哪个版本控制标识，闸门命令是什么。
 
-- 通用层说：任务单必须有 `baselineRef` 这个版本锚点；
-- 适配层说：本项目的版本锚点取 `<版本控制锚点>`，闸门命令是 `<声明命令>`。
-
-**硬不变量**：通用层不出现任何项目特定取值。目录名、命令、工具名称、业务实体、真实任务标识一律只允许出现在适配层；`examples/` 内的样例只用中性占位。
+**硬不变量**：通用层不出现任何项目特定取值。目录名、命令、工具名称、业务实体、真实任务标识一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
 
 ---
 
@@ -47,74 +50,122 @@
 
 ```text
 agent-collaboration-framework/
-├── README.md                 # 本文：定位、两层模型、导览、快速上手
-├── CHANGELOG.md              # 语义化版本记录
-├── LICENSE                   # MIT License（版权人 Zoran, 2026）
-├── docs/                     # 规范正文（12 篇）
-│   ├── roles.md              # 角色模型与隔离规则
-│   ├── task-contract.md      # 任务与工件契约
-│   ├── state-machine.md      # 状态枚举与迁移规则
-│   ├── receipt-contract.md   # 七组字段回执契约
-│   ├── acceptance.md         # 验收五类与三级结论
-│   ├── reliability.md        # 可靠性机制
-│   ├── context-and-memory.md # 上下文隔离与记忆分层
-│   ├── security-and-policy.md# 权限、策略与审计
-│   ├── human-in-the-loop.md  # 人在环模式与升级
-│   ├── tools.md              # 工具契约：类别、声明结构、权限收口与审计
-│   ├── autonomous-loop.md    # 自治循环：环上循环模型、决策边界、返修与死信、交付包
-│   └── evolution.md          # 四级演进路线
-├── schemas/                  # JSON Schema（Draft 2020-12）与枚举数据真相源
-│   ├── task-sheet.schema.json
-│   ├── task-state-index.schema.json
-│   ├── tool-contract.schema.json
-│   ├── agent-card.schema.json
-│   ├── review-handover.schema.json
-│   └── contract-enums.json   # 枚举取值与标识模式数据真相源（非 Schema）
-├── templates/                # Markdown 模板骨架
+├── README.md                  # 本文：定位、三层模型、导览、快速上手
+├── CHANGELOG.md               # 语义化版本记录（版本闸门会校验）
+├── CONTRACTS.md               # 契约清单、真相源表、变更流程
+├── GLOSSARY.md                # 术语表：任务单/回执/交付记录/投影/死信/不变量…
+├── QUICKSTART.md              # 10 分钟接入路径
+├── CODEOWNERS                 # 契约与校验器的责任人
+├── LICENSE                    # MIT License（版权人 Zoran, 2026）
+├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
+├── docs/                      # 规范正文（12 篇 + RFC）
+│   ├── roles.md               # 角色模型、隔离规则与能力声明
+│   ├── task-contract.md       # 任务单字段组、工件模型、单载体原则
+│   ├── state-machine.md       # 状态枚举、迁移表、事件溯源与投影
+│   ├── receipt-contract.md    # 回执七组字段与交付记录分工
+│   ├── acceptance.md          # 五类核对、脚本化分界、三级结论
+│   ├── reliability.md         # 租约、重试、死信、事件日志、崩溃恢复
+│   ├── context-and-memory.md  # 上下文隔离与记忆分层
+│   ├── security-and-policy.md # 权限、策略与审计链
+│   ├── human-in-the-loop.md   # 人在环模式、升级消息与审批节点
+│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V14 护栏
+│   ├── autonomous-loop.md     # 环上循环、返修限次、死信、夜间交付包
+│   ├── evolution.md           # 四级演进路线与仓库边界
+│   └── rfc/
+│       └── RFC-0001-event-sourced-state.md  # 为什么改用事件溯源
+├── schemas/                   # JSON Schema（Draft 2020-12）与真相源
+│   ├── task-sheet.schema.json         # 1.1.0 任务单（frontmatter 即实例）
+│   ├── task-state-index.schema.json   # 1.1.0 状态索引（日志的投影）
+│   ├── state-event.schema.json        # 1.0.0 状态事件（唯一写面）
+│   ├── receipt.schema.json            # 1.0.0 机读回执
+│   ├── escalation.schema.json         # 1.0.0 升级消息
+│   ├── approval.schema.json           # 1.0.0 审批记录
+│   ├── delivery-package.schema.json   # 1.0.0 夜间交付包
+│   ├── tool-contract.schema.json      # 1.1.0 工具声明（8 类）
+│   ├── tool-audit-event.schema.json   # 1.0.0 工具调用审计事件
+│   ├── agent-card.schema.json         # 1.1.0 能力声明
+│   ├── review-handover.schema.json    # 1.1.0 意见交接件
+│   ├── protocol-view.schema.json      # 1.0.0 协议视图
+│   ├── contract-enums.json            # 枚举与标识模式真相源（非 Schema）
+│   ├── invariants.yaml                # 16 条不变量的规范目录
+│   └── versions.json                  # 三轴版本：framework / enums / contracts
+├── templates/                 # 模板骨架（frontmatter 全量承载字段）
 │   ├── task-sheet.template.md
-│   ├── receipt.template.md
 │   ├── tool.template.md
 │   ├── agent-card.template.md
-│   └── review.template.md
-├── adapters/                 # 适配层规范（只定义映射项，不含取值）
+│   ├── review.template.md
+│   ├── receipt.template.md    # 人读交付记录
+│   └── receipt.template.json  # 机读回执
+├── adapters/                  # 适配层规范（只定义映射项，不含取值）
 │   └── README.md
-└── examples/                 # 中性占位样例
-    ├── example-task-state-index.json
-    ├── example-tool-contract.json
-    ├── example-agent-card.json
-    └── example-review-handover.json
+├── examples/                  # 中性占位样例（全部过 schema 校验）
+│   ├── example-task-state-index.json
+│   ├── example-state-event.json
+│   ├── example-tool-contract.json
+│   ├── example-tool-audit-record.json
+│   ├── example-agent-card.json
+│   ├── example-review-handover.json
+│   ├── example-protocol-view.json
+│   ├── example-receipt.json
+│   ├── example-escalation.json
+│   ├── example-approval.json
+│   └── example-delivery-package.json
+├── reviews/                   # 架构审查报告与机械核对证据（非规范正文，不计入 docs 篇数）
+│   ├── 2026-11-16-架构审查与企业级优化方案.md
+│   └── evidence/              # 审查脚本与原始输出
+└── conformance/               # 契约校验器（本仓的可执行部分）
+    ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
+    ├── checks.py              # V1–V14 检查实现与 16 条不变量求值
+    ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
+    ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
+    ├── rebuild_index.py       # 投影重建 CLI
+    ├── expected.json          # 22 个反例的预期错误码
+    ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
+    └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
 ```
 
-阅读顺序建议：`roles.md` → `task-contract.md` → `state-machine.md` → `receipt-contract.md` → `acceptance.md`；其余规范按需查阅。
+阅读顺序建议：`QUICKSTART.md` → `docs/roles.md` → `docs/task-contract.md` → `docs/state-machine.md` → `docs/receipt-contract.md` → `docs/acceptance.md`；其余按需查阅。
 
 ---
 
 ## 4. 快速上手
 
-### 4.1 接入一个项目
+### 4.1 跑一次闸门（30 秒）
+
+```bash
+python conformance/run.py            # 全量：静态检查 + fixtures + 不变量
+python conformance/run.py --verbose  # 打印每一项，含通过项
+python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
+```
+
+依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
+
+### 4.2 接入一个项目
 
 1. 读 `docs/roles.md`，确认角色分工与验收独立性要求；
-2. 按 `adapters/README.md` 声明六类映射项；
-3. 复制 `templates/task-sheet.template.md` 作为项目任务单模板；
-4. 复制 `templates/receipt.template.md` 作为项目交付记录模板；
-5. 用 `schemas/task-sheet.schema.json` 校验每张任务单，用 `schemas/task-state-index.schema.json` 校验状态索引；
-6. 按 `docs/acceptance.md` 的五类核对验收，按 `docs/receipt-contract.md` 的七组字段回收。
+2. 按 `adapters/README.md` 声明八类映射项（含 `statePlane` 与 `conformance`）；
+3. 复制 `templates/task-sheet.template.md` 立项，`frontmatter` 即 schema 实例；
+4. 复制 `templates/receipt.template.md`（人读）与 `templates/receipt.template.json`（机读）；
+5. 每次状态变化向 `state/journal.jsonl` 追加一条事件，用 `python conformance/rebuild_index.py` 重建索引；
+6. 按 `docs/acceptance.md` 五类核对验收，按 `docs/receipt-contract.md` 七组字段回收；
+7. 把 `python conformance/run.py --changelog-gate` 挂进 CI。
 
-### 4.2 单个任务的最小闭环
+### 4.3 单个任务的最小闭环
 
 ```text
 backlog ──► ready ──► submitted ──► working ──►（回执）submitted ──► completed
-                                        │
+                                        │                     └──► rejected
                                         └──► input-required ──► working
 ```
 
-闭环五步：立项（`backlog` → `ready`）、派发（`ready` → `submitted`）、开工（`submitted` → `working`）、回执（`working` → `submitted`）、验收（`submitted` → `completed`）。每一跳都必须向状态索引追加一条 `history` 记录，详见 `docs/state-machine.md`。
+闭环五步：立项（`backlog` → `ready`）、派发（`ready` → `submitted`）、开工（`submitted` → `working`）、回执（`working` → `submitted`）、验收（`submitted` → `completed` 或 `rejected`）。每一跳都写一条 `state-event`，索引只是它的投影，详见 `docs/state-machine.md` §8。
 
-### 4.3 一次交付必须留下什么
+### 4.4 一次交付必须留下什么
 
-- 一张**任务单**（字段齐全、契约明确）；
-- 一份**交付记录**（七组字段，见 `docs/receipt-contract.md`）；
-- 一条**状态索引记录**（状态、依赖、工件指针、迁移历史）；
+- 一张**任务单**（frontmatter 字段齐全、契约明确）；
+- 一份**交付记录**（人读七组表格）；
+- 一份**回执**（机读 JSON，与交付记录同 `taskId`、指针互引）；
+- 一条**事件日志记录**与由它重建的**状态索引**；
 - 可复现的**闸门证据**（命令、退出码、数字）。
 
 ---
@@ -123,37 +174,71 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 | 契约 | Schema | 校验对象 |
 | --- | --- | --- |
-| 任务单 | `schemas/task-sheet.schema.json` | 每张任务单的元数据与正文字段组 |
-| 状态索引 | `schemas/task-state-index.schema.json` | 全部任务的运行态指针与归档指针 |
-| 工具声明 | `schemas/tool-contract.schema.json` | 每个工具类别的授权角色、副作用级别与 IO 契约 |
-| 能力声明 | `schemas/agent-card.schema.json` | 代理角色、能力标签、允许工具、资源范围、边界与可用性 |
-| 意见交接件 | `schemas/review-handover.schema.json` | 协商轮方案意见、风险、备选、争议点与裁决 |
+| 任务单 | `schemas/task-sheet.schema.json` | 任务单 frontmatter（单载体原则） |
+| 状态索引 | `schemas/task-state-index.schema.json` | 运行态指针、归档指针、投影元信息 |
+| 状态事件 | `schemas/state-event.schema.json` | 事件日志的每一行 |
+| 回执 | `schemas/receipt.schema.json` | 机读回执（七组字段） |
+| 升级消息 | `schemas/escalation.schema.json` | 中断时提交的升级消息 |
+| 审批记录 | `schemas/approval.schema.json` | 6 个审批节点的决策 |
+| 交付包 | `schemas/delivery-package.schema.json` | 夜间循环结束的汇总 |
+| 工具声明 | `schemas/tool-contract.schema.json` | 8 类工具、授权角色、副作用 |
+| 审计事件 | `schemas/tool-audit-event.schema.json` | 每次工具调用 |
+| 能力声明 | `schemas/agent-card.schema.json` | 角色、能力、工具、可用性 |
+| 意见交接件 | `schemas/review-handover.schema.json` | 协商轮意见与裁决 |
+| 协议视图 | `schemas/protocol-view.schema.json` | 状态映射与任务视图 |
 
-`schemas/contract-enums.json` 是跨契约复用的枚举取值与标识模式数据真相源（非 Schema）：适配层读取其中常量，不在自身代码里手写镜像；各 Schema 文件内的 `enum` / `pattern` 为自包含镜像，取值须与该文件一致。
+`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 16 条实现一一对应。
 
-两条通用规则：
+三条通用规则：
 
-1. **字段可扩展，不删除既有字段**。新增能力以附加字段承载，既有字段的语义与必填性保持稳定。
-2. **开放对象**。schema 的 `additionalProperties` 允许附加字段，便于接入方在不改通用层的前提下扩展。
+1. **字段可扩展，不删除既有字段**。新增能力以附加字段承载，既有字段语义与必填性保持稳定。
+2. **单载体**。任务单、工具声明、能力声明、意见交接件的字段只存在于 frontmatter；正文只写解释，冲突以 frontmatter 为准。
+3. **开放对象**。schema 的 `additionalProperties` 允许附加字段，但不得借它回填运行态字段或绕开校验。
 
 ---
 
-## 6. 版本与兼容性
+## 6. 护栏与不变量
 
-- 契约版本用语义化版本号标识，随数据下发，消费端按版本分派解析（见 `docs/acceptance.md` 的契约口径核对）。
-- 规范层与适配层分别声明版本依赖：适配层必须写明所依赖的框架版本区间（见 `adapters/README.md`）。
-- 通用层承诺**只增不删**；删除既有字段或改变其语义属于破坏性变更，须显式批准并递增主版本号。
+14 类机读护栏（V1–V14，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像。
+
+16 条不变量（`schemas/invariants.yaml`）：任务单必填非空、状态词汇唯一、迁移史完整、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过必有原因、索引是日志的忠实投影、日志唯一且单调。
+
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 22 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。
 
 ---
 
-## 7. 边界声明
+## 7. 版本与兼容性
 
-- 本仓库是**规范与契约**，不是运行时；接入方自行选择执行方式。
-- 本仓库**厂商中立**：不绑定任何模型厂商、编排框架、协议实现；协议相关内容只作为概念扩展位出现（`docs/evolution.md`、`docs/roles.md`）。
+- 版本三轴：`framework`（本仓整体）、`enums`（枚举真相源）、`contracts`（每份 schema 的 `$id` 版本），全部登记在 `schemas/versions.json`。
+- 契约版本随数据下发（`contractRef`），消费端按版本分派解析；`schemaVersion` 字段已弃用。
+- 通用层承诺**只增不删**；删除字段、收窄枚举或改变语义属准破坏性 / 破坏性变更，须在 `versions.json` 的 `breakingIn` 与 `CHANGELOG.md` 同时写明。
+- 适配层必须声明 `unknownEnumPolicy`（`tolerant` / `strict`），默认 `tolerant`：读到未知枚举值按未识别处理并告警，不猜测、不静默丢弃。
+
+---
+
+## 8. 边界声明
+
+- 本仓库是**规范 + 契约 + 校验**，不是运行时：不提供代理调度器、编排引擎与业务实现。
+- 本仓库**包含**契约校验器（`conformance/`）与 CI 工作流（`.github/workflows/contracts.yml`）；v1.4.0 所称"不含运行时代码、CI 配置与依赖清单"自 2.0.0 起不再成立。
+- 本仓库**厂商中立**：不绑定任何模型厂商、编排框架、协议实现；协议映射以 `schemas/protocol-view.schema.json` 表达。
 - 本仓库**与任何业务无关**：不含业务实体、业务规则、业务数据与项目路径。
+- 规范变更走 `docs/rfc/` 的 RFC 流程；契约与校验器变更走 `CONTRACTS.md` 的变更流程。
 
 ---
 
-## 8. 许可
+## 9. 治理件
 
-本框架以 [MIT License](LICENSE) 发布，版权人 Zoran（2026）。接入项目在适配层保留各自许可；通用层规范、schema 与模板的使用、修改与再分发遵循 `LICENSE`。
+| 文件 | 作用 |
+| --- | --- |
+| `CONTRACTS.md` | 契约清单、真相源表、版本与变更流程 |
+| `GLOSSARY.md` | 术语定义（任务单、回执、交付记录、投影、死信、不变量…） |
+| `QUICKSTART.md` | 10 分钟接入路径与最小闭环 |
+| `CODEOWNERS` | 契约、校验器、治理件的责任人 |
+| `conformance/README.md` | 校验器用法、V1–V14 错误码、fixtures 约定、新增检查流程 |
+| `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |
+
+---
+
+## 10. 许可
+
+本框架以 [MIT License](LICENSE) 发布，版权人 Zoran（2026）。接入项目在适配层保留各自许可；通用层规范、schema、模板与校验器的使用、修改与再分发遵循 `LICENSE`。

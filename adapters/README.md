@@ -26,6 +26,8 @@
 | 4 | 策略锚点 | `policyAnchors` | 规则文件与锚点的对应关系，任务单的策略引用来自这里 |
 | 5 | 框架版本依赖 | `frameworkVersionRange` | 本项目依赖的通用层版本区间 |
 | 6 | 角色绑定 | `roleBindings` | 角色与实际执行方的对应关系及兼任声明 |
+| 7 | 状态日志与单写者 | `statePlane` | 事件日志路径、投影路径、锁机制与单写者身份 |
+| 8 | 校验入口与容错策略 | `conformance` | 校验命令、CI 挂钩、`unknownEnumPolicy`（`tolerant` / `strict`） |
 
 ---
 
@@ -45,9 +47,12 @@
 | `directories.deliveryRecords` | string | 交付记录归档目录 |
 | `directories.replyArchive` | string | 回执原文归档目录 |
 | `directories.artifacts` | string | 工件目录 |
-| `directories.stateIndex` | string | 状态索引文件路径 |
+| `directories.stateIndex` | string | 状态索引文件路径（投影，只读） |
+| `directories.stateJournal` | string | 事件日志文件路径（`journal.jsonl`，唯一写面） |
 
-**要求**：四类落点互不重叠；任务单与交付记录成对归档；状态索引文件所在位置必须可纳入版本控制，保证崩溃后可重建。
+**要求**：四类落点互不重叠；任务单与交付记录成对归档；状态索引文件所在位置必须可纳入版本控制，保证崩溃后可重建；日志与投影必须同目录或同仓，且投影可由 `python conformance/rebuild_index.py --journal <日志> --out <索引>` 重建。
+
+**单写者与锁**：状态日志只允许一个写者。适配层必须声明采用的互斥方式（文件锁 / 单一写入进程 / 串行队列），并保证"读日志 → 追加事件 → 重建投影"不在同一临界区外被并发打断。多写者合并、事件重排一律禁止。
 
 ### 3.3 工具与闸门命令
 
@@ -82,6 +87,28 @@
 
 **要求**：验收角色与执行角色必须是不同执行方；确需兼任时，必须在声明中写明兼任事实与制衡手段（见 docs/roles.md §3）。
 
+### 3.7 状态日志与写者
+
+| 字段 | 类型 | 要求 |
+| --- | --- | --- |
+| `statePlane.journal` | string | 事件日志路径；append-only |
+| `statePlane.index` | string | 投影路径；禁止手改 |
+| `statePlane.lock` | string | 互斥方式：`file-lock` / `single-writer` / `serial-queue` |
+| `statePlane.writer` | string | 单写者标识（进程或角色） |
+| `statePlane.rebuildCommand` | string | 重建命令全量写法，必须可直接执行 |
+
+**要求**：`rebuildCommand` 必须能跑出与提交索引逐字节一致的结果（`rebuiltAt` 除外），这是 INV-15 的现场判据。
+
+### 3.8 校验入口与容错策略
+
+| 字段 | 类型 | 要求 |
+| --- | --- | --- |
+| `conformance.command` | string | 本项目跑契约闸门的完整命令（如 `python conformance/run.py`） |
+| `conformance.ciHook` | string | CI 中触发的分支与路径过滤 |
+| `conformance.unknownEnumPolicy` | enum | `tolerant` / `strict`；遇到未知枚举值的处理策略 |
+
+**要求**：`unknownEnumPolicy` 默认 `tolerant`——读到未知状态 / 副作用 / 类别时按"未识别"处理并告警，不猜测、不静默丢弃、不当作已知值参与判定。v2.0.0 起 `finalStatus` 增加 `canceled`、任务单 `status` 语义改为立项快照，属准破坏性变更；接旧契约的适配层若不显式声明策略，按 `tolerant` 解析。
+
 ---
 
 ## 4. 声明骨架
@@ -96,6 +123,19 @@ directories:
   replyArchive: <回执归档目录>
   artifacts: <工件目录>
   stateIndex: <状态索引文件路径>
+  stateJournal: <事件日志文件路径>
+
+statePlane:
+  journal: <事件日志路径>
+  index: <投影路径>
+  lock: <file-lock / single-writer / serial-queue>
+  writer: <单写者标识>
+  rebuildCommand: <重建命令全量写法>
+
+conformance:
+  command: <契约闸门命令>
+  ciHook: <CI 触发条件>
+  unknownEnumPolicy: <tolerant / strict>
 
 tools:
   - category: <工具类别>
@@ -142,5 +182,7 @@ roleBindings:
 | 任务单的策略引用 | `policyAnchors` |
 | 任务单的角色指派 | `roleBindings` |
 | 状态索引的存放位置 | `directories.stateIndex` |
+| 事件日志、锁与重建命令 | `statePlane` |
+| 契约闸门命令与枚举容错策略 | `conformance` |
 | 工件的来源追溯中的项目标识 | `projectId` |
 | 跨契约枚举取值与标识模式 | 读取 `schemas/contract-enums.json` 中的常量，不在适配层手写枚举与正则镜像 |
