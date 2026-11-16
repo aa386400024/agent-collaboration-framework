@@ -49,11 +49,22 @@
 
 **迁移表补全与修正**：`transitions` 新增 `submitted → completed`（只能由 reviewer 触发）、`submitted → rejected`（必须带 `verdict.failureReasonCode` 并新开返修任务）、`working → ready`（仅租约超时 / 失联的显式释放，须写 `releaseReason`）；`auth-required` 冻结（`frozenStatuses` 收录、出边为空），缺授权一律进 `input-required` 并附升级消息。
 
-**校验器与 CI**：`conformance/` 六个模块（`run.py` / `checks.py` / `acf_core.py` / `state_projection.py` / `rebuild_index.py` / `expected.json`），V1–V14 十四类护栏，22 个反例单元；`python conformance/run.py --changelog-gate` 挂进 CI。收尾实测（本机，2026-11-16）：**检查项 488、失败 0、fixtures 34/34 通过、不变量落地覆盖 16/16**（加 `--changelog-gate` 为 489 项、失败 0）；改造前的基线为 475 项 / 27 项失败，27 项全部落在文档层（README 收录、治理件缺失、CHANGELOG 条目），随本次收尾清零。
+**校验器与 CI**：`conformance/` 六个模块（`run.py` / `checks.py` / `acf_core.py` / `state_projection.py` / `rebuild_index.py` / `expected.json`），V1–V14 十四类护栏，23 个反例单元，`tests/` 13 条单测；`python conformance/run.py --changelog-gate` 挂进 CI。收尾实测（本机，2026-11-16）：**检查项 497、失败 0、fixtures 35/35 通过、不变量落地覆盖 16/16**（加 `--changelog-gate` 为 498 项、失败 0）；单测 `Ran 13 tests ... OK`。改造前的基线为 475 项 / 27 项失败，27 项全部落在文档层（README 收录、治理件缺失、CHANGELOG 条目），随本次收尾清零。
 
 **版本三轴**：`schemas/versions.json` 登记 `framework` / `enums` / `contracts` 三轴与 `compatibility` 区间；V12 校验 `$id` 版本与登记一致。
 
 **治理件**：`CONTRACTS.md`（契约清单与变更流程）、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS`、`conformance/README.md`、`docs/rfc/RFC-0001-event-sourced-state.md`。
+
+### 2.0.0 收尾补充（同一批次）
+
+- **归档边界定案（F-12）**：`docs/state-machine.md` 新增规则 14，`docs/task-contract.md` §6.1 新增「归档触发（唯一）」三条（终态 + 回执与交付记录成对 + 保留窗口到期），并规定 `tasks[]` 与 `archivedTasks[]` 的 `taskId` 集合不相交；INV-10 增加该判据，新增反例 `fixtures/invalid/state/archived-still-active.json`。
+- **依赖解锁定案（F-11）**：`docs/state-machine.md` 规则 3 改为「全部 `completed` 才解锁」，新增规则 13 定义上游 `failed`/`canceled`（默认自动 `canceled`，可配置转人工）与 `rejected`（等 `priorTasks` 的返修任务 `completed`）两条路径。自动执行归适配层（`NON-GOALS.md` #9）。
+- **时间判据补齐（F-19）**：INV-06 从「`history.at` 不倒退」扩到「`claimedAt` 不晚于 `deadline`」，`_is_backwards` 按真实时刻比较（兼容 `Z` 与偏移），解析失败时退回字符串比较。
+- **`baselineRef` 形式化（F-13）**：`docs/task-contract.md` §3.1 规定可解析形式（`<tag>@<commit>` / 40 位 SHA / 适配层等价形式），禁止「最新」「当前分支」这类不可比较值；跨仓解析归适配层（`NON-GOALS.md` #8），本仓首个锚点为 `v2.0.0` tag。
+- **指针与枚举修正（F-23 / F-24）**：`docs/task-contract.md` §7 的章节指针由 `acceptance.md` §4 改为 §2.4 的 4.3；`$defs/reference.kind` 引用 `artifactKind` 8 值、工具 `category` 引用 `toolCategory` 8 值（V14 镜像）。
+- **校验器单测（13 条）**：`conformance/tests/test_checks.py` 锁定 `if/then` 空真、枚举镜像路径、投影确定性与任务排序、迁移表出边、反例登记完整性、仓外输出；CI 增加 `python -m unittest discover -s conformance/tests -v` 步骤。
+- **非目标与台账**：`NON-GOALS.md` 登记 11 项明确不做的事（含替代路径）与 6 项「已从非目标转为已落地」对照；`reviews/2026-11-16-缺陷闭环台账.md` 把审查 26 条逐条对到证据（23 闭环 / 3 部分闭环）并单列 10 条过程缺陷（N-01…N-10）。
+- **版本锚定**：本仓首个 annotated tag `v2.0.0`，与 `schemas/versions.json` 的 `framework` 版本一致。
 
 ### 兼容性（准破坏性变更）
 

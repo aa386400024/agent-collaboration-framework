@@ -55,6 +55,7 @@ agent-collaboration-framework/
 ├── CONTRACTS.md               # 契约清单、真相源表、变更流程
 ├── GLOSSARY.md                # 术语表：任务单/回执/交付记录/投影/死信/不变量…
 ├── QUICKSTART.md              # 10 分钟接入路径
+├── NON-GOALS.md               # 非目标清单：明确不做的事与替代路径
 ├── CODEOWNERS                 # 契约与校验器的责任人
 ├── LICENSE                    # MIT License（版权人 Zoran, 2026）
 ├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
@@ -112,6 +113,7 @@ agent-collaboration-framework/
 │   └── example-delivery-package.json
 ├── reviews/                   # 架构审查报告与机械核对证据（非规范正文，不计入 docs 篇数）
 │   ├── 2026-11-16-架构审查与企业级优化方案.md
+│   ├── 2026-11-16-缺陷闭环台账.md   # 26 条缺陷逐条证据与归属
 │   └── evidence/              # 审查脚本与原始输出
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
@@ -119,7 +121,8 @@ agent-collaboration-framework/
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 22 个反例的预期错误码
+    ├── expected.json          # 23 个反例的预期错误码
+    ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
     └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
 ```
@@ -136,6 +139,7 @@ agent-collaboration-framework/
 python conformance/run.py            # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose  # 打印每一项，含通过项
 python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
+python -m unittest discover -s conformance/tests -v  # 校验器单测（13 条）
 ```
 
 依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
@@ -203,7 +207,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 16 条不变量（`schemas/invariants.yaml`）：任务单必填非空、状态词汇唯一、迁移史完整、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过必有原因、索引是日志的忠实投影、日志唯一且单调。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 22 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 23 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 13 条单测锁定。
 
 ---
 
@@ -234,7 +238,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | `GLOSSARY.md` | 术语定义（任务单、回执、交付记录、投影、死信、不变量…） |
 | `QUICKSTART.md` | 10 分钟接入路径与最小闭环 |
 | `CODEOWNERS` | 契约、校验器、治理件的责任人 |
-| `conformance/README.md` | 校验器用法、V1–V14 错误码、fixtures 约定、新增检查流程 |
+| `conformance/README.md` | 校验器用法、V1–V14 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
+| `NON-GOALS.md` | 非目标清单：11 项明确不做的事、边界与替代路径 |
+| `reviews/2026-11-16-缺陷闭环台账.md` | 审查 26 条缺陷的逐条闭环证据与残留归属 |
 | `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |
 
 ---
