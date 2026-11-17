@@ -19,6 +19,7 @@
 ### 次版本级规范新增（不改契约，不动 schema 哈希）
 
 - `docs/autonomous-loop.md` §8.1 新增「派发不得阻塞编排者」：投递确认后编排者必须释放交互控制权；回执走文件 + 定时轮询；同一派发通道单任务在途；轮询未命中按租约兜底；无法释放控制时降级为文件检测并在 `deviationTable` 登记；聊天窗口出现「完成」不作为完成判据。同步 `docs/evolution.md` §3.1 与 `docs/reliability.md` §3，`conformance/normative-anchors.json` 增第四组锚点。
+- `docs/autonomous-loop.md` §8.2 新增「按任务动态轮询，不留常驻扫描」：每次派发生成专用轮询计划，绑定 `taskId`、派发时间、回执路径与 `deadline`；命中或超时自删；状态按任务隔离；无在途任务不留永久通用扫描；动态是任务级生命周期，不是忙等。同步 `docs/evolution.md` §3.1 与 `docs/reliability.md` §3，`conformance/normative-anchors.json` 增第五组锚点。
 
 ### 修订号级文档修正（不改契约，不动 schema 哈希）
 
