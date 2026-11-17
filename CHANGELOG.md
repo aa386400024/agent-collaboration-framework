@@ -20,6 +20,7 @@
 
 - `docs/autonomous-loop.md` §8.1 新增「派发不得阻塞编排者」：投递确认后编排者必须释放交互控制权；回执走文件 + 定时轮询；同一派发通道单任务在途；轮询未命中按租约兜底；无法释放控制时降级为文件检测并在 `deviationTable` 登记；聊天窗口出现「完成」不作为完成判据。同步 `docs/evolution.md` §3.1 与 `docs/reliability.md` §3，`conformance/normative-anchors.json` 增第四组锚点。
 - `docs/autonomous-loop.md` §8.2 新增「按任务动态轮询，不留常驻扫描」：每次派发生成专用轮询计划，绑定 `taskId`、派发时间、回执路径与 `deadline`；命中或超时自删；状态按任务隔离；无在途任务不留永久通用扫描；动态是任务级生命周期，不是忙等。同步 `docs/evolution.md` §3.1 与 `docs/reliability.md` §3，`conformance/normative-anchors.json` 增第五组锚点。
+- `docs/autonomous-loop.md` §8.2 升级为「按任务动态回收：事件优先，兜底有界」：计划显式绑定 `profile / nextCheckAt / attempt`；`deadline` 按任务难度分档（S 45 / M 90 / L 180 / XL 240 分钟，硬上限 4 小时）；事件驱动负责低延迟，10–15 分钟兜底只检查已注册任务；本地 supervisor 必须有单实例锁、原子账本与崩溃对账；无在途任务不留常驻扫描。同步 `docs/evolution.md` §3.1、`docs/reliability.md` §3 与 `conformance/normative-anchors.json` 第五组锚点。
 
 ### 修订号级文档修正（不改契约，不动 schema 哈希）
 
