@@ -22,6 +22,11 @@
 - `docs/reliability.md` §5.1 熔断：`half-open` 由「预留概念位」改为**正式状态迁移语义**，新增迁移表（`closed→open` 达阈值 / `open→half-open` 冷却期满只放一次试探 / `open→open` 冷期内保持 / `half-open→closed` 试探成功归零 / `half-open→open` 试探失败重开），并明确冷却期与阈值一样由适配层声明、计数必须持久化在状态面上。
 - `docs/receipt-contract.md` §3.1：登记可选扩展字段 `changedFiles.commits`（7–40 位小写十六进制）。声明后文件域残留校验按**提交事实**比对，避免同批次多任务并行时把他人未提交改动算到本单；解析不到提交视为无证据，不得冒充通过。
 
+### 校验器增强（不改契约，不动 schema 哈希）
+
+- 新增 `conformance/normative-anchors.json` 与 `check_normative_docs`（V7）：把规范正文里的**可执行条款**登记成语义锚点（当前三组：`docs/reliability.md` §4.1 非失败事实、§5.1 half-open 冷却期「只放一次试探」、`docs/receipt-contract.md` §3.1 `changedFiles.commits`），逐条断言正文仍含该措辞。条款被改写或删除即失败并提示「同步更新清单」，堵住「正文改了、CI 仍全绿」的漂移。清单缺失、JSON 坏、`anchors` 为空同样判失败——删清单绕不过去。
+- 闸门补面：`.github/workflows/contracts.yml` 的 push 路径（`push` 到 `main`）改为 `--changelog-base "${{ github.event.before }}"`，与 PR 一样执行 CHANGELOG 同步判据；`before` 为全零（首推 / 强推无基线）时回落全量结构闸门并跳过比对。
+
 ---
 
 ## [2.0.0] - 2026-11-16

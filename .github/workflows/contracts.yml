@@ -36,8 +36,12 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python conformance/run.py --verbose --changelog-base "origin/${{ github.base_ref }}"
 
-      - name: 契约闸门（push：全量结构闸门）
-        if: github.event_name != 'pull_request'
+      - name: 契约闸门（push：对上一版比对改动集，同样检查 CHANGELOG 同步）
+        if: github.event_name != 'pull_request' && github.event.before != '0000000000000000000000000000000000000000'
+        run: python conformance/run.py --verbose --changelog-base "${{ github.event.before }}"
+
+      - name: 契约闸门（push：无基线（首推 / 强推）时跳过 CHANGELOG 比对）
+        if: github.event_name != 'pull_request' && github.event.before == '0000000000000000000000000000000000000000'
         run: python conformance/run.py --verbose
 
       - name: 事件日志重建幂等（独立取证）
