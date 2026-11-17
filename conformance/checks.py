@@ -743,6 +743,47 @@ def _reaches(graph: dict[str, list[str]], start: str, target: str) -> bool:
 
 CheckFn = Callable[[Registry, Report], None]
 
+
+def check_normative_docs(reg: Registry, rep: Report) -> None:
+    """规范正文条款锚点：`conformance/normative-anchors.json` 里每条短语都必须出现在对应文档。
+
+    为什么需要它：schema 哈希只锁机读契约，`docs/` 正文不在哈希集合内，条款被改写、
+    适配层仍在按旧口径实现时，CI 全绿却两套口径。本检查把「条款存在」变成可执行断言；
+    真要删改条款，必须连锚点清单一起改，改动就出现在 diff 里，评审看得见。
+    """
+    manifest_path = ROOT / "conformance" / "normative-anchors.json"
+    try:
+        manifest = load_json(manifest_path)
+    except (OSError, ValueError) as exc:  # 清单缺失或坏 JSON 都应报失败，不静默跳过
+        rep.fail("V7", f"规范条款锚点清单不可读：{manifest_path}: {exc}")
+        return
+    anchors = manifest.get("anchors")
+    if not isinstance(anchors, list) or not anchors:
+        rep.fail("V7", "规范条款锚点清单为空：至少登记 §4.1 / §5.1 / receipt §3.1 三处")
+        return
+    for entry in anchors:
+        if not isinstance(entry, dict):
+            rep.fail("V7", "规范条款锚点条目必须是对象")
+            continue
+        rel_path = str(entry.get("file") or "")
+        phrases = entry.get("anchors")
+        section = str(entry.get("section") or "")
+        if not rel_path or not isinstance(phrases, list) or not phrases:
+            rep.fail("V7", f"条款锚点条目缺 file / anchors：{entry}")
+            continue
+        doc = ROOT / rel_path
+        if not doc.is_file():
+            rep.fail("V7", f"条款锚点指向的文档不存在：{rel_path}")
+            continue
+        text = doc.read_text(encoding="utf-8")
+        for phrase in phrases:
+            rep.check(
+                "V7",
+                str(phrase) in text,
+                f"{rel_path} {section} 缺条款锚点「{phrase}」——若条款已改写，请同步更新 conformance/normative-anchors.json",
+            )
+
+
 STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("契约 $id 与声明一致", check_schemas),
     ("样例契约校验", check_examples),
@@ -754,6 +795,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("README 索引覆盖", check_readme),
     ("版本三轴一致", check_versions),
     ("样例枚举值采信真相源", check_enum_pointers),
+    ("规范正文条款锚点一致", check_normative_docs),
 ]
 
 

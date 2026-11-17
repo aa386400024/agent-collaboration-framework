@@ -110,7 +110,7 @@
 | V4 | 相对链接可达 | 文档内相对链接目标存在；断链归零或显式标注 | `checks.check_links` |
 | V5 | 编码一致性 | 文本工件无 BOM、纯 LF、严格 UTF-8 | `checks.check_encoding` |
 | V6 | 工具契约校验 | 工具声明符合 `schemas/tool-contract.schema.json`；类别命中 8 值枚举，角色白名单与副作用齐全 | `checks.check_examples` + fixtures `valid/tool-contract` |
-| V7 | 其余契约族校验 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 意见交接件各自符合其 schema | `checks.check_examples` + fixture 目录 |
+| V7 | 其余契约族校验 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 意见交接件各自符合其 schema；`docs/` 规范正文的条款锚点（`conformance/normative-anchors.json`）必须逐条存在 | `checks.check_examples` + fixture 目录 + `checks.check_normative_docs` |
 | V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-16 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
 | V9 | 模板↔schema 漂移 | 模板 frontmatter 的键集合必须落在 schema 的字段路径内；schema 必填字段必须在模板出现 | `checks.check_templates` |
 | V10 | README 索引覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件必须被 README 收录 | `checks.check_readme` |

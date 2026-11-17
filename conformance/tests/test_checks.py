@@ -102,6 +102,46 @@ class TestProjection(RegistryCase):
         self.assertEqual(ids, sorted(ids), f"投影后 tasks 未按 taskId 稳定排序：{ids}")
 
 
+class TestNormativeAnchors(unittest.TestCase):
+    """规范正文条款锚点：缺短语必须报失败，不能静默 PASS。"""
+
+    def _run_against(self, root: Path) -> checks.Report:
+        report = checks.Report()
+        original = checks.ROOT
+        checks.ROOT = root
+        try:
+            checks.check_normative_docs(None, report)  # reg 未用：本检查只读文档
+        finally:
+            checks.ROOT = original
+        return report
+
+    def test_missing_anchor_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            (root / "conformance").mkdir()
+            (root / "docs" / "reliability.md").write_text("只有可恢复 / 不可恢复两类", encoding="utf-8")
+            (root / "conformance" / "normative-anchors.json").write_text(
+                json.dumps({"anchors": [{"file": "docs/reliability.md", "section": "§4.1", "anchors": ["非失败事实"]}]}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            report = self._run_against(root)
+            self.assertTrue(report.failures, "缺条款锚点却未失败：检查形同虚设")
+            self.assertEqual({code for code, _ in report.failures}, {"V7"})
+
+    def test_empty_manifest_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "conformance").mkdir()
+            (root / "conformance" / "normative-anchors.json").write_text(json.dumps({"anchors": []}), encoding="utf-8")
+            report = self._run_against(root)
+            self.assertTrue(report.failures, "锚点清单为空应判失败（否则删清单即可绕过）")
+
+    def test_repo_manifest_is_satisfied(self) -> None:
+        report = self._run_against(ROOT)
+        self.assertEqual(report.failures, [], f"仓库内条款锚点未满足：{report.failures}")
+
+
 class TestTransitionTable(RegistryCase):
     def test_terminal_and_frozen_have_no_outgoing_edges(self) -> None:
         transitions = self.enums["transitions"]
