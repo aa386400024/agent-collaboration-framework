@@ -66,8 +66,10 @@
 | `type` | enum | 是 | `implementation` / `review` / `investigation` / `documentation` / `fix` / `verification` |
 | `title` | string | 是 | 一句话标题 |
 | `status` | enum | 是 | **立项快照**：立项时状态；运行态以状态索引为唯一权威源，任务单不得回写（见 §6.3） |
-| `baselineRef` | string | 否 | 版本锚点，**可解析形式**：`<tag>@<commit>`、40 位 commit SHA、或适配层声明的等价锚点；不得写"最新""当前分支"这类不可比较值 |
-| `dependsOn` | string[] | 否 | 上游 `taskId` 数组；上游完成才解锁 |
+| `baselineRef` | string | 否 | 版本锚点，**可解析形式**：`<tag>@<commit>`、40 位 commit SHA、或适配层声明的等价锚点；优先记录任务分支切出点 / merge-base，不得用登记动作后移动的仓库 HEAD 冒充基线，也不得写"最新""当前分支"这类不可比较值 |
+| `dependsOn` | string[] | 否 | 上游 `taskId` 数组；上游完成才解锁；上游被取代时按 `supersededBy` 转接（见 `docs/state-machine.md` 规则 13） |
+| `supersedes` | string[] | 否 | 被本任务取代的任务标识数组；被取代任务必须终态，且其 `supersededBy` 必须指回本任务 |
+| `supersededBy` | string/null | 否 | 取代本任务的后继任务；与 `supersedes` 互为逆关系 |
 | `policyRefs` | string[] | 否 | 策略规则锚点数组，具体指向由适配层定义 |
 | `createdAt` | string(date-time) | 是 | ISO 8601 日期时间，**必须带时区偏移** |
 
@@ -115,6 +117,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `gates` | object[] | 否 | 检查项，元素含 `gates[].command` / `gates[].check` / `gates[].threshold` |
+| `gateProfile` | string | 否 | 门禁配置档名；缺省由适配层按 `riskClass` 与改动路径推导；显式指定不得低于风险等级最低档 |
 | `evidenceFormat` | string | 否 | 证据格式约定（如"命令 + 退出码 + 计数"） |
 
 > `gates[].command` 的**具体取值**属于适配层；通用层只规定"每条门禁必须有命令、检查项、阈值三个要素"。
@@ -123,7 +126,11 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
+| `riskClass` | enum | 否 | `R0` 文档/注释/零运行时影响；`R1` 普通实现或修复（默认）；`R2` 核心引擎、临床语义、安全、迁移、跨模块高风险 |
+| `riskRationale` | string | 否 | 风险定级依据；`R2` 必须写明 |
 | `escalationTriggers` | string[] | 否 | 升级触发条件，逐条可判定 |
+
+风险等级决定**门禁档**，不改变五类核对的完整性：R0 可以只跑编码 / 链接 / 任务单契约与轻量 lint，R1 加相关单测与 typecheck，R2 保留全量闸门与人工复核。适配层必须在 CI 中按 `riskClass` 与改动路径选择档位，不能把“低风险”解释成“免检”。
 
 ### 3.9 调度组
 

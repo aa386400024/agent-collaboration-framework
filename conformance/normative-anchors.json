@@ -30,6 +30,18 @@
       "section": "§8.2 按任务动态回收：事件优先，兜底有界",
       "why": "任务级回收计划把文件回收落到可执行生命周期；退回「永久扫目录」或「无 deadline 不自停」即漂移",
       "anchors": ["按任务动态回收", "事件优先", "兜底有界", "deadline", "命中或超时自删", "不留常驻扫描"]
+    },
+    {
+      "file": "docs/autonomous-loop.md",
+      "section": "§8.3 执行器会话：心跳取代窗口存活推断",
+      "why": "执行器会话把「窗口还在」与「真的在干活」分开；退回 PID / 焦点存活推断即漂移",
+      "anchors": ["执行器会话", "心跳取代窗口存活推断", "ack", "heartbeat", "cancel", "terminal"]
+    },
+    {
+      "file": "docs/reliability.md",
+      "section": "§9 周期时间与吞吐观测",
+      "why": "慢任务必须拆成排队 / 派发 / 执行 / 验收 / CI / 合并六段；退回只看总耗时即无法归因",
+      "anchors": ["周期时间与吞吐观测", "stageDurationsMs", "P50 / P95"]
     }
   ]
 }

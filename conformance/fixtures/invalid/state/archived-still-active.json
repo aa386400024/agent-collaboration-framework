@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
+  "version": "1.2.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
   "tasks": [
     {
       "taskId": "EX-420",

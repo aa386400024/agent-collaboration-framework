@@ -150,3 +150,26 @@
 | 并发 | 单写者 + 锁；多写者场景见 `adapters/README.md` 的锁机制声明 |
 
 > 恢复不靠"记得上一步做了什么"，靠"日志能不能重建出当前状态"。这是本框架对崩溃恢复给出的唯一硬判据。
+
+---
+
+## 9. 周期时间与吞吐观测（v2.1）
+
+“任务做得慢”必须能被拆成可归因的阶段，否则只能靠体感调参。适配层在状态索引的 `timing` 中维护六个观测点，并计算 `stageDurationsMs`：
+
+| 段 | 起点 → 终点 | 说明 |
+| --- | --- | --- |
+| `queue` | `createdAt` / 进入 `ready` → `claimedAt` | 排队与等待派发 |
+| `dispatch` | `claimedAt` → `dispatchedAt` | 投递确认延迟 |
+| `execute` | `dispatchedAt` → `receiptAt` | 执行器实际工作时间 |
+| `review` | `receiptAt` → `verifiedAt` | 验收与返修 |
+| `ci` | 首次 gate 开始 → 最后 gate 结束 | 固定 CI 成本；按 riskClass 分档 |
+| `merge` | `verifiedAt` → `mergedAt` | 发布与合并等待 |
+
+约束：
+
+1. 观测点时间必须单调不减；`stageDurationsMs` 与 `totalMs` 必须是非负整数（INV-20）。
+2. `timing` 是**投影**，不得成为第二份事件日志；观测点必须能追溯到事件时间或适配层派发记录。
+3. 统计输出至少包含 P50 / P95 与慢任务 Top-N，按 `riskClass`、`gateProfile`、执行器分别聚合；没有分段数据的任务不得进入“已完成吞吐治理”的分子。
+4. 发现某段持续占主导时，先改该段的机制（排队策略 / 门禁档 / 执行器 / CI 拓扑），不得用“整体提效”掩盖单段瓶颈。
+5. 周期时间不得用于绩效排名；它是流程诊断指标，不是个人考核指标。

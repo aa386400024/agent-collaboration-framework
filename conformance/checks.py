@@ -77,6 +77,7 @@ EXAMPLE_CONTRACTS: dict[str, str] = {
     "example-tool-contract.json": "tool-contract",
     "example-tool-audit-record.json": "tool-audit-event",
     "example-agent-card.json": "agent-card",
+    "example-executor-session.json": "executor-session",
     "example-review-handover.json": "review-handover",
     "example-protocol-view.json": "protocol-view",
     "example-receipt.json": "receipt",
@@ -152,6 +153,8 @@ MIRRORS: list[tuple[str, list[tuple[str, str]]]] = [
         ("protocol-view", "properties.tasks.items.properties.status.properties.framework.enum"),
         ("delivery-package", "properties.queueSnapshot.items.properties.status.enum"),
     ]),
+    ("riskClasses", [("task-sheet", "$defs.riskClass.enum")]),
+    ("executorSessionStatuses", [("executor-session", "$defs.sessionStatus.enum")]),
     ("terminalStatuses", [
         ("task-state-index", "$defs.terminalStatus.enum"),
         ("task-state-index", "$defs.archivedTask.properties.status.$ref"),
@@ -596,7 +599,7 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
                 out.append(("INV-09", f"{tid} 的 dependsOn 成环"))
 
         # INV-10 归档只收终态且无运行态字段；tasks[] 与 archivedTasks[] 不相交
-        runtime_keys = {"agent", "verdict", "history", "waitingOn", "triggerReason", "claimedAt", "deadline", "deadLetter", "deadLetterReason"}
+        runtime_keys = {"agent", "verdict", "history", "waitingOn", "triggerReason", "claimedAt", "deadline", "deadLetter", "deadLetterReason", "riskClass", "dependencyResolutions", "timing"}
         for entry in index.get("archivedTasks", []):
             tid = entry.get("taskId", "<无 taskId>")
             if entry.get("status") not in terminals:
@@ -697,6 +700,114 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             out.append(("INV-14", f"{approval.get('approvalId')} 附条件通过但未写条件"))
         if approval.get("node") == "sensitive-action" and not approval.get("scope"):
             out.append(("INV-14", f"{approval.get('approvalId')} 敏感动作审批缺生效范围"))
+
+    # INV-17 风险分级可判定
+    risk_classes = set(enums.get("riskClasses", []))
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        risk = sheet.get("riskClass") or "R1"
+        if risk not in risk_classes:
+            out.append(("INV-17", f"{tid} 的 riskClass={risk} 不在 contract-enums.riskClasses 中"))
+            continue
+        if risk == "R2" and not str(sheet.get("riskRationale") or "").strip():
+            out.append(("INV-17", f"{tid} 为 R2 但缺 riskRationale"))
+        profile = sheet.get("gateProfile")
+        if profile is not None and not str(profile).strip():
+            out.append(("INV-17", f"{tid} 的 gateProfile 为空字符串"))
+
+    # INV-18 取代关系必须双向闭合
+    sheets_by_id = {s.get("taskId"): s for s in facts.sheets}
+    index_status: dict[str, str] = {}
+    for index in facts.indexes:
+        for task in index.get("tasks", []):
+            index_status[task.get("taskId")] = task.get("status")
+        for task in index.get("archivedTasks", []):
+            index_status[task.get("taskId")] = task.get("status")
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        for older in sheet.get("supersedes") or []:
+            target = sheets_by_id.get(older)
+            if target is None:
+                out.append(("INV-18", f"{tid} 声明取代 {older}，但该任务单不在同一事实集中"))
+                continue
+            if target.get("supersededBy") != tid:
+                out.append(("INV-18", f"{tid} 取代 {older}，但 {older}.supersededBy={target.get('supersededBy')}"))
+            status = index_status.get(older)
+            if status is not None and status not in terminals:
+                out.append(("INV-18", f"{tid} 取代 {older}，但后者状态 {status} 不是终态"))
+
+    # INV-19 上游被取代时依赖必须转接
+    for index in facts.indexes:
+        by_id = {t.get("taskId"): t for t in index.get("tasks", [])}
+        for task in index.get("tasks", []):
+            tid = task.get("taskId", "<无 taskId>")
+            resolutions = task.get("dependencyResolutions") or []
+            resolved_by_upstream = {r.get("upstreamTaskId"): r for r in resolutions if isinstance(r, dict)}
+            for dep in task.get("dependsOn") or []:
+                upstream = by_id.get(dep)
+                if upstream is None:
+                    continue
+                if upstream.get("status") not in {"failed", "canceled", "rejected"}:
+                    continue
+                dep_sheet = sheets_by_id.get(dep) or {}
+                successor = dep_sheet.get("supersededBy")
+                if successor:
+                    record = resolved_by_upstream.get(dep)
+                    if not record:
+                        out.append(("INV-19", f"{tid} 依赖 {dep}，后者已被 {successor} 取代，但缺 dependencyResolutions"))
+                    elif record.get("basis") != "superseded" or record.get("resolvedTo") != successor:
+                        out.append(("INV-19", f"{tid} 对 {dep} 的转接应为 superseded->{successor}，实为 {record.get('basis')}->{record.get('resolvedTo')}"))
+
+    # INV-20 周期时间单调且分段非负
+    for index in facts.indexes:
+        for task in index.get("tasks", []):
+            tid = task.get("taskId", "<无 taskId>")
+            timing = task.get("timing")
+            if not isinstance(timing, dict):
+                continue
+            points = [
+                ("queuedAt", timing.get("queuedAt")),
+                ("dispatchedAt", timing.get("dispatchedAt")),
+                ("firstProgressAt", timing.get("firstProgressAt")),
+                ("receiptAt", timing.get("receiptAt")),
+                ("verifiedAt", timing.get("verifiedAt")),
+                ("mergedAt", timing.get("mergedAt")),
+            ]
+            previous_name, previous_value = None, None
+            for name, value in points:
+                if value in (None, ""):
+                    continue
+                if _parse_dt(str(value)) is None:
+                    out.append(("INV-20", f"{tid} 的 timing.{name} 不是合法 ISO 8601：{value}"))
+                    continue
+                if previous_value is not None and _is_backwards(str(previous_value), str(value)):
+                    out.append(("INV-20", f"{tid} 的 timing 时间倒退：{previous_name}={previous_value} -> {name}={value}"))
+                previous_name, previous_value = name, value
+            durations = timing.get("stageDurationsMs") or {}
+            if not isinstance(durations, dict):
+                out.append(("INV-20", f"{tid} 的 timing.stageDurationsMs 必须是对象"))
+            else:
+                for stage, ms in durations.items():
+                    if not isinstance(ms, int) or ms < 0:
+                        out.append(("INV-20", f"{tid} 的 timing.stageDurationsMs.{stage} 必须为非负整数，实为 {ms!r}"))
+            total = timing.get("totalMs")
+            if total is not None and (not isinstance(total, int) or total < 0):
+                out.append(("INV-20", f"{tid} 的 timing.totalMs 必须为非负整数，实为 {total!r}"))
+
+    # INV-21 执行器会话心跳与租约自洽
+    for session in facts.sessions:
+        sid = session.get("sessionId", "<无 sessionId>")
+        status = session.get("status")
+        started, heartbeat, lease = session.get("startedAt"), session.get("heartbeatAt"), session.get("leaseExpiresAt")
+        if started and heartbeat and _is_backwards(str(started), str(heartbeat)):
+            out.append(("INV-21", f"{sid} 的心跳 {heartbeat} 早于会话开始 {started}"))
+        if heartbeat and lease and _is_backwards(str(heartbeat), str(lease)):
+            out.append(("INV-21", f"{sid} 的心跳 {heartbeat} 已超过租约到期 {lease}"))
+        if status in {"completed", "failed", "lost", "canceled"} and not session.get("terminalAt"):
+            out.append(("INV-21", f"{sid} 处于终态 {status} 但缺 terminalAt"))
+        terminal = session.get("terminalAt")
+        if terminal and heartbeat and _is_backwards(str(terminal), str(heartbeat)):
+            out.append(("INV-21", f"{sid} 的 terminalAt {terminal} 早于最后心跳 {heartbeat}"))
 
     return out
 

@@ -1,5 +1,5 @@
 ---
-contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.1.0"
+contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.2.0"
 taskId: "<任务标识，形如 XX-000>"
 parentTaskId: null
 contextId: "<归组标识；同主题多任务共用，返修任务沿用>"
@@ -20,6 +20,8 @@ references:
     kind: document
     note: null
 priorTasks: []
+supersedes: []
+supersededBy: null
 constraints:
   - "<硬约束 1，逐条可检查>"
 scope:
@@ -43,6 +45,9 @@ gates:
     check: "<这个检查验证什么>"
     threshold: null
 evidenceFormat: "<例如：命令 + 退出码 + 错误数 / 警告数>"
+riskClass: R1
+riskRationale: null
+gateProfile: null
 escalationTriggers:
   - "<触发条件 1，逐条可判定>"
 priority: null
@@ -86,6 +91,8 @@ retention: null
 
 ## 7. 风险与升级
 
+`riskClass` 决定门禁档：R0 文档/注释，R1 普通实现，R2 核心/临床/安全/迁移。R2 必须写 `riskRationale`，并显式指定 `gateProfile` 或接受适配层推导。`supersedes` / `supersededBy` 用于任务取代关系；被取代任务必须终态且双向闭合。
+
 `escalationTriggers` 逐条可判定；命中即进入 `input-required` 并按 `schemas/escalation.schema.json` 提交升级消息。
 
 ## 8. 调度
@@ -100,6 +107,8 @@ retention: null
 - [ ] `objective` 非空，`successCriteria` 至少一条；
 - [ ] 切片写清 `scope.files` 与 `exclusions`，能据此判断"越界/未越界"；
 - [ ] 门禁每条都有命令、检查项、阈值（不适用写 `null`）；
+- [ ] `riskClass` 已定级；R2 已写 `riskRationale`；
+- [ ] 若声明 `supersedes` / `supersededBy`，双方任务单已双向闭合；
 - [ ] 升级触发条件可判定；
 - [ ] 执行者与验收者不是同一角色；
 - [ ] `python conformance/run.py` 全绿。

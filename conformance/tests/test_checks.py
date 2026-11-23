@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from conformance import checks, state_projection  # noqa: E402
-from conformance.acf_core import ROOT as ACF_ROOT, Registry, load_journal  # noqa: E402
+from conformance.acf_core import ROOT as ACF_ROOT, Facts, Registry, load_journal  # noqa: E402
 
 
 class RegistryCase(unittest.TestCase):
@@ -155,6 +155,40 @@ class TestTransitionTable(RegistryCase):
 
     def test_working_allows_lease_release(self) -> None:
         self.assertIn("ready", self.enums["transitions"]["working"], "working→ready（租约释放）缺失")
+
+
+class TestV21Invariants(RegistryCase):
+    def test_r2_requires_rationale(self) -> None:
+        facts = Facts(sheets=[{"taskId": "EX-610", "riskClass": "R2", "riskRationale": None}])
+        out = checks.invariants(self.registry, facts)
+        self.assertTrue(any(code == "INV-17" for code, _ in out), f"R2 缺依据未被拦截：{out}")
+
+    def test_supersede_must_be_bidirectional(self) -> None:
+        facts = Facts(
+            sheets=[
+                {"taskId": "EX-611", "supersedes": ["EX-612"], "supersededBy": None},
+                {"taskId": "EX-612", "supersedes": [], "supersededBy": None},
+            ]
+        )
+        out = checks.invariants(self.registry, facts)
+        self.assertTrue(any(code == "INV-18" for code, _ in out), f"单向取代未被拦截：{out}")
+
+    def test_expired_heartbeat_is_invalid(self) -> None:
+        facts = Facts(
+            sessions=[
+                {
+                    "sessionId": "ES-EX-613",
+                    "taskId": "EX-613",
+                    "executor": "demo",
+                    "status": "active",
+                    "startedAt": "2026-11-23T09:00:00+08:00",
+                    "heartbeatAt": "2026-11-23T09:30:00+08:00",
+                    "leaseExpiresAt": "2026-11-23T09:20:00+08:00",
+                }
+            ]
+        )
+        out = checks.invariants(self.registry, facts)
+        self.assertTrue(any(code == "INV-21" for code, _ in out), f"过期心跳未被拦截：{out}")
 
 
 class TestCounterexamples(RegistryCase):

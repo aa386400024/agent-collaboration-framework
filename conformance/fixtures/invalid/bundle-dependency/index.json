@@ -1,0 +1,46 @@
+{
+  "version": "1.2.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
+  "tasks": [
+    {
+      "taskId": "AF-501",
+      "status": "canceled",
+      "contextId": "dependency-demo",
+      "type": "implementation",
+      "title": "被取消的上游",
+      "history": [
+        {"at": "2026-11-23T09:00:00+08:00", "from": "backlog", "to": "backlog", "by": "orchestrator"},
+        {"at": "2026-11-23T09:05:00+08:00", "from": "backlog", "to": "canceled", "by": "orchestrator", "reason": "由 AF-503 取代"}
+      ]
+    },
+    {
+      "taskId": "AF-502",
+      "status": "ready",
+      "contextId": "dependency-demo",
+      "type": "implementation",
+      "title": "下游未转接",
+      "dependsOn": ["AF-501"],
+      "history": [
+        {"at": "2026-11-23T09:00:00+08:00", "from": "backlog", "to": "backlog", "by": "orchestrator"},
+        {"at": "2026-11-23T09:10:00+08:00", "from": "backlog", "to": "ready", "by": "orchestrator"}
+      ]
+    },
+    {
+      "taskId": "AF-503",
+      "status": "completed",
+      "contextId": "dependency-demo",
+      "type": "implementation",
+      "title": "承接上游的继任任务",
+      "history": [
+        {"at": "2026-11-23T09:00:00+08:00", "from": "backlog", "to": "backlog", "by": "orchestrator"},
+        {"at": "2026-11-23T09:05:00+08:00", "from": "backlog", "to": "ready", "by": "orchestrator"},
+        {"at": "2026-11-23T09:20:00+08:00", "from": "ready", "to": "submitted", "by": "orchestrator"},
+        {"at": "2026-11-23T09:30:00+08:00", "from": "submitted", "to": "working", "by": "executor"},
+        {"at": "2026-11-23T10:00:00+08:00", "from": "working", "to": "submitted", "by": "executor"},
+        {"at": "2026-11-23T10:10:00+08:00", "from": "submitted", "to": "completed", "by": "reviewer", "reason": "验收通过"}
+      ],
+      "verdict": {"result": "passed", "rationale": "结构收口完成", "failureReasonCode": null}
+    }
+  ],
+  "archivedTasks": []
+}

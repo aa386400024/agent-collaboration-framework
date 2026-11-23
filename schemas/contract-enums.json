@@ -1,6 +1,6 @@
 {
   "fileKind": "contract-enums",
-  "schemaVersion": "2.0.0",
+  "schemaVersion": "2.1.0",
   "description": "跨契约复用的枚举取值、标识模式与状态迁移表单一真相源。各 schema 内的 enum / pattern / transitions 为自包含镜像，取值必须与本文件一致；一致性由 conformance/run.py 的 C4 检查兜底。本文件本身不是 JSON Schema，不用于直接校验对象。",
   "taskTypes": [
     "implementation",
@@ -10,6 +10,16 @@
     "fix",
     "verification"
   ],
+  "riskClasses": [
+    "R0",
+    "R1",
+    "R2"
+  ],
+  "riskClassNotes": {
+    "R0": "文档、注释、纯生成物或零运行时影响；最低门禁档，但仍须通过编码/链接/任务单契约。",
+    "R1": "普通实现、修复、测试；默认档，按改动路径跑相关单测 + lint + typecheck。",
+    "R2": "核心引擎、临床语义、安全、迁移、跨模块或不可回退变更；全量门禁 + 人工复核。"
+  },
   "taskStatuses": [
     "backlog",
     "ready",
@@ -66,6 +76,15 @@
     "busy",
     "offline",
     "unavailable"
+  ],
+  "executorSessionStatuses": [
+    "starting",
+    "active",
+    "blocked",
+    "completed",
+    "failed",
+    "lost",
+    "canceled"
   ],
   "toolCategories": [
     "workspace-read",

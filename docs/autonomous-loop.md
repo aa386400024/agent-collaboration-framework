@@ -144,6 +144,22 @@
 >
 > 事件与兜底不是两套真相：事件负责“尽快知道”，兜底负责“最终不漏”；完成判据始终是回执文件落盘且稳定，聊天窗口出现「完成」字样不算完成。
 
+### 8.3 执行器会话：心跳取代窗口存活推断
+
+派发确认后，适配层必须为每个任务建立 `schemas/executor-session.schema.json` 会话文件。会话是**执行侧运行态观测**，不替代任务事件日志；任务状态仍以状态索引为唯一权威源。
+
+| # | 规则 | 判据 |
+| --- | --- | --- |
+| 1 | **一任务一活跃会话** | `sessionId` 绑定 `taskId` 与 `executor`；同一任务同一时刻只允许一个 `active` 会话，重派必须先关闭旧会话 |
+| 2 | **ack 即建会话** | 投递确认后写 `starting`，执行器首次响应写 `active`；`heartbeatAt` 不得早于 `startedAt` |
+| 3 | **心跳必须续租** | 每次心跳同时更新 `heartbeatAt` 与 `leaseExpiresAt`；超过租约未续租判 `lost`，编排侧回收任务，不得把窗口仍在、进程还在当执行存活 |
+| 4 | **进度可判定** | `progressPercent` 只写可靠数字，不可靠写 `null`；`progressNote` 必须写当前具体步骤，不得只写“进行中” |
+| 5 | **取消有确认** | 编排侧写 `cancelRequestedAt`；执行器必须在下一个心跳点确认并进入 `canceled`，或说明拒绝原因并进入 `blocked` |
+| 6 | **终态闭合** | `completed` / `failed` / `lost` / `canceled` 必须写 `terminalAt`，且不得早于最后心跳；终态会话不再续租 |
+| 7 | **GUI relay 兼容** | 仍用 GUI relay 时，窗口 PID / 焦点只能作为投递证据，不能作为执行存活证据；必须另写心跳文件，否则按 `lost` 处理并登记偏差 |
+
+> 没有心跳的“正在执行”不是状态，只是猜测。执行器接入的最低可观测面是：ack、heartbeat、progress、cancel、terminal 五类事实。
+
 ## 9. 与其他规范的指针关系
 
 | 主题 | 规范位置 |
