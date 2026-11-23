@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 2.0.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
+> 版本 2.1.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
 > 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
 
 ---
@@ -26,7 +26,7 @@
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
 
-**v2.0.0 的关键变化**：规范从"只能读"变成"必须过闸"。任务单、回执、状态平面、事件日志、工具声明、能力声明、升级、审批、交付包、协议视图、审计事件全部有可校验的 schema；21 条不变量逐条有反例；CI 每次改动都跑同一套闸门。
+**v2.1.0 的关键变化**：在 v2.0.0 的"必须过闸"基础上，新增风险分级（R0/R1/R2）、任务取代闭包、上游取代后的依赖转接、六段周期时间观测与执行器心跳会话；`task-sheet` 1.2.0、`task-state-index` 1.2.0、`executor-session` 1.0.0 同步落地，不变量从 16 条扩展到 21 条。所有新增字段均为可选，旧任务缺省按 R1、旧索引缺省 `timing` / `dependencyResolutions` 视为未观测。
 
 ---
 
@@ -75,8 +75,9 @@ agent-collaboration-framework/
 │   └── rfc/
 │       └── RFC-0001-event-sourced-state.md  # 为什么改用事件溯源
 ├── schemas/                   # JSON Schema（Draft 2020-12）与真相源
-│   ├── task-sheet.schema.json         # 1.1.0 任务单（frontmatter 即实例）
-│   ├── task-state-index.schema.json   # 1.1.0 状态索引（日志的投影）
+│   ├── task-sheet.schema.json         # 1.2.0 任务单（frontmatter 即实例）
+│   ├── task-state-index.schema.json   # 1.2.0 状态索引（日志的投影）
+│   ├── executor-session.schema.json   # 1.0.0 执行器会话心跳
 │   ├── state-event.schema.json        # 1.0.0 状态事件（唯一写面）
 │   ├── receipt.schema.json            # 1.0.0 机读回执
 │   ├── escalation.schema.json         # 1.0.0 升级消息
@@ -122,7 +123,7 @@ agent-collaboration-framework/
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 27 个反例的预期错误码
+    ├── expected.json          # 28 个反例的预期错误码
     ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
     └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
@@ -207,9 +208,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 14 类机读护栏（V1–V14，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像。
 
-16 条不变量（`schemas/invariants.yaml`）：任务单必填非空、状态词汇唯一、迁移史完整、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过必有原因、索引是日志的忠实投影、日志唯一且单调。v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽（共 21 条）。
+21 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 27 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 28 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
 
 ---
 

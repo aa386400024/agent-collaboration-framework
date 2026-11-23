@@ -43,6 +43,11 @@
 - `docs/autonomous-loop.md` §8.3：执行器会话必须 ack、心跳、进度、取消确认；无心跳按租约判 `lost` 并回收，不得把窗口存活当执行存活。
 - `docs/reliability.md` §9：新增周期时间分段与 P50/P95 观测口径，明确排队、派发、执行、验收、CI、合并六段的分母。
 
+### 文档对齐
+
+- `README.md`：版本头更新为 2.1.0；补 `executor-session.schema.json` 与 `task-sheet` / `task-state-index` 1.2.0 目录说明；不变量口径统一为 21 条；反例登记数更新为 28。
+- `conformance/README.md`：反例登记数同步为 28。
+
 ### 兼容性
 
 - 旧任务单无需回填新字段；适配层在读取时按默认值处理。

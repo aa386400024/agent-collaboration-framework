@@ -36,7 +36,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 27 个反例的**预期错误码**与理由 |
+| `expected.json` | 28 个反例的**预期错误码**与理由 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
