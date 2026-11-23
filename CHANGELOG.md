@@ -43,11 +43,6 @@
 - `docs/autonomous-loop.md` §8.3：执行器会话必须 ack、心跳、进度、取消确认；无心跳按租约判 `lost` 并回收，不得把窗口存活当执行存活。
 - `docs/reliability.md` §9：新增周期时间分段与 P50/P95 观测口径，明确排队、派发、执行、验收、CI、合并六段的分母。
 
-### 文档对齐
-
-- `README.md`：版本头更新为 2.1.0；补 `executor-session.schema.json` 与 `task-sheet` / `task-state-index` 1.2.0 目录说明；不变量口径统一为 21 条；反例登记数更新为 28。
-- `conformance/README.md`：反例登记数同步为 28。
-
 ### 兼容性
 
 - 旧任务单无需回填新字段；适配层在读取时按默认值处理。
@@ -69,6 +64,8 @@
 - `docs/reliability.md` §4.1 重试与失败定性：新增第三类**非失败事实**（通道被旁路：会话内直做 / 已由既有进程执行）。该类既非瞬时故障也非确定性缺陷，动作是「不计失败、不判终态、不推进重试计数」，记 `bypassed` + 旁路原因。写明判据：把流程性事实写成失败原因会让重试计数、熔断阈值与终态判定整体失真。
 - `docs/reliability.md` §5.1 熔断：`half-open` 由「预留概念位」改为**正式状态迁移语义**，新增迁移表（`closed→open` 达阈值 / `open→half-open` 冷却期满只放一次试探 / `open→open` 冷期内保持 / `half-open→closed` 试探成功归零 / `half-open→open` 试探失败重开），并明确冷却期与阈值一样由适配层声明、计数必须持久化在状态面上。
 - `docs/receipt-contract.md` §3.1：登记可选扩展字段 `changedFiles.commits`（7–40 位小写十六进制）。声明后文件域残留校验按**提交事实**比对，避免同批次多任务并行时把他人未提交改动算到本单；解析不到提交视为无证据，不得冒充通过。
+- `README.md`：版本头更新为 2.1.0；补 `executor-session.schema.json` 与 `task-sheet` / `task-state-index` 1.2.0 目录说明；不变量口径统一为 21 条；反例登记数更新为 28。
+- `conformance/README.md`：反例登记数同步为 28。
 
 ### 校验器增强（不改契约，不动 schema 哈希）
 
