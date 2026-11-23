@@ -122,3 +122,38 @@ invariants:
     rationale: 重复投递与乱序会让投影结果依赖读取顺序，重建不再可复现。
     implementation: checks.invariants -> INV-16
     counterexample: conformance/fixtures/invalid/state-journal-dup/
+  - id: INV-17
+    title: 风险分级可判定
+    applies: task-sheet
+    rule: riskClass ∈ {R0,R1,R2}；R2 必须写 riskRationale；显式 gateProfile 不得为空
+    rationale: 没有风险等级就无法选择门禁档，所有任务会被同一重量闸门拖死；R2 无依据则无法复核。
+    implementation: checks.invariants -> INV-17
+    counterexample: conformance/fixtures/invalid/task-sheet/r2-without-rationale.md
+  - id: INV-18
+    title: 取代关系双向闭合
+    applies: task-sheet, task-state-index
+    rule: A.supersedes 含 B ⇒ B.supersededBy=A，且 B 处于终态；双方任务单必须同时在场
+    rationale: 单向取代会让旧任务既无法交付又无法关闭，PR 与状态面持续堆积。
+    implementation: checks.invariants -> INV-18
+    counterexample: conformance/fixtures/invalid/bundle-supersede/
+  - id: INV-19
+    title: 上游被取代时依赖必须转接
+    applies: task-sheet, task-state-index
+    rule: 上游 failed/canceled/rejected 且有 supersededBy 时，下游 dependencyResolutions 必须记录 basis=superseded 且 resolvedTo=后继任务
+    rationale: 上游取消不能连带杀死本可继续的下游；静默阻塞与自动取消都会制造假死任务。
+    implementation: checks.invariants -> INV-19
+    counterexample: conformance/fixtures/invalid/bundle-dependency/
+  - id: INV-20
+    title: 周期时间单调且分段非负
+    applies: task-state-index
+    rule: timing 的 queuedAt ≤ dispatchedAt ≤ firstProgressAt ≤ receiptAt ≤ verifiedAt ≤ mergedAt；stageDurationsMs / totalMs 非负
+    rationale: 周期时间是吞吐治理的唯一分母；时间倒退或负耗时会让慢任务归因失真。
+    implementation: checks.invariants -> INV-20
+    counterexample: conformance/fixtures/invalid/state/timing-backwards.json
+  - id: INV-21
+    title: 执行器会话心跳与租约自洽
+    applies: executor-session
+    rule: startedAt ≤ heartbeatAt ≤ leaseExpiresAt；终态必须写 terminalAt，且 terminalAt ≥ 最后心跳
+    rationale: 会话心跳是「执行器是否在干活」的可观测事实；过期租约仍标 active 等于把失联伪装成运行中。
+    implementation: checks.invariants -> INV-21
+    counterexample: conformance/fixtures/invalid/executor-session/heartbeat-expired.json

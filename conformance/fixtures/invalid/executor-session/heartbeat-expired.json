@@ -1,0 +1,12 @@
+{
+  "sessionId": "ES-EX-701-01",
+  "taskId": "EX-701",
+  "executor": "executor-demo",
+  "status": "active",
+  "startedAt": "2026-11-23T09:00:00+08:00",
+  "heartbeatAt": "2026-11-23T09:30:00+08:00",
+  "leaseExpiresAt": "2026-11-23T09:20:00+08:00",
+  "progressPercent": 50,
+  "progressNote": "心跳已超过租约",
+  "terminalAt": null
+}

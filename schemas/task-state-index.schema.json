@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
   "title": "Agent Collaboration Framework - Task State Index Contract",
-  "description": "状态索引契约。v1.1.0 起索引是事件日志（state-event）的只读投影：projection 字段记录投影来源与末条事件序号，禁止手改投影中的状态；新增 waitingOn / triggerReason / deadLetter / deadLetterReason 与 verdict.failureReasonCode；归档仅接受终态；时间字段一律 ISO 8601 带时区。",
+  "description": "状态索引契约。v1.1.0 起索引是事件日志（state-event）的只读投影：projection 字段记录投影来源与末条事件序号，禁止手改投影中的状态；新增 waitingOn / triggerReason / deadLetter / deadLetterReason 与 verdict.failureReasonCode；归档仅接受终态；时间字段一律 ISO 8601 带时区。v1.2.0 新增 riskClass、dependencyResolutions 与 timing，用于风险分级、依赖转接和周期时间观测。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -245,6 +245,25 @@
           "default": [],
           "description": "上游任务标识数组。"
         },
+        "riskClass": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "任务风险等级；与任务单一致，用于派发 lane 与门禁档选择。"
+        },
+        "dependencyResolutions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependencyResolution"
+          },
+          "default": [],
+          "description": "上游非 completed 时的显式转接记录；禁止静默阻塞。"
+        },
+        "timing": {
+          "$ref": "#/$defs/timing",
+          "description": "任务周期时间投影；由事件时间与适配层观测点生成，不替代事件日志。"
+        },
         "policyRefs": {
           "type": "array",
           "items": {
@@ -359,6 +378,124 @@
           },
           "default": [],
           "description": "状态迁移历史，只追加不修改。"
+        }
+      }
+    },
+    "dependencyResolution": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "upstreamTaskId",
+        "basis",
+        "at"
+      ],
+      "properties": {
+        "upstreamTaskId": {
+          "$ref": "#/$defs/taskId",
+          "description": "原 dependsOn 中的上游任务。"
+        },
+        "resolvedTo": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/taskId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "转接后的实际上游；basis=completed 时可为空。"
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "superseded",
+            "manual",
+            "canceled"
+          ],
+          "description": "转接依据：上游完成 / 被后继取代 / 人工裁决 / 取消。"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "转接记录时间（ISO 8601 带时区）。"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "转接原因；basis=canceled/manual 时必填。"
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "queuedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "进入 ready 队列的时间。"
+        },
+        "dispatchedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "派发/投递确认时间。"
+        },
+        "firstProgressAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "执行器首次心跳或进度上报时间。"
+        },
+        "receiptAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "回执落盘时间。"
+        },
+        "verifiedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "验收完成时间。"
+        },
+        "mergedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "合并/发布完成时间。"
+        },
+        "stageDurationsMs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "分段耗时（毫秒）：queue / dispatch / execute / review / ci / merge。"
+        },
+        "totalMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "从 createdAt 到终态或最近观测点的总耗时（毫秒）。"
         }
       }
     },

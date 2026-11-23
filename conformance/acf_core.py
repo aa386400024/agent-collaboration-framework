@@ -22,6 +22,7 @@ SCHEMA_FILES: dict[str, str] = {
     "task-sheet": "schemas/task-sheet.schema.json",
     "task-state-index": "schemas/task-state-index.schema.json",
     "state-event": "schemas/state-event.schema.json",
+    "executor-session": "schemas/executor-session.schema.json",
     "receipt": "schemas/receipt.schema.json",
     "escalation": "schemas/escalation.schema.json",
     "approval": "schemas/approval.schema.json",
@@ -57,6 +58,7 @@ FIXTURE_SCHEMA_BY_DIR: dict[str, str] = {
     "protocol-view": "protocol-view",
     "state": "task-state-index",
     "state-event": "state-event",
+    "executor-session": "executor-session",
 }
 
 
@@ -150,6 +152,7 @@ class Facts:
     packages: list[dict[str, Any]] = field(default_factory=list)
     audits: list[dict[str, Any]] = field(default_factory=list)
     protocol_views: list[dict[str, Any]] = field(default_factory=list)
+    sessions: list[dict[str, Any]] = field(default_factory=list)
 
     def merge(self, other: "Facts") -> "Facts":
         return Facts(
@@ -162,6 +165,7 @@ class Facts:
             packages=self.packages + other.packages,
             audits=self.audits + other.audits,
             protocol_views=self.protocol_views + other.protocol_views,
+            sessions=self.sessions + other.sessions,
         )
 
 
@@ -222,6 +226,7 @@ def _attach(facts: Facts, contract: str, data: dict[str, Any]) -> None:
         "delivery-package": "packages",
         "tool-audit-event": "audits",
         "protocol-view": "protocol_views",
+        "executor-session": "sessions",
         "task-state-index": "indexes",
     }
     attr = mapping.get(contract)

@@ -90,7 +90,7 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 1 | **终态不可变** | 四个终态不重启；细化与返修在同一 `contextId` 下新开任务 |
 | 2 | **有效迁移** | 不允许终态回到活跃态；`input-required` 解除后回到 `working` |
 | 3 | **依赖解锁** | `dependsOn` 中全部上游 `completed` 才解锁下游；上游进入其他终态时按规则 13 处理，不得静默阻塞 |
-| 4 | **版本锚点** | 任务记录开工基线 `baselineRef`，须为可解析锚点（`<tag>@<commit>` / 40 位 SHA / 适配层等价形式）；验收核对不得基于过期基线 |
+| 4 | **版本锚点** | 任务记录开工基线 `baselineRef`，须为可解析锚点（`<tag>@<commit>` / 40 位 SHA / 适配层等价形式）；优先用任务分支切出点 / merge-base，不得用登记动作后移动的仓库 HEAD 冒充基线；验收核对不得基于过期基线 |
 | 5 | **中断可追溯** | `input-required` 必须记录等待项与触发原因 |
 | 6 | **迁移留痕** | 每次迁移在状态索引的 `history` 追加一条记录（时间、原状态、新状态、执行者） |
 | 7 | **领取留痕** | 领取时写入 `claimedAt` 与领取者；释放时同样留痕。`claimedAt` 不得晚于 `deadline`（INV-06），晚于则租约已失效，不得领取 |
@@ -99,7 +99,7 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 10 | **单写者与事件驱动** | 状态变化只能通过向事件日志追加一条 `state-event` 发生；索引由日志投影重建，禁止手改（见 §8） |
 | 11 | **死信隔离** | 反复失败或达返修上限的任务标记 `deadLetter` 并进入终态；禁止借 `input-required` 长期占位、日后复活 |
 | 12 | **中断必有决断材料** | `input-required` 必须同时具备 `waitingOn`、`triggerReason` 与升级消息（至少两个可选方案），否则视为裸中断 |
-| 13 | **上游非 `completed` 的解锁策略** | 上游 `failed` / `canceled` → 下游按适配层策略自动 `canceled`（默认）或转人工；上游 `rejected` → 下游不得解锁，须等同一 `contextId` 的返修任务（经 `priorTasks` 关联）`completed` 后再解锁 |
+| 13 | **上游非 `completed` 的解锁策略** | 上游 `failed` / `canceled` → 下游按适配层策略自动 `canceled`（默认）或转人工；上游 `rejected` → 下游不得解锁，须等同一 `contextId` 的返修任务（经 `priorTasks` 关联）`completed` 后再解锁；上游有 `supersededBy` 后继任务时，下游必须按 `dependencyResolutions` 显式转接到后继任务（`basis=superseded`），不得静默阻塞或连带取消 |
 | 14 | **归档唯一触发** | 终态 + 回执与交付记录成对 + 保留窗口到期，三条同时满足才可归档；归档后 `tasks[]` 与 `archivedTasks[]` 的 `taskId` 集合不相交 |
 
 ### 5.1 终态任务的工件归宿
@@ -156,4 +156,48 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 事件类型 14 种，取值与语义以 `schemas/contract-enums.json` 的 `eventTypes` 为准；`created`、`dead-lettered`、`archived` 三类事件的 `from`/`to` 不参与迁移合法性校验（初始化与状态补充），其余事件必须命中 `transitions[from]`。
 
 **重建即验收**：索引是否可信，不看它写了什么，看"删掉它能不能重建出来"。重建不一致一律视为索引被手改，交付不成立。
+
+---
+
+## 9. 任务关系与周期时间投影（v2.1）
+
+### 9.1 取代关系
+
+`supersedes` / `supersededBy` 是**立项时的静态 provenance**，不通过状态迁移事件表达。约束：
+
+- 双向闭合：`A.supersedes` 含 B ⇒ `B.supersededBy=A`；只写一边视为关系不成立（INV-18）。
+- 被取代任务必须已处于终态；不能用取代关系把活跃任务“逻辑删除”。
+- 取代不是返修：返修用 `priorTasks`，取代用于“旧任务不再交付、由新任务承接其目标或依赖”。
+- 索引不需要保存关系副本；适配层按任务单重建关系图，禁止手改索引补关系。
+
+### 9.2 依赖转接
+
+上游进入 `failed` / `canceled` / `rejected` 且存在 `supersededBy` 时，下游必须写 `dependencyResolutions[]`：
+
+```json
+{
+  "upstreamTaskId": "AF-133",
+  "resolvedTo": "AF-176",
+  "basis": "superseded",
+  "at": "2026-11-20T10:00:00+08:00",
+  "reason": "AF-133 已取消，AF-176 承接确定性结构收口"
+}
+```
+
+`basis=completed` 时可省略 `resolvedTo`；`basis=canceled/manual` 必须写 `reason`。没有转接记录的下游任务不得进入 `ready`。
+
+### 9.3 周期时间
+
+`timing` 是索引里的**派客观测投影**，不是第二份事件日志。六个观测点：
+
+| 观测点 | 来源 | 用途 |
+| --- | --- | --- |
+| `queuedAt` | 进入 `ready` 的事件时间 | 排队等待 |
+| `dispatchedAt` | 派发确认时间 | 派发延迟 |
+| `firstProgressAt` | 执行器首次心跳 / 进度 | 执行启动延迟 |
+| `receiptAt` | 回执落盘 | 执行总时长 |
+| `verifiedAt` | 验收事件 | 评审延迟 |
+| `mergedAt` | 合并 / 发布确认 | CI 与合并延迟 |
+
+分段耗时写 `stageDurationsMs`：`queue` / `dispatch` / `execute` / `review` / `ci` / `merge`。适配层必须能回答“这个任务的时间花在哪一段”，否则不得宣称已完成吞吐治理。
 

@@ -11,7 +11,7 @@
 python conformance/run.py                    # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose          # 逐项打印（含通过项），用于取证
 python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG
-python -m unittest discover -s conformance/tests -v   # 校验器单测（13 条）
+python -m unittest discover -s conformance/tests -v   # 校验器单测（19 条）
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json --stamp
 ```
@@ -23,7 +23,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `--changelog-base REF` | CI 用：以 `git diff REF...HEAD` 取改动集做 V11，避免干净 checkout 下恒真 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |
 
-输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 16/16`。退出码非 0 表示有失败项。
+输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 21/21`。退出码非 0 表示有失败项。
 
 ---
 
@@ -32,11 +32,11 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 文件 | 职责 |
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
-| `checks.py` | V1–V14 的实现与 `invariants()`（16 条不变量的函数注册表） |
+| `checks.py` | V1–V14 的实现与 `invariants()`（21 条不变量的函数注册表） |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 23 个反例的**预期错误码**与理由 |
+| `expected.json` | 27 个反例的**预期错误码**与理由 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
@@ -102,7 +102,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 7. 单测（`tests/`）
 
-`tests/test_checks.py` 13 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py` 19 条，覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |

@@ -9,8 +9,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-SCHEMA_REF = "urn:agent-collaboration-framework:schema:task-state-index:1.1.0"
-INDEX_VERSION = "1.1.0"
+SCHEMA_REF = "urn:agent-collaboration-framework:schema:task-state-index:1.2.0"
+INDEX_VERSION = "1.2.0"
 
 
 class ProjectionError(ValueError):

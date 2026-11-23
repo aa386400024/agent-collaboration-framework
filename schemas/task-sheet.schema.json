@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.2.0",
   "title": "Agent Collaboration Framework - Task Sheet Contract",
-  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。",
+  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，用于风险分级闸门与任务取代关系。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -49,7 +49,7 @@
         "string",
         "null"
       ],
-      "description": "版本锚点：开工基线的版本控制标识或等价版本标识，形式 <tag>@<commit> 或 <commit>。"
+      "description": "版本锚点：开工基线的版本控制标识或等价版本标识，形式 <tag>@<commit> 或 <commit>。优先记录任务分支切出点 / merge-base，而不是登记动作后的仓库 HEAD；登记本身推进 HEAD 时不得用移动后的 HEAD 冒充基线。"
     },
     "dependsOn": {
       "type": "array",
@@ -113,6 +113,25 @@
       },
       "default": [],
       "description": "前置任务标识数组；返修任务必须指向被拒任务。"
+    },
+    "supersedes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/taskId"
+      },
+      "default": [],
+      "description": "被本任务取代的任务标识数组。用于返修链之外的替代关系；被取代任务必须处于终态，且其 supersededBy 必须指回本任务。"
+    },
+    "supersededBy": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/taskId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "取代本任务的后继任务；仅当本任务不再继续交付时填写。与 supersedes 互为逆关系。"
     },
     "constraints": {
       "type": "array",
@@ -188,6 +207,25 @@
       "default": [],
       "description": "质量门禁检查项。"
     },
+    "riskClass": {
+      "$ref": "#/$defs/riskClass",
+      "default": "R1",
+      "description": "任务风险等级：R0 文档/注释等零运行时影响；R1 普通实现或修复；R2 核心引擎、临床语义、安全、迁移或跨模块高风险变更。适配层据此选择 gateProfile。"
+    },
+    "riskRationale": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "风险定级依据；R2 必须写明，R0/R1 可选。"
+    },
+    "gateProfile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "门禁配置档名；缺省时由适配层按 riskClass 与改动路径推导。显式指定不得低于 riskClass 的最低档。"
+    },
     "evidenceFormat": {
       "type": [
         "string",
@@ -249,6 +287,15 @@
         "verification"
       ],
       "description": "任务类型；取值口径与 schemas/contract-enums.json 的 taskTypes 一致。"
+    },
+    "riskClass": {
+      "type": "string",
+      "enum": [
+        "R0",
+        "R1",
+        "R2"
+      ],
+      "description": "任务风险等级；取值口径与 schemas/contract-enums.json 的 riskClasses 一致。"
     },
     "taskStatus": {
       "type": "string",

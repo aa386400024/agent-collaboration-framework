@@ -1,0 +1,27 @@
+{
+  "version": "1.2.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
+  "tasks": [
+    {
+      "taskId": "EX-601",
+      "status": "working",
+      "contextId": "timing-demo",
+      "type": "implementation",
+      "title": "反例：周期时间倒退",
+      "history": [
+        {"at": "2026-11-23T09:00:00+08:00", "from": "backlog", "to": "backlog", "by": "orchestrator"},
+        {"at": "2026-11-23T09:05:00+08:00", "from": "backlog", "to": "ready", "by": "orchestrator"},
+        {"at": "2026-11-23T09:10:00+08:00", "from": "ready", "to": "submitted", "by": "orchestrator"},
+        {"at": "2026-11-23T09:12:00+08:00", "from": "submitted", "to": "working", "by": "executor"}
+      ],
+      "timing": {
+        "queuedAt": "2026-11-23T09:05:00+08:00",
+        "dispatchedAt": "2026-11-23T09:20:00+08:00",
+        "firstProgressAt": "2026-11-23T09:10:00+08:00",
+        "stageDurationsMs": {"queue": 300000, "execute": -1},
+        "totalMs": 900000
+      }
+    }
+  ],
+  "archivedTasks": []
+}

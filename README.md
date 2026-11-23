@@ -26,7 +26,7 @@
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
 
-**v2.0.0 的关键变化**：规范从"只能读"变成"必须过闸"。任务单、回执、状态平面、事件日志、工具声明、能力声明、升级、审批、交付包、协议视图、审计事件全部有可校验的 schema；16 条不变量逐条有反例；CI 每次改动都跑同一套闸门。
+**v2.0.0 的关键变化**：规范从"只能读"变成"必须过闸"。任务单、回执、状态平面、事件日志、工具声明、能力声明、升级、审批、交付包、协议视图、审计事件全部有可校验的 schema；21 条不变量逐条有反例；CI 每次改动都跑同一套闸门。
 
 ---
 
@@ -88,7 +88,7 @@ agent-collaboration-framework/
 │   ├── review-handover.schema.json    # 1.1.0 意见交接件
 │   ├── protocol-view.schema.json      # 1.0.0 协议视图
 │   ├── contract-enums.json            # 枚举与标识模式真相源（非 Schema）
-│   ├── invariants.yaml                # 16 条不变量的规范目录
+│   ├── invariants.yaml                # 21 条不变量的规范目录
 │   └── versions.json                  # 三轴版本：framework / enums / contracts
 ├── templates/                 # 模板骨架（frontmatter 全量承载字段）
 │   ├── task-sheet.template.md
@@ -105,6 +105,7 @@ agent-collaboration-framework/
 │   ├── example-tool-contract.json
 │   ├── example-tool-audit-record.json
 │   ├── example-agent-card.json
+│   ├── example-executor-session.json
 │   ├── example-review-handover.json
 │   ├── example-protocol-view.json
 │   ├── example-receipt.json
@@ -117,11 +118,11 @@ agent-collaboration-framework/
 │   └── evidence/              # 审查脚本与原始输出
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
-    ├── checks.py              # V1–V14 检查实现与 16 条不变量求值
+    ├── checks.py              # V1–V14 检查实现与 21 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 23 个反例的预期错误码
+    ├── expected.json          # 27 个反例的预期错误码
     ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
     └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
@@ -139,7 +140,7 @@ agent-collaboration-framework/
 python conformance/run.py            # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose  # 打印每一项，含通过项
 python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
-python -m unittest discover -s conformance/tests -v  # 校验器单测（13 条）
+python -m unittest discover -s conformance/tests -v  # 校验器单测（19 条）
 ```
 
 依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
@@ -179,8 +180,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 契约 | Schema | 校验对象 |
 | --- | --- | --- |
 | 任务单 | `schemas/task-sheet.schema.json` | 任务单 frontmatter（单载体原则） |
-| 状态索引 | `schemas/task-state-index.schema.json` | 运行态指针、归档指针、投影元信息 |
+| 状态索引 | `schemas/task-state-index.schema.json` | 运行态指针、归档指针、投影元信息、依赖转接、周期时间 |
 | 状态事件 | `schemas/state-event.schema.json` | 事件日志的每一行 |
+| 执行器会话 | `schemas/executor-session.schema.json` | ack / heartbeat / progress / cancel / terminal 心跳 |
 | 回执 | `schemas/receipt.schema.json` | 机读回执（七组字段） |
 | 升级消息 | `schemas/escalation.schema.json` | 中断时提交的升级消息 |
 | 审批记录 | `schemas/approval.schema.json` | 6 个审批节点的决策 |
@@ -191,7 +193,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 意见交接件 | `schemas/review-handover.schema.json` | 协商轮意见与裁决 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 状态映射与任务视图 |
 
-`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 16 条实现一一对应。
+`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 21 条实现一一对应。
 
 三条通用规则：
 
@@ -205,9 +207,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 14 类机读护栏（V1–V14，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像。
 
-16 条不变量（`schemas/invariants.yaml`）：任务单必填非空、状态词汇唯一、迁移史完整、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过必有原因、索引是日志的忠实投影、日志唯一且单调。
+16 条不变量（`schemas/invariants.yaml`）：任务单必填非空、状态词汇唯一、迁移史完整、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过必有原因、索引是日志的忠实投影、日志唯一且单调。v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽（共 21 条）。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 23 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 13 条单测锁定。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 27 个反例由 `conformance/expected.json` 登记预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
 
 ---
 

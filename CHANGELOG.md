@@ -14,6 +14,43 @@
 
 ---
 
+## [2.1.0] - 2026-11-23
+
+**把“任务为什么慢、为什么卡、旧任务怎么退场”从口头经验变成契约。** 本版只新增可选字段与新增契约，不删除既有字段，属向后兼容的次版本升级；旧任务缺省 `riskClass` 按 `R1` 处理，旧索引缺省 `timing` / `dependencyResolutions` 视为未启用对应观测。
+
+### 新增契约（1 份）
+
+- `schemas/executor-session.schema.json` 1.0.0：执行器会话心跳契约。把“派发后是否真的在干活”从窗口 PID / 焦点推断改为 `starting → active → blocked → completed|failed|lost|canceled` 的可观测会话；`heartbeatAt` 与 `leaseExpiresAt` 必须自洽，终态必须写 `terminalAt`。运行态观测不替代任务事件日志。
+
+### 升级契约（2 份）
+
+- `schemas/task-sheet.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`（R0/R1/R2）、`riskRationale`、`gateProfile`，用于按风险选择门禁档；新增 `supersedes` / `supersededBy`，用于返修链之外的取代关系；`baselineRef` 明确优先记录任务分支切出点 / merge-base，禁止用登记动作后的移动 HEAD 冒充基线。
+- `schemas/task-state-index.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`、`dependencyResolutions`（上游 failed/canceled/rejected 时的显式转接）、`timing`（queued / dispatched / firstProgress / receipt / verified / merged 与分段耗时）；归档仍只收终态与工件指针。
+
+### 新增不变量（5 条，总计 21 条）
+
+- **INV-17 风险分级可判定**：`riskClass` 必须在枚举内；R2 必须写 `riskRationale`；显式 `gateProfile` 不得为空。
+- **INV-18 取代关系双向闭合**：`A.supersedes` 含 B ⇒ `B.supersededBy=A`，且 B 处于终态；双方任务单必须同时在场。
+- **INV-19 上游被取代时依赖必须转接**：上游 failed/canceled/rejected 且有 `supersededBy` 时，下游必须记录 `basis=superseded` 且 `resolvedTo=后继任务`。
+- **INV-20 周期时间单调且分段非负**：timing 各观测点不得倒退，`stageDurationsMs` / `totalMs` 不得为负。
+- **INV-21 执行器会话心跳与租约自洽**：`startedAt ≤ heartbeatAt ≤ leaseExpiresAt`；终态必须写 `terminalAt` 且不早于最后心跳。
+
+### 规范新增
+
+- `docs/task-contract.md` §3.7–§3.9：风险分级、`gateProfile`、`supersedes` / `supersededBy` 字段口径；`baselineRef` 改为分支切出点语义。
+- `docs/acceptance.md` §1：新增按 `riskClass` 选择门禁档的原则；五类核对不因档位降低而减少，只调整证据深度与执行范围。
+- `docs/state-machine.md` §5 规则 4 / 规则 13：`baselineRef` 用切出点；上游被取代时下游依赖按后继任务转接，禁止静默阻塞或连带取消。
+- `docs/autonomous-loop.md` §8.3：执行器会话必须 ack、心跳、进度、取消确认；无心跳按租约判 `lost` 并回收，不得把窗口存活当执行存活。
+- `docs/reliability.md` §9：新增周期时间分段与 P50/P95 观测口径，明确排队、派发、执行、验收、CI、合并六段的分母。
+
+### 兼容性
+
+- 旧任务单无需回填新字段；适配层在读取时按默认值处理。
+- 新字段均为可选，唯一新增必填约束只在“声明了对应关系/会话时”生效（`supersededBy` 与 `supersedes` 双向闭合、executor-session 心跳自洽）。
+- 适配层若不支持 `executor-session`，必须在能力声明中显式标注 `executorSession: unsupported`，不得静默假装支持。
+
+---
+
 ## [Unreleased]
 
 ### 次版本级规范新增（不改契约，不动 schema 哈希）

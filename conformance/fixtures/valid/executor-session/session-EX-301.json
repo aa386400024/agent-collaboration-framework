@@ -1,0 +1,17 @@
+{
+  "sessionId": "ES-EX-301-01",
+  "taskId": "EX-301",
+  "executor": "executor-demo",
+  "status": "active",
+  "startedAt": "2026-11-23T09:00:00+08:00",
+  "heartbeatAt": "2026-11-23T09:05:00+08:00",
+  "leaseExpiresAt": "2026-11-23T09:20:00+08:00",
+  "progressPercent": 40,
+  "progressNote": "契约字段已落盘，正在跑 conformance",
+  "cancelRequestedAt": null,
+  "terminalAt": null,
+  "artifactRefs": [
+    "schemas/executor-session.schema.json"
+  ],
+  "evidenceRef": null
+}
