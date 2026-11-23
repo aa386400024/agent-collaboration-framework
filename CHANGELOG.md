@@ -61,6 +61,7 @@
 
 ### 修订号级文档修正（不改契约，不动 schema 哈希）
 
+- 编排闭环确定性收口：`docs/task-contract.md` §6 明确 durable 回执内容寻址不可变、提交必须带 `Task: <taskId>` trailer（纯状态面 `Task: none`）；`docs/receipt-contract.md` 新增 §4.1「回执冻结与不可变」，规定先冻结后验收、归档只写状态面。适配层以 `receipt freeze`、commit-msg trailer、`state seal` 落地。
 - `docs/reliability.md` §4.1 重试与失败定性：新增第三类**非失败事实**（通道被旁路：会话内直做 / 已由既有进程执行）。该类既非瞬时故障也非确定性缺陷，动作是「不计失败、不判终态、不推进重试计数」，记 `bypassed` + 旁路原因。写明判据：把流程性事实写成失败原因会让重试计数、熔断阈值与终态判定整体失真。
 - `docs/reliability.md` §5.1 熔断：`half-open` 由「预留概念位」改为**正式状态迁移语义**，新增迁移表（`closed→open` 达阈值 / `open→half-open` 冷却期满只放一次试探 / `open→open` 冷期内保持 / `half-open→closed` 试探成功归零 / `half-open→open` 试探失败重开），并明确冷却期与阈值一样由适配层声明、计数必须持久化在状态面上。
 - `docs/receipt-contract.md` §3.1：登记可选扩展字段 `changedFiles.commits`（7–40 位小写十六进制）。声明后文件域残留校验按**提交事实**比对，避免同批次多任务并行时把他人未提交改动算到本单；解析不到提交视为无证据，不得冒充通过。
