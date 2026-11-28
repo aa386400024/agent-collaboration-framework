@@ -67,6 +67,7 @@
 - `docs/receipt-contract.md` §3.1：登记可选扩展字段 `changedFiles.commits`（7–40 位小写十六进制）。声明后文件域残留校验按**提交事实**比对，避免同批次多任务并行时把他人未提交改动算到本单；解析不到提交视为无证据，不得冒充通过。
 - `README.md`：版本头更新为 2.1.0；补 `executor-session.schema.json` 与 `task-sheet` / `task-state-index` 1.2.0 目录说明；不变量口径统一为 21 条；反例登记数更新为 28。
 - `conformance/README.md`：反例登记数同步为 28。
+- `docs/state-machine.md` §8.1「状态面存储锚点（实现约束）」：状态平面不得只存在于 git 工作树，适配层必须锚定到工作树外的本机持久目录；CLI / PR 工具启动先恢复镜像、结束写回锚点，`CI=1` 或 state-free 模式禁用锚点；终态任务编号写入锚点侧退役台账、永久不复用。同步 `conformance/normative-anchors.json` 为该条款增列锚点短语「状态面存储锚点」「本机持久目录」「退役台账」。
 
 ### 校验器增强（不改契约，不动 schema 哈希）
 
