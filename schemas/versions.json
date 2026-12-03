@@ -67,8 +67,9 @@
     },
     "agent-card": {
       "path": "schemas/agent-card.schema.json",
-      "version": "1.1.0",
-      "notes": "v1.1.0 移除可派发角色中的 human，与任务单对齐"
+      "version": "1.2.0",
+      "breakingIn": [],
+      "notes": "v1.1.0 移除可派发角色中的 human，与任务单对齐；v1.2.0 新增可选 gateAssurance（bypassProhibited 恒真 + remoteProtection 状态与本地降级），把门禁不可绕过、远端保护缺失时降级不真空落成机读不变量"
     },
     "review-handover": {
       "path": "schemas/review-handover.schema.json",

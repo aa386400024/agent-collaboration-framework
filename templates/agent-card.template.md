@@ -17,6 +17,12 @@ limits:
   requiresApproval:
     - "<须审批后执行的事项 1>"
 availability: available
+gateAssurance:
+  bypassProhibited: true
+  remoteProtection:
+    status: unavailable
+    localFallback:
+      - "<本地/流程降级措施 1（远端保护不可用/未知时至少一项）>"
 note: "<兼任事实与制衡手段；其他补充说明>"
 ---
 
@@ -47,6 +53,10 @@ note: "<兼任事实与制衡手段；其他补充说明>"
 
 `availability` 取 `available / busy / offline / unavailable`；`offline` 与 `unavailable` 不应被派单，编排者在派单前必须核对。
 
+## 6. 门禁保障
+
+`gateAssurance` 是可选但建议必填的交付门禁声明：`bypassProhibited` 只接受真（禁止 `--no-verify`、停用钩子、跳过 required checks）；`remoteProtection.status` 取 `enforced / unavailable / unknown`，后两者必须带非空 `localFallback`。字段口径见 `docs/security-and-policy.md` §8。
+
 ---
 
 ## 附：能力声明自检
@@ -56,4 +66,6 @@ note: "<兼任事实与制衡手段；其他补充说明>"
 - [ ] 工具类别与资源范围与权限模型一致；
 - [ ] 能做 / 不能做 / 需批准三组边界齐全；
 - [ ] 兼任角色已注明制衡手段（同一代理不得既执行又验收同一任务）；
+- [ ] `gateAssurance.bypassProhibited` 为真，未声明可绕过门禁；
+- [ ] 远端保护不可用/未知时 `localFallback` 非空，不存在无防护真空；
 - [ ] `python conformance/run.py` 全绿。

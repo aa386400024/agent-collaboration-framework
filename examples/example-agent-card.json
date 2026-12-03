@@ -1,6 +1,5 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:agent-card:1.1.0",
-  "note": "中性占位样例，非任何真实代理：代理标识 AGENT-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。human 不是可派发角色，不出现在 role 枚举中。",
+  "schemaRef": "urn:agent-collaboration-framework:schema:agent-card:1.2.0",
   "agentId": "AGENT-EX-001",
   "role": "executor",
   "skills": [
@@ -30,6 +29,17 @@
       "策略边界例外处理"
     ]
   },
+  "gateAssurance": {
+    "bypassProhibited": true,
+    "remoteProtection": {
+      "status": "unavailable",
+      "localFallback": [
+        "local-hooks",
+        "mandatory-pr",
+        "policy-anchors"
+      ]
+    }
+  },
   "availability": "available",
-  "note": "示例占位；兼任事实与制衡手段在真实代理声明中补充。"
+  "note": "中性占位样例，非任何真实代理：代理标识 AGENT-EX-001 为演示值，资源范围统一使用 <adapter-root> 前缀。human 不是可派发角色，不写进 role 枚举。"
 }

@@ -153,6 +153,7 @@ class Facts:
     audits: list[dict[str, Any]] = field(default_factory=list)
     protocol_views: list[dict[str, Any]] = field(default_factory=list)
     sessions: list[dict[str, Any]] = field(default_factory=list)
+    agent_cards: list[dict[str, Any]] = field(default_factory=list)
 
     def merge(self, other: "Facts") -> "Facts":
         return Facts(
@@ -166,6 +167,7 @@ class Facts:
             audits=self.audits + other.audits,
             protocol_views=self.protocol_views + other.protocol_views,
             sessions=self.sessions + other.sessions,
+            agent_cards=self.agent_cards + other.agent_cards,
         )
 
 
@@ -228,6 +230,7 @@ def _attach(facts: Facts, contract: str, data: dict[str, Any]) -> None:
         "protocol-view": "protocol_views",
         "executor-session": "sessions",
         "task-state-index": "indexes",
+        "agent-card": "agent_cards",
     }
     attr = mapping.get(contract)
     if attr is None:

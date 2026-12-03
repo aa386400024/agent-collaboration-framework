@@ -23,7 +23,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `--changelog-base REF` | CI 用：以 `git diff REF...HEAD` 取改动集做 V11，避免干净 checkout 下恒真 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |
 
-输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 21/21`。退出码非 0 表示有失败项。
+输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 23/23`。退出码非 0 表示有失败项。
 
 ---
 
@@ -32,11 +32,11 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 文件 | 职责 |
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
-| `checks.py` | V1–V14 的实现与 `invariants()`（21 条不变量的函数注册表） |
+| `checks.py` | V1–V14 的实现与 `invariants()`（23 条不变量的函数注册表） |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 28 个反例的**预期错误码**与理由 |
+| `expected.json` | 30 个反例的**预期错误码**与理由 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
@@ -55,7 +55,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V5 | 编码 | 带 BOM / 含 CRLF / 非 UTF-8 |
 | V6 | 工具契约 | 工具声明不符合 schema，或类别不在 8 值枚举 |
 | V7 | 其余契约族 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 交接件不合规 |
-| V8 | 不变量 | INV-01…INV-16 任一条被违反 |
+| V8 | 不变量 | INV-01…INV-23 任一条被违反 |
 | V9 | 模板漂移 | 模板字段不在 schema 路径内，或 schema 必填字段在模板缺失 |
 | V10 | README 覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件未被 README 收录 |
 | V11 | CHANGELOG 同步 | 改动触及规范面但未改 `CHANGELOG.md` |

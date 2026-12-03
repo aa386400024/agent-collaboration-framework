@@ -9,6 +9,13 @@
     "cannotDo": ["扩大切片范围"],
     "requiresApproval": ["对外发布"]
   },
+  "gateAssurance": {
+    "bypassProhibited": true,
+    "remoteProtection": {
+      "status": "unavailable",
+      "localFallback": ["local-hooks", "mandatory-pr"]
+    }
+  },
   "availability": "available",
   "note": "示例代理；不得同时担任同一任务的执行者与验收者。"
 }
