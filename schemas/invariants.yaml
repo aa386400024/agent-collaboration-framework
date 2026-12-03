@@ -157,3 +157,17 @@ invariants:
     rationale: 会话心跳是「执行器是否在干活」的可观测事实；过期租约仍标 active 等于把失联伪装成运行中。
     implementation: checks.invariants -> INV-21
     counterexample: conformance/fixtures/invalid/executor-session/heartbeat-expired.json
+  - id: INV-22
+    title: 交付门禁不可绕过
+    applies: agent-card
+    rule: 声明 gateAssurance 时 bypassProhibited 必须为真，且不得声明允许停用钩子或跳过 required checks 的旁路
+    rationale: 门禁是交付质量的强制面；允许 --no-verify、停用钩子或跳过 required checks 等于让全部不变量在交付时可被一键规避。
+    implementation: checks.invariants -> INV-22
+    counterexample: conformance/fixtures/invalid/agent-card/bypass-allowed.json
+  - id: INV-23
+    title: 远端保护缺失时降级不真空
+    applies: agent-card
+    rule: gateAssurance.remoteProtection.status 为 unavailable 或 unknown 时，localFallback 必须非空
+    rationale: 远端强制保护不可用时，若没有本地/流程降级承接，集成分支会处于无任何防护的真空态。
+    implementation: checks.invariants -> INV-23
+    counterexample: conformance/fixtures/invalid/agent-card/fallback-missing.json

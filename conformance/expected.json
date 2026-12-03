@@ -28,6 +28,8 @@
     "invalid/escalation/single-option.json": {"codes": ["V7"], "why": "升级消息只有一个方案"},
     "invalid/approval/conditions-missing.json": {"codes": ["V7", "INV-14"], "why": "附条件通过但无条件"},
     "invalid/protocol-view/fake-mapping.json": {"codes": ["V7"], "why": "为 backlog/ready 虚构 DRAFT/QUEUED"},
-    "invalid/tool-audit-event/denied-no-reason.json": {"codes": ["V7"], "why": "denied 无原因，sensitive 无审批编号"}
+    "invalid/tool-audit-event/denied-no-reason.json": {"codes": ["V7"], "why": "denied 无原因，sensitive 无审批编号"},
+    "invalid/agent-card/bypass-allowed.json": {"codes": ["V7", "INV-22"], "why": "bypassProhibited=false 违反常量且声明可绕过门禁"},
+    "invalid/agent-card/fallback-missing.json": {"codes": ["INV-23"], "why": "远端保护 unavailable 但 localFallback 为空，降级真空"}
   }
 }

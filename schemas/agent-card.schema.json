@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.2.0",
   "title": "Agent Collaboration Framework - Agent Card Contract",
   "description": "代理能力声明契约（Agent Card）。编排者按能力声明而非代理名字路由任务；承载代理角色、能力标签、允许工具、资源范围、已知边界与可用性。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。通用层不含项目取值、命令名与路径，具体取值由适配层声明。",
   "type": "object",
@@ -91,6 +91,51 @@
         "null"
       ],
       "description": "补充说明；兼任事实与制衡手段在此声明。"
+    },
+    "gateAssurance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "交付门禁保障：声明门禁不可绕过，以及远端保护不可用时的本地/流程降级。通用层只定义抽象结构，具体钩子、命令与工具名由适配层声明。",
+      "properties": {
+        "bypassProhibited": {
+          "type": "boolean",
+          "const": true,
+          "description": "门禁不可绕过：禁止以 --no-verify、停用钩子、跳过 required checks 等方式规避交付闸门；只接受 true。"
+        },
+        "remoteProtection": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "远端分支保护状态与降级承接。",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "enforced",
+                "unavailable",
+                "unknown"
+              ],
+              "description": "enforced=远端强制保护生效；unavailable=远端保护确认不可用；unknown=远端保护状态未知。"
+            },
+            "localFallback": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": [],
+              "description": "本地/流程降级措施的中性标识（如本地钩子、强制 PR、机读锚点）；status 为 unavailable/unknown 时必须非空，具体取值由适配层声明。"
+            }
+          },
+          "required": [
+            "status",
+            "localFallback"
+          ]
+        }
+      },
+      "required": [
+        "bypassProhibited",
+        "remoteProtection"
+      ]
     }
   },
   "$defs": {

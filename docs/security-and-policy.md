@@ -93,3 +93,23 @@
 
 - 工具调用审计落 `schemas/tool-audit-event.schema.json`，字段含 `eventId` / `actorRef` / `taskId` / `toolId` / `category` / `sideEffect` / `result` / `reason` / `approvalId`；`denied` 无原因、`sensitive` 无审批编号的记录 schema 直接拒收（见 `docs/tools.md` §7）。
 - 状态审计落 `schemas/state-event.schema.json` 的追加日志；日志是唯一写面，索引只是投影，"改索引掩盖动作"会被 INV-15 的重建比对发现（见 `docs/state-machine.md` §8）。
+
+---
+
+## 8. 交付门禁红线
+
+下列两条是与技术栈、语言、平台无关的通用红线，对所有接入框架的 agent 成立。机读载体为能力声明的 `gateAssurance`（见 `schemas/agent-card.schema.json` 1.2.0），由 INV-22 / INV-23 求值，反例必须触发预期错误码。
+
+### 8.1 门禁不可绕过
+
+- 交付门禁（钩子、required checks、不变量闸门）是质量的强制面，**禁止**以 `--no-verify`、停用钩子、跳过 required checks、删除校验等方式旁路；
+- 门禁失败时正确动作是修复后重跑，而不是关掉闸门；确需例外必须经审批并留痕，且不得作为默认路径；
+- 能力声明中 `gateAssurance.bypassProhibited` 只接受真，声明可旁路即违反 INV-22。
+
+### 8.2 远端保护缺失时降级不真空
+
+- 当远端分支保护 / required checks 处于不可用或未知状态时，**禁止**让集成分支处于无任何防护的真空态，必须显式声明等效的本地 / 流程降级（本地钩子、强制 PR、机读锚点等）承接；
+- `gateAssurance.remoteProtection.status` 为 `unavailable` / `unknown` 时，`localFallback` 必须非空，空数组即违反 INV-23；
+- 降级只改变强制面的位置（远端 → 本地 / 流程），不降低验收五类与不变量的核对标准。
+
+> 通用层只规定「门禁不可绕过、降级不真空」，具体钩子、命令、分支与工具名由适配层声明，本仓不出现项目取值。

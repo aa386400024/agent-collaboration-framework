@@ -809,6 +809,22 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
         if terminal and heartbeat and _is_backwards(str(terminal), str(heartbeat)):
             out.append(("INV-21", f"{sid} 的 terminalAt {terminal} 早于最后心跳 {heartbeat}"))
 
+    # INV-22 交付门禁不可绕过 / INV-23 远端保护缺失时降级不真空
+    for card in facts.agent_cards:
+        cid = card.get("agentId", "<无 agentId>")
+        assurance = card.get("gateAssurance")
+        if not isinstance(assurance, dict):
+            continue
+        if assurance.get("bypassProhibited") is not True:
+            out.append(("INV-22", f"{cid} 的 gateAssurance.bypassProhibited 必须为真，不得声明可绕过门禁"))
+        protection = assurance.get("remoteProtection")
+        if isinstance(protection, dict):
+            remote_status = protection.get("status")
+            if remote_status in {"unavailable", "unknown"}:
+                fallback = protection.get("localFallback") or []
+                if not isinstance(fallback, list) or not fallback:
+                    out.append(("INV-23", f"{cid} 远端保护状态 {remote_status} 但 localFallback 为空，集成分支处于无防护真空"))
+
     return out
 
 

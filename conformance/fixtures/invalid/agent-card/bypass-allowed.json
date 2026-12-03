@@ -1,0 +1,13 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:agent-card:1.2.0",
+  "agentId": "AGENT-BAD-301",
+  "role": "executor",
+  "availability": "available",
+  "gateAssurance": {
+    "bypassProhibited": false,
+    "remoteProtection": {
+      "status": "unavailable",
+      "localFallback": ["local-hooks"]
+    }
+  }
+}

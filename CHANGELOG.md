@@ -53,6 +53,13 @@
 
 ## [Unreleased]
 
+### 次版本级契约新增（agent-card 1.2.0，新增 2 条不变量）
+
+- `schemas/agent-card.schema.json` 1.1.0 → **1.2.0**：新增可选 `gateAssurance`（`bypassProhibited` 恒真 + `remoteProtection` 状态与本地降级），把两条与技术栈无关的通用红线落成机读不变量。新增字段均为可选、向后兼容，不删除既有字段；`schemas/versions.json` 同步登记。
+- 新增不变量 **INV-22 交付门禁不可绕过**：`gateAssurance.bypassProhibited` 必须为真，禁止 `--no-verify`、停用钩子、跳过 required checks；反例 `invalid/agent-card/bypass-allowed.json`。
+- 新增不变量 **INV-23 远端保护缺失时降级不真空**：`remoteProtection.status` 为 unavailable/unknown 时 `localFallback` 必须非空；反例 `invalid/agent-card/fallback-missing.json`。不变量总数 21 → 23，反例登记 28 → 30。
+- `docs/security-and-policy.md` 新增 §8「交付门禁红线」，`conformance/normative-anchors.json` 增对应锚点；`templates/agent-card.template.md` 与正例、样例同步。
+
 ### 次版本级规范新增（不改契约，不动 schema 哈希）
 
 - `docs/autonomous-loop.md` §8.1 新增「派发不得阻塞编排者」：投递确认后编排者必须释放交互控制权；回执走文件 + 定时轮询；同一派发通道单任务在途；轮询未命中按租约兜底；无法释放控制时降级为文件检测并在 `deviationTable` 登记；聊天窗口出现「完成」不作为完成判据。同步 `docs/evolution.md` §3.1 与 `docs/reliability.md` §3，`conformance/normative-anchors.json` 增第四组锚点。

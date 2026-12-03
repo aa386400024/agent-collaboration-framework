@@ -85,11 +85,11 @@ agent-collaboration-framework/
 │   ├── delivery-package.schema.json   # 1.0.0 夜间交付包
 │   ├── tool-contract.schema.json      # 1.1.0 工具声明（8 类）
 │   ├── tool-audit-event.schema.json   # 1.0.0 工具调用审计事件
-│   ├── agent-card.schema.json         # 1.1.0 能力声明
+│   ├── agent-card.schema.json         # 1.2.0 能力声明（含门禁保障）
 │   ├── review-handover.schema.json    # 1.1.0 意见交接件
 │   ├── protocol-view.schema.json      # 1.0.0 协议视图
 │   ├── contract-enums.json            # 枚举与标识模式真相源（非 Schema）
-│   ├── invariants.yaml                # 21 条不变量的规范目录
+│   ├── invariants.yaml                # 23 条不变量的规范目录
 │   └── versions.json                  # 三轴版本：framework / enums / contracts
 ├── templates/                 # 模板骨架（frontmatter 全量承载字段）
 │   ├── task-sheet.template.md
@@ -119,11 +119,11 @@ agent-collaboration-framework/
 │   └── evidence/              # 审查脚本与原始输出
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
-    ├── checks.py              # V1–V14 检查实现与 21 条不变量求值
+    ├── checks.py              # V1–V14 检查实现与 23 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 28 个反例的预期错误码
+    ├── expected.json          # 30 个反例的预期错误码
     ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
     └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
@@ -194,7 +194,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 意见交接件 | `schemas/review-handover.schema.json` | 协商轮意见与裁决 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 状态映射与任务视图 |
 
-`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 21 条实现一一对应。
+`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 23 条实现一一对应。
 
 三条通用规则：
 
@@ -208,9 +208,9 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 14 类机读护栏（V1–V14，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像。
 
-21 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽。
+23 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；Unreleased 再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 28 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 30 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
 
 ---
 
