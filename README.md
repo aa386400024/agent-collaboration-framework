@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 2.1.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
+> 版本 2.2.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
 > 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
 
 ---
@@ -23,8 +23,11 @@
 | 6 | 崩了怎么办 | 可靠性、死信与事件日志 —— `docs/reliability.md`；上下文与记忆 —— `docs/context-and-memory.md` |
 | 7 | 谁能拍板 | 安全与策略 —— `docs/security-and-policy.md`；人在环 —— `docs/human-in-the-loop.md` |
 | 8 | 怎么自动化 | 工具契约 —— `docs/tools.md`；自治循环 —— `docs/autonomous-loop.md` |
+| 9 | 接入方怎么自证合规 | 适配层机检 —— `docs/adapter-conformance.md`；策略包 —— `docs/policy-packs.md` |
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
+
+**v2.2.0 的关键变化**：把半个月实跑暴露的四处缺口收口——① scope 冻结后有了**受审计的原地追加通道**（`scope.match` 显式匹配语义 + `scope.amendments` 只增不减留痕 + `supersedeScope` 重签发范围关系）；② 校验器从"只校框架自身"扩展到**能校适配层真实数据**（`adapter-manifest` 清单 + `conformance/adapter` 入口 + `verified`/`rejected` 事件的 `payload.verdict` 条件必填）；③ `policyRefs` 从散文引用升级为**可执行策略包**（`policy-pack`）；④ 依赖钉版本（`requirements.txt`），干净环境可复现同一组数字。不变量从 23 条扩展到 28 条，新增 2 份契约，旧任务单与旧索引全部向后兼容。
 
 **v2.1.0 的关键变化**：在 v2.0.0 的"必须过闸"基础上，新增风险分级（R0/R1/R2）、任务取代闭包、上游取代后的依赖转接、六段周期时间观测与执行器心跳会话；`task-sheet` 1.2.0、`task-state-index` 1.2.0、`executor-session` 1.0.0 同步落地，不变量从 16 条扩展到 21 条。所有新增字段均为可选，旧任务缺省按 R1、旧索引缺省 `timing` / `dependencyResolutions` 视为未观测。
 
@@ -75,22 +78,24 @@ agent-collaboration-framework/
 │   └── rfc/
 │       └── RFC-0001-event-sourced-state.md  # 为什么改用事件溯源
 ├── schemas/                   # JSON Schema（Draft 2020-12）与真相源
-│   ├── task-sheet.schema.json         # 1.2.0 任务单（frontmatter 即实例）
-│   ├── task-state-index.schema.json   # 1.2.0 状态索引（日志的投影）
-│   ├── executor-session.schema.json   # 1.0.0 执行器会话心跳
-│   ├── state-event.schema.json        # 1.0.0 状态事件（唯一写面）
-│   ├── receipt.schema.json            # 1.0.0 机读回执
-│   ├── escalation.schema.json         # 1.0.0 升级消息
-│   ├── approval.schema.json           # 1.0.0 审批记录
-│   ├── delivery-package.schema.json   # 1.0.0 夜间交付包
-│   ├── tool-contract.schema.json      # 1.1.0 工具声明（8 类）
-│   ├── tool-audit-event.schema.json   # 1.0.0 工具调用审计事件
-│   ├── agent-card.schema.json         # 1.2.0 能力声明（含门禁保障）
-│   ├── review-handover.schema.json    # 1.1.0 意见交接件
-│   ├── protocol-view.schema.json      # 1.0.0 协议视图
-│   ├── contract-enums.json            # 枚举与标识模式真相源（非 Schema）
-│   ├── invariants.yaml                # 23 条不变量的规范目录
-│   └── versions.json                  # 三轴版本：framework / enums / contracts
+│   ├── task-sheet.schema.json          # 1.3.0 任务单（frontmatter 即实例）
+│   ├── task-state-index.schema.json    # 1.3.0 状态索引（日志的投影）
+│   ├── executor-session.schema.json    # 1.0.0 执行器会话心跳
+│   ├── state-event.schema.json         # 1.1.0 状态事件（唯一写面）
+│   ├── receipt.schema.json             # 1.0.0 机读回执
+│   ├── escalation.schema.json          # 1.0.0 升级消息
+│   ├── approval.schema.json            # 1.0.0 审批记录
+│   ├── delivery-package.schema.json    # 1.0.0 夜间交付包
+│   ├── tool-contract.schema.json       # 1.1.0 工具声明（8 类）
+│   ├── tool-audit-event.schema.json    # 1.0.0 工具调用审计事件
+│   ├── agent-card.schema.json          # 1.2.0 能力声明（含门禁保障）
+│   ├── review-handover.schema.json     # 1.1.0 意见交接件
+│   ├── protocol-view.schema.json       # 1.0.0 协议视图
+│   ├── adapter-manifest.schema.json    # 1.0.0 适配层清单（可机检的落地声明）
+│   ├── policy-pack.schema.json         # 1.0.0 策略包（可执行项目级断言）
+│   ├── contract-enums.json             # 枚举与标识模式真相源（非 Schema）
+│   ├── invariants.yaml                 # 28 条不变量的规范目录
+│   └── versions.json                   # 三轴版本：framework / enums / contracts
 ├── templates/                 # 模板骨架（frontmatter 全量承载字段）
 │   ├── task-sheet.template.md
 │   ├── tool.template.md
@@ -112,18 +117,21 @@ agent-collaboration-framework/
 │   ├── example-receipt.json
 │   ├── example-escalation.json
 │   ├── example-approval.json
-│   └── example-delivery-package.json
+│   ├── example-delivery-package.json
+│   ├── example-adapter-manifest.json
+│   └── example-policy-pack.json
 ├── reviews/                   # 架构审查报告与机械核对证据（非规范正文，不计入 docs 篇数）
 │   ├── 2026-11-16-架构审查与企业级优化方案.md
 │   ├── 2026-11-16-缺陷闭环台账.md   # 26 条缺陷逐条证据与归属
 │   └── evidence/              # 审查脚本与原始输出
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
-    ├── checks.py              # V1–V14 检查实现与 23 条不变量求值
+    ├── checks.py              # V1–V14 检查实现与 28 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 30 个反例的预期错误码
+    ├── expected.json          # 35 个反例的预期错误码
+    ├── adapter/               # 适配层合规入口：吃真实 journal / index / 回执 / 清单 / 策略包
     ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
     └── fixtures/              # valid/ 与 invalid/ 两类可执行样例
@@ -141,15 +149,16 @@ agent-collaboration-framework/
 python conformance/run.py            # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose  # 打印每一项，含通过项
 python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
-python -m unittest discover -s conformance/tests -v  # 校验器单测（19 条）
+python -m unittest discover -s conformance/tests -v  # 校验器单测
+python -m conformance.adapter.run_adapter --manifest <接入仓清单> --root <接入仓>  # 适配层合规
 ```
 
-依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
+依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`，版本钉在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
 
 ### 4.2 接入一个项目
 
 1. 读 `docs/roles.md`，确认角色分工与验收独立性要求；
-2. 按 `adapters/README.md` 声明八类映射项（含 `statePlane` 与 `conformance`）；
+2. 按 `adapters/README.md` 声明八类映射项，并落成 `adapter-manifest` 清单（形状见 `examples/example-adapter-manifest.json`）；清单是框架侧能读到的唯一落地声明，未声明的能力按 `unsupported` 处理；
 3. 复制 `templates/task-sheet.template.md` 立项，`frontmatter` 即 schema 实例；
 4. 复制 `templates/receipt.template.md`（人读）与 `templates/receipt.template.json`（机读）；
 5. 每次状态变化向 `state/journal.jsonl` 追加一条事件，用 `python conformance/rebuild_index.py` 重建索引；
@@ -193,8 +202,10 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 能力声明 | `schemas/agent-card.schema.json` | 角色、能力、工具、可用性 |
 | 意见交接件 | `schemas/review-handover.schema.json` | 协商轮意见与裁决 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 状态映射与任务视图 |
+| 适配层清单 | `schemas/adapter-manifest.schema.json` | 目录映射、状态面、工具与角色、门禁、策略包、能力支持度 |
+| 策略包 | `schemas/policy-pack.schema.json` | 项目级可执行断言（范围完整性、门禁完整性、字段存在性、风险下限） |
 
-`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 23 条实现一一对应。
+`schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 28 条实现一一对应。
 
 三条通用规则：
 
@@ -206,11 +217,11 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 ## 6. 护栏与不变量
 
-14 类机读护栏（V1–V14，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像。
+15 类机读护栏（V1–V15，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像、适配层合规。
 
-23 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；Unreleased 再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）。
+28 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；v2.1.0 未发版批次再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）；v2.2.0 新增 5 条：scope 原地追加只增不减（INV-24）、重签发必须声明范围关系（INV-25）、scope 匹配语义与条目形式一致（INV-26）、验收与驳回事件必须携带机读结论（INV-27）、索引追加次数与任务单一致（INV-28）。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 30 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的 19 条单测锁定。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 35 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的单测锁定。
 
 ---
 

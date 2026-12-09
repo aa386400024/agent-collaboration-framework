@@ -16,6 +16,20 @@
 
 ---
 
+## 1.1 声明形态：从散文到机读清单（v2.2.0）
+
+本文下方列出的八类映射项，**从 v2.2.0 起有一个机读落点**：`schemas/adapter-manifest.schema.json`（`adapter-manifest` 1.0.0）。适配层把它写成仓里一份 `adapter-manifest.json`，框架侧的 `conformance/adapter/run_adapter.py`（V15）就能直接对着真实数据验：
+
+```
+python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --root <接入仓>
+```
+
+六个阶段（清单形状 → 版本区间 → 事件日志与 verdict → 索引 → 任务单范围语义 → 回执必备组 → 策略断言）与历史债务口径见 `docs/adapter-conformance.md`，策略包写法见 `docs/policy-packs.md`，样例见 `examples/example-adapter-manifest.json`。
+
+只写散文声明不算完成：散文无法被 CI 拦住，也无法在换人接手时自证。**新增接入方必须提供机读清单；存量接入方可按 `legacyTolerance` 声明历史债务基准，基准之后一律按 error 计。**
+
+---
+
 ## 2. 必须声明的映射项
 
 | # | 映射项 | 字段 | 说明 |
@@ -169,7 +183,8 @@ roleBindings:
 1. **不得回写通用层**：适配层的任何取值都不应出现在通用层的文档、schema、模板与示例中；
 2. **不得留空占位进入生产**：骨架中的占位必须在实际使用前全部替换；
 3. **变更即复核**：通用层契约变更后，复核受影响项目的版本区间与字段对齐；
-4. **敏感操作必须显式**：未声明审批节点的敏感操作不得进入工具清单。
+4. **敏感操作必须显式**：未声明审批节点的敏感操作不得进入工具清单；
+5. **声明必须可机检**（v2.2.0 起）：清单能通过 `adapter-manifest` 1.0.0 校验，且 V15 在接入仓上跑出的错误数为 0（历史债务须显式登记基准）。
 
 ---
 
@@ -186,3 +201,5 @@ roleBindings:
 | 契约闸门命令与枚举容错策略 | `conformance` |
 | 工件的来源追溯中的项目标识 | `projectId` |
 | 跨契约枚举取值与标识模式 | 读取 `schemas/contract-enums.json` 中的常量，不在适配层手写枚举与正则镜像 |
+| 上述全部声明的机读形态 | `adapter-manifest.json`（`schemas/adapter-manifest.schema.json`） |
+| 上述声明的可验证性 | `conformance/adapter/run_adapter.py`（V15） |

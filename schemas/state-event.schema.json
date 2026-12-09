@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:state-event:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:state-event:1.1.0",
   "title": "Agent Collaboration Framework - State Event Contract",
-  "description": "状态事件契约。状态索引的唯一写入面：每次状态迁移追加一条事件（JSON Lines 一行一条），索引由事件投影重建。事件不可修改、不可删除；重复投递靠 idempotencyKey 去重。",
+  "description": "状态事件契约。状态索引的唯一写入面：每次状态迁移追加一条事件（JSON Lines 一行一条），索引由事件投影重建。事件不可修改、不可删除；重复投递靠 idempotencyKey 去重。v1.1.0 新增 scope-amended 事件（scope 原地追加的唯一入口），并把 verified / rejected 的 payload.verdict 收紧为条件必填——验收结论必须落在事件面上，否则状态面永远算不出失败原因分布。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -42,6 +42,7 @@
         "started",
         "interrupted",
         "resumed",
+        "scope-amended",
         "submitted",
         "verified",
         "rejected",
@@ -82,7 +83,7 @@
         "rejected",
         "auth-required"
       ],
-      "description": "迁移终点状态；必须命中 contract-enums 的 transitions[from]。"
+      "description": "迁移终点状态；必须命中 contract-enums 的 transitions[from]。scope-amended 必须是站点自环（from == to）。"
     },
     "by": {
       "type": "string",
@@ -104,7 +105,7 @@
         "string",
         "null"
       ],
-      "description": "事件原因；released / rejected / canceled / dead-lettered 时必填。"
+      "description": "事件原因；released / rejected / canceled / dead-lettered / scope-amended 时必填。"
     },
     "payload": {
       "type": "object",
@@ -146,6 +147,48 @@
             "null"
           ],
           "additionalProperties": true,
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "conditional-pass",
+                "rejected"
+              ],
+              "description": "三级结论；取值口径与 schemas/contract-enums.json 的 reviewVerdicts 一致。"
+            },
+            "rationale": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "结论理由。"
+            },
+            "failureReasonCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "contract-invalid",
+                "input-invalid",
+                "permission-denied",
+                "deterministic-defect",
+                "flaky-observation",
+                "preexisting-debt",
+                "timeout",
+                "dependency-blocked",
+                "external-input-missing",
+                "cancelled-by-human",
+                "dead-lettered",
+                null
+              ],
+              "description": "失败原因码；取值口径与 schemas/contract-enums.json 的 failureReasonCodes 一致。rejected 必填。"
+            }
+          },
           "description": "verified / rejected 时的验收结论对象（result / rationale / failureReasonCode）。"
         },
         "deadLetterReason": {
@@ -161,8 +204,152 @@
             "null"
           ],
           "description": "created 时的基线锚点。"
+        },
+        "amendments": {
+          "type": "array",
+          "minItems": 1,
+          "description": "scope-amended 时本次追加的范围条目；只增不减，每条必须有非空 reason 与至少一条 addedFiles。",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "at",
+              "by",
+              "reason",
+              "addedFiles"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "追加时间。"
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "description": "追加发起方（必须与事件 by 一致）。"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "description": "为什么必须追加：漏列的路径与后果。"
+              },
+              "addedFiles": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "本次新增的路径；已存在的路径不允许重复出现。"
+              },
+              "approvalRef": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "R2 任务原地扩范围时的审批记录标识；R0/R1 可为空。"
+              }
+            }
+          }
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "verified",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "payload"
+        ],
+        "properties": {
+          "payload": {
+            "required": [
+              "verdict"
+            ],
+            "properties": {
+              "verdict": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "rejected"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "verdict": {
+                "required": [
+                  "failureReasonCode"
+                ],
+                "properties": {
+                  "failureReasonCode": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "scope-amended"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "reason",
+          "payload"
+        ],
+        "properties": {
+          "from": {
+            "enum": [
+              "ready",
+              "working"
+            ]
+          },
+          "payload": {
+            "required": [
+              "amendments"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

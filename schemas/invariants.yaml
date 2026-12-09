@@ -171,3 +171,38 @@ invariants:
     rationale: 远端强制保护不可用时，若没有本地/流程降级承接，集成分支会处于无任何防护的真空态。
     implementation: checks.invariants -> INV-23
     counterexample: conformance/fixtures/invalid/agent-card/fallback-missing.json
+  - id: INV-24
+    title: scope 原地追加只增不减且留痕
+    applies: task-sheet, state-event
+    rule: 每条 scope.amendments 必须有非空 reason / by / at，at 不得早于任务单 createdAt 或前一条追加，addedFiles 至少一条且不得与既有条目或前序追加重复
+    rationale: 追加是「漏列路径」的替代通道；若允许改删或免理由，它就退化成绕过切片边界的后门，比整单重签更危险。
+    implementation: checks.invariants -> INV-24
+    counterexample: conformance/fixtures/invalid/task-sheet/empty-amendment.md
+  - id: INV-25
+    title: 重签发必须声明范围关系
+    applies: task-sheet
+    rule: 声明 supersedes 的任务单必须填 supersedeScope；narrowed / disjoint 必须写 supersedeScopeRationale；无 supersedes 却填 supersedeScope 视为关系无对端
+    rationale: 取消重签之所以贵，是因为没人记录"新单到底比旧单多了什么"；不声明范围关系，重签就只是把漏列藏进新单号里。
+    implementation: checks.invariants -> INV-25
+    counterexample: conformance/fixtures/invalid/bundle-scope-delta/
+  - id: INV-26
+    title: scope 匹配语义与条目形式一致
+    applies: task-sheet
+    rule: scope.match 必须命中 scopeMatches；match 为 exact 或 prefix 时 scope.files 与追加条目不得含通配符
+    rationale: 守卫按一种语义解释、执行方按另一种理解，是「守卫说没覆盖、人说已覆盖」的真实来源；语义必须显式且与写法自洽。
+    implementation: checks.invariants -> INV-26
+    counterexample: conformance/fixtures/invalid/task-sheet/prefix-with-glob.md
+  - id: INV-27
+    title: 验收与驳回事件必须携带机读结论
+    applies: state-event
+    rule: verified / rejected 事件必须有 payload.verdict 且 result 命中 reviewVerdicts；rejected 另需非空 failureReasonCode
+    rationale: 结论只落在回执或 human 文本里，状态面就算不出失败原因分布与返修率；v2.2.0 起该字段为条件必填，历史事件按适配层清单的 legacyTolerance 划定边界。
+    implementation: checks.invariants -> INV-27
+    counterexample: conformance/fixtures/invalid/state-journal-no-verdict/
+  - id: INV-28
+    title: 索引声明的追加次数等于任务单追加条数
+    applies: task-state-index, task-sheet
+    rule: 索引条目声明 scopeAmendmentCount 时，必须等于同一 taskId 任务单 scope.amendments 的条数
+    rationale: 追加次数是「这单扩过几次范围」的唯一投影；漏更新会让同一事实出现两个答案，事后无法判断改动的授权边界。
+    implementation: checks.invariants -> INV-28
+    counterexample: conformance/fixtures/invalid/bundle-scope-count/

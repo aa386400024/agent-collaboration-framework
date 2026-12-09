@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:adapter-manifest:1.0.0",
+  "title": "Agent Collaboration Framework - Adapter Manifest Contract",
+  "description": "适配层清单契约。把「一个项目如何落地本框架」从散文变成可机检的声明：目录映射、状态面存储、工具与角色映射、门禁、策略包、能力支持度与历史债务容忍。清单是框架侧唯一能读到「这个项目到底实现了哪些契约」的入口；未声明的能力一律按 unsupported 处理，不得口头默认支持。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "fileKind",
+    "schemaVersion",
+    "projectId",
+    "frameworkVersionRange",
+    "directories",
+    "statePlane",
+    "conformance",
+    "tools",
+    "gates",
+    "capabilities"
+  ],
+  "properties": {
+    "fileKind": {
+      "const": "adapter-manifest",
+      "description": "文件类型标识；用于把清单与其它 JSON 区分开。"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "清单自身的版本。"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "项目标识，例如 mofang-nestjs；同一仓库内唯一。"
+    },
+    "frameworkVersionRange": {
+      "type": "string",
+      "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+ <[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "本清单适用的框架版本区间，形如 >=2.2.0 <3.0.0；仓库必须落在区间内，否则升级时会被 V15 拦下。"
+    },
+    "vendoredContracts": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "契约副本目录（若采用 vendoring），例如 contracts/agent-collaboration-framework/2.2.0；与框架仓 tag 必须一一对应。"
+    },
+    "directories": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "taskSheets",
+        "deliveryRecords",
+        "stateIndex",
+        "stateJournal"
+      ],
+      "properties": {
+        "taskSheets": {
+          "type": "string",
+          "minLength": 1,
+          "description": "任务单检索根（glob 起点）。"
+        },
+        "deliveryRecords": {
+          "type": "string",
+          "minLength": 1,
+          "description": "交付记录检索根。"
+        },
+        "receipts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "机读回执检索根；缺省表示回执与交付记录同目录。"
+        },
+        "stateIndex": {
+          "type": "string",
+          "minLength": 1,
+          "description": "状态索引文件路径。"
+        },
+        "stateJournal": {
+          "type": "string",
+          "minLength": 1,
+          "description": "状态事件日志路径（JSON Lines）。"
+        },
+        "artifacts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "交付物根目录。"
+        }
+      }
+    },
+    "statePlane": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "journal",
+        "index",
+        "writer"
+      ],
+      "properties": {
+        "journal": {
+          "type": "string",
+          "minLength": 1,
+          "description": "事件日志相对路径。"
+        },
+        "index": {
+          "type": "string",
+          "minLength": 1,
+          "description": "索引相对路径。"
+        },
+        "writer": {
+          "type": "string",
+          "enum": [
+            "single-writer",
+            "multi-writer"
+          ],
+          "description": "写入模式。multi-writer 必须同时声明 lock 与 rebuildCommand，否则状态面无法证明可重建。"
+        },
+        "lock": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "写锁文件或锁服务的标识。"
+        },
+        "rebuildCommand": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "由日志重建索引的命令；single-writer 可为空，multi-writer 必填。"
+        }
+      }
+    },
+    "conformance": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "command",
+        "unknownEnumPolicy"
+      ],
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "项目侧契约校验入口命令。"
+        },
+        "ciHook": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "CI 中触发同一命令的钩子名。"
+        },
+        "unknownEnumPolicy": {
+          "type": "string",
+          "enum": [
+            "strict",
+            "tolerant"
+          ],
+          "description": "遇到未知枚举值的处置策略：strict 立即失败；tolerant 按未识别处理并告警，不猜测、不静默丢弃（口径见 README §7 与 adapters/README §4）。"
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "description": "工具类别到角色与副作用的映射；未列出的类别视为不可用。",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "category",
+          "allowedRoles",
+          "sideEffect"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "workspace-read",
+              "workspace-write",
+              "gate-execution",
+              "version-control",
+              "retrieval",
+              "state-store",
+              "artifact-archive",
+              "artifact-publish"
+            ],
+            "description": "工具类别；取值口径与 schemas/contract-enums.json 的 toolCategories 一致。"
+          },
+          "allowedRoles": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "orchestrator",
+                "executor",
+                "reviewer",
+                "researcher",
+                "critic"
+              ]
+            },
+            "description": "允许使用该类别的角色；human 不在可派发角色内。"
+          },
+          "sideEffect": {
+            "type": "string",
+            "enum": [
+              "read-only",
+              "restricted-write",
+              "sensitive"
+            ],
+            "description": "副作用等级；sensitive 必须另有审批链路。"
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "description": "项目级门禁矩阵。",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "command",
+          "check",
+          "threshold"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "description": "检查命令。"
+          },
+          "check": {
+            "type": "string",
+            "minLength": 1,
+            "description": "该命令验证什么。"
+          },
+          "threshold": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "description": "阈值；不适用时为 null。"
+          }
+        }
+      }
+    },
+    "policies": {
+      "type": "array",
+      "default": [],
+      "description": "本项目启用的策略包清单；路径必须存在且能通过 policy-pack 契约校验。",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "packId",
+          "path",
+          "severity"
+        ],
+        "properties": {
+          "packId": {
+            "type": "string",
+            "pattern": "^POLPACK-[a-z0-9-]+$",
+            "description": "策略包标识。"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "策略包文件相对路径。"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warn"
+            ],
+            "description": "该策略包命中时的默认严重级；error 阻断交付。"
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "契约支持度矩阵。未声明的键按 unsupported 处理：声明 unsupported 不会失败，但会在框架升级评估里被计入落地缺口。",
+      "properties": {
+        "executorSession": {
+          "$ref": "#/$defs/capability"
+        },
+        "gateAssurance": {
+          "$ref": "#/$defs/capability"
+        },
+        "timing": {
+          "$ref": "#/$defs/capability"
+        },
+        "dependencyResolution": {
+          "$ref": "#/$defs/capability"
+        },
+        "scopeAmendment": {
+          "$ref": "#/$defs/capability"
+        },
+        "policyPacks": {
+          "$ref": "#/$defs/capability"
+        }
+      }
+    },
+    "legacyTolerance": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "历史债务容忍口径。只对声明基准之前的事实生效：基准之后的同类问题一律按 error 处理，避免「容忍」变成永久豁免。",
+      "properties": {
+        "verdictBefore": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "eventSeq 小于等于该值的事件可缺 payload.verdict（历史债）；之后必须携带。"
+        },
+        "taskSheetBefore": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "createdAt 早于该时间的任务单不参与策略断言与 scope 语义检查。"
+        },
+        "receiptBefore": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "生成时间早于该时间的回执不参与六组标记检查。"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "债务来源与清偿计划。"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "capability": {
+      "type": "string",
+      "enum": [
+        "supported",
+        "partial",
+        "unsupported"
+      ],
+      "description": "支持度；取值口径与 schemas/contract-enums.json 的 capabilityStates 一致。"
+    }
+  }
+}

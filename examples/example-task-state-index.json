@@ -1,6 +1,6 @@
 {
   "version": "1.2.0",
-  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.3.0",
   "note": "中性占位样例，非任何真实任务：任务标识 EX-000 / EX-001 / EX-002 与归组标识 demo-context 均为演示值，路径统一使用 <adapter-root> 前缀。索引是事件日志的只读投影；本样例未启用事件溯源，故不带 projection 块。",
   "tasks": [
     {

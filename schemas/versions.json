@@ -1,28 +1,28 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.1.0",
-    "releasedAt": "2026-11-23",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）"
+    "version": "2.2.0",
+    "releasedAt": "2026-12-09",
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "role": "枚举与状态迁移表的唯一真相源；schema 中的枚举一律镜像本文件"
   },
   "description": "三轴版本表：framework（规范整体）/ enums（枚举与迁移表真相源）/ contracts（每份机读契约）。契约 $id 末尾版本必须与本表一致，由 conformance/run.py 的 V12 检查。",
   "contracts": {
     "task-sheet": {
       "path": "schemas/task-sheet.schema.json",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "breakingIn": [],
-      "notes": "v1.1.0 把 status 降级为立项快照，新增 contractRef / parentTaskId，时间字段改 date-time；v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，baselineRef 明确分支切出点语义"
+      "notes": "v1.1.0 把 status 降级为立项快照，新增 contractRef / parentTaskId，时间字段改 date-time；v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，baselineRef 明确分支切出点语义；v1.3.0 新增 scope.match（exact / prefix / glob）、scope.amendments（原地追加留痕）与 supersedeScope（重签发范围关系），把漏写路径的处理从整单作废收敛为受审计的只增不减追加"
     },
     "task-state-index": {
       "path": "schemas/task-state-index.schema.json",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "breakingIn": [],
-      "notes": "v1.1.0 引入 projection 只读投影、waitingOn / deadLetter、归档严格收窄；v1.2.0 新增 riskClass / dependencyResolutions / timing"
+      "notes": "v1.1.0 引入 projection 只读投影、waitingOn / deadLetter、归档严格收窄；v1.2.0 新增 riskClass / dependencyResolutions / timing；v1.3.0 新增 scopeAmendmentCount 投影"
     },
     "executor-session": {
       "path": "schemas/executor-session.schema.json",
@@ -32,8 +32,9 @@
     },
     "state-event": {
       "path": "schemas/state-event.schema.json",
-      "version": "1.0.0",
-      "notes": "状态索引的唯一写入面；append-only"
+      "version": "1.1.0",
+      "breakingIn": [],
+      "notes": "v1.0.0 状态索引的唯一写入面、append-only；v1.1.0 新增 scope-amended 事件，并把 verified / rejected 的 payload.verdict 收紧为条件必填（rejected 另需 failureReasonCode）"
     },
     "receipt": {
       "path": "schemas/receipt.schema.json",
@@ -80,11 +81,25 @@
       "path": "schemas/protocol-view.schema.json",
       "version": "1.0.0",
       "notes": "只读投影；statusMap 键必须覆盖全部状态"
+    },
+    "adapter-manifest": {
+      "path": "schemas/adapter-manifest.schema.json",
+      "version": "1.0.0",
+      "notes": "适配层清单：目录映射 / 状态面存储 / 工具与角色 / 门禁 / 策略包 / 契约支持度 / 历史债务容忍；把 adapters/README 的散文映射变成可机检声明"
+    },
+    "policy-pack": {
+      "path": "schemas/policy-pack.schema.json",
+      "version": "1.0.0",
+      "notes": "策略包：项目级可执行断言（范围完整性 / 门禁完整性 / 字段存在性 / 风险下限），由 conformance/adapter 执行"
     }
   },
   "compatibility": [
     {
-      "range": ">=2.1.0 <3.0.0",
+      "range": ">=2.2.0 <3.0.0",
+      "meaning": "新增 scope.match / scope.amendments / supersedeScope / scope-amended 事件 / adapter-manifest / policy-pack；verified 与 rejected 事件必须携带 verdict，历史事件按适配层清单的 legacyTolerance.verdictBefore 划定容忍边界"
+    },
+    {
+      "range": ">=2.1.0 <2.2.0",
       "meaning": "新增 riskClass / supersede / dependencyResolution / timing / executor-session 契约；旧任务缺省 riskClass 视为 R1，旧索引缺省新字段视为未启用对应观测"
     },
     {

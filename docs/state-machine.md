@@ -101,6 +101,8 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 12 | **中断必有决断材料** | `input-required` 必须同时具备 `waitingOn`、`triggerReason` 与升级消息（至少两个可选方案），否则视为裸中断 |
 | 13 | **上游非 `completed` 的解锁策略** | 上游 `failed` / `canceled` → 下游按适配层策略自动 `canceled`（默认）或转人工；上游 `rejected` → 下游不得解锁，须等同一 `contextId` 的返修任务（经 `priorTasks` 关联）`completed` 后再解锁；上游有 `supersededBy` 后继任务时，下游必须按 `dependencyResolutions` 显式转接到后继任务（`basis=superseded`），不得静默阻塞或连带取消 |
 | 14 | **归档唯一触发** | 终态 + 回执与交付记录成对 + 保留窗口到期，三条同时满足才可归档；归档后 `tasks[]` 与 `archivedTasks[]` 的 `taskId` 集合不相交 |
+| 15 | **范围追加不改状态（v2.2）** | `scope-amended` 事件只允许从 `ready` / `working` 触发且 `from=to`，净效果是不改变状态；它只允许增加范围，删除或改写既有范围必须走重签发。事件必须带 `reason` 与 `payload.amendments`，与任务单 `scope.amendments` 一一对应（INV-24 / INV-28） |
+| 16 | **验收结论必须落在事件上（v2.2）** | `verified` 与 `rejected` 事件必须携带 `payload.verdict`（`result` 取 `reviewVerdicts`），`rejected` 另需非空 `failureReasonCode`（INV-27）；结论只写在回执或聊天文本里，状态面就算不出失败原因分布与返修率 |
 
 ### 5.1 终态任务的工件归宿
 
@@ -136,6 +138,7 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 中断等待 | `tasks[].waitingOn` / `tasks[].triggerReason` |
 | 死信 | `tasks[].deadLetter` / `tasks[].deadLetterReason` |
 | 迁移历史 | `tasks[].history[]`（元素含 `at` / `from` / `to` / `by` / `reason`） |
+| 范围追加次数 | `tasks[].scopeAmendmentCount`（须等于任务单 `scope.amendments` 条数，INV-28） |
 | 归档 | `archivedTasks[]`（元素含 `taskId` / `status` / `artifacts`，`additionalProperties: false`） |
 | 投影来源 | `projection.journalPointer` / `projection.lastEventSeq` / `projection.rebuiltAt` |
 
@@ -153,7 +156,7 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 幂等 | `eventSeq` / `eventId` / `idempotencyKey` 三重唯一 | 重复投递不产生第二条事件（INV-16） |
 | 并发 | 单写者：日志写入必须持锁或用单一写入进程 | 多写者不合并、不重排；冲突时以 `eventSeq` 小者为先并重新投递 |
 
-事件类型 14 种，取值与语义以 `schemas/contract-enums.json` 的 `eventTypes` 为准；`created`、`dead-lettered`、`archived` 三类事件的 `from`/`to` 不参与迁移合法性校验（初始化与状态补充），其余事件必须命中 `transitions[from]`。
+事件类型 15 种，取值与语义以 `schemas/contract-enums.json` 的 `eventTypes` 为准；`created`、`dead-lettered`、`archived`、`scope-amended` 四类事件的 `from`/`to` 不参与迁移合法性校验（初始化、状态补充与原地追加），其余事件必须命中 `transitions[from]`。`scope-amended` 额外受规则 15 约束（只能从 `ready` / `working` 触发且 `from=to`）。
 
 **重建即验收**：索引是否可信，不看它写了什么，看"删掉它能不能重建出来"。重建不一致一律视为索引被手改，交付不成立。
 

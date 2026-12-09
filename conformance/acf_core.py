@@ -32,6 +32,8 @@ SCHEMA_FILES: dict[str, str] = {
     "agent-card": "schemas/agent-card.schema.json",
     "review-handover": "schemas/review-handover.schema.json",
     "protocol-view": "schemas/protocol-view.schema.json",
+    "adapter-manifest": "schemas/adapter-manifest.schema.json",
+    "policy-pack": "schemas/policy-pack.schema.json",
 }
 
 # 契约名 → 护栏编号（用于错误码前缀）

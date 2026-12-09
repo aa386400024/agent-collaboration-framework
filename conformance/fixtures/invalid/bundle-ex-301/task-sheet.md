@@ -1,5 +1,5 @@
 ---
-contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.2.0"
+contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.3.0"
 taskId: "EX-301"
 contextId: "ctx-A"
 type: documentation

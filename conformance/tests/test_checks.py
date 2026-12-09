@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from conformance import checks, state_projection  # noqa: E402
 from conformance.acf_core import ROOT as ACF_ROOT, Facts, Registry, load_journal  # noqa: E402
+from conformance.adapter import run_adapter  # noqa: E402
 
 
 class RegistryCase(unittest.TestCase):
@@ -189,6 +190,185 @@ class TestV21Invariants(RegistryCase):
         )
         out = checks.invariants(self.registry, facts)
         self.assertTrue(any(code == "INV-21" for code, _ in out), f"过期心跳未被拦截：{out}")
+
+
+class TestV22ScopeAndVerdict(RegistryCase):
+    """v2.2.0 新增判定：范围原地追加、重签发范围关系、匹配语义、事件结论。"""
+
+    def test_amendment_without_added_files_is_invalid(self) -> None:
+        facts = Facts(
+            sheets=[
+                {
+                    "taskId": "EX-620",
+                    "scope": {
+                        "match": "prefix",
+                        "files": ["docs/runbooks"],
+                        "amendments": [
+                            {"at": "2026-12-09T09:30:00+08:00", "by": "executor", "reason": "补发布脚本", "addedFiles": []}
+                        ],
+                    },
+                }
+            ]
+        )
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-24", codes, "追加没有新增条目却未被拦截")
+
+    def test_amendment_duplicating_existing_entry_is_invalid(self) -> None:
+        facts = Facts(
+            sheets=[
+                {
+                    "taskId": "EX-621",
+                    "scope": {
+                        "match": "prefix",
+                        "files": ["docs/runbooks"],
+                        "amendments": [
+                            {
+                                "at": "2026-12-09T09:30:00+08:00",
+                                "by": "executor",
+                                "reason": "重复登记",
+                                "addedFiles": ["docs/runbooks"],
+                            }
+                        ],
+                    },
+                }
+            ]
+        )
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-24", codes, "追加重复既有条目却未被拦截")
+
+    def test_reissue_without_scope_delta_is_invalid(self) -> None:
+        facts = Facts(
+            sheets=[
+                {"taskId": "EX-622", "supersedes": ["EX-623"], "supersedeScope": None},
+                {"taskId": "EX-623", "supersededBy": "EX-622"},
+            ]
+        )
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-25", codes, "重签发没声明范围关系却未被拦截")
+
+    def test_narrowed_reissue_requires_rationale(self) -> None:
+        facts = Facts(
+            sheets=[
+                {"taskId": "EX-624", "supersedes": ["EX-625"], "supersedeScope": "narrowed", "supersedeScopeRationale": None},
+                {"taskId": "EX-625", "supersededBy": "EX-624"},
+            ]
+        )
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-25", codes, "收窄范围重签发缺依据却未被拦截")
+
+    def test_prefix_scope_with_wildcard_is_invalid(self) -> None:
+        facts = Facts(sheets=[{"taskId": "EX-626", "scope": {"match": "prefix", "files": ["src/**/*.ts"]}}])
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-26", codes, "prefix 语义下的通配符条目未被拦截")
+
+    def test_glob_scope_with_wildcard_is_valid(self) -> None:
+        facts = Facts(sheets=[{"taskId": "EX-627", "scope": {"match": "glob", "files": ["src/**/*.ts"]}}])
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertNotIn("INV-26", codes, "glob 语义下的通配符被误判")
+
+    def test_verified_event_without_verdict_is_invalid(self) -> None:
+        event = {
+            "eventId": "EV-001",
+            "eventSeq": 1,
+            "taskId": "EX-628",
+            "type": "verified",
+            "from": "submitted",
+            "to": "completed",
+            "by": "reviewer",
+            "at": "2026-12-09T09:00:00+08:00",
+            "idempotencyKey": "EX-628:verified:1",
+            "payload": {},
+        }
+        facts = Facts(journals=[("demo.jsonl", [event])])
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-27", codes, "验收事件缺 verdict 却未被拦截")
+
+    def test_verified_event_with_verdict_is_valid(self) -> None:
+        event = {
+            "eventId": "EV-002",
+            "eventSeq": 1,
+            "taskId": "EX-629",
+            "type": "verified",
+            "from": "submitted",
+            "to": "completed",
+            "by": "reviewer",
+            "at": "2026-12-09T09:00:00+08:00",
+            "idempotencyKey": "EX-629:verified:1",
+            "payload": {"verdict": {"result": "passed"}},
+        }
+        facts = Facts(journals=[("demo.jsonl", [event])])
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertNotIn("INV-27", codes, "带 verdict 的验收事件被误判")
+
+    def test_scope_amendment_count_mismatch_is_invalid(self) -> None:
+        facts = Facts(
+            sheets=[
+                {
+                    "taskId": "EX-630",
+                    "scope": {
+                        "files": ["docs/runbooks"],
+                        "amendments": [
+                            {"at": "2026-12-09T09:30:00+08:00", "by": "e", "reason": "漏列脚本", "addedFiles": ["scripts/release.sh"]}
+                        ],
+                    },
+                }
+            ],
+            indexes=[
+                {
+                    "tasks": [{"taskId": "EX-630", "status": "working", "scopeAmendmentCount": 0}],
+                    "archivedTasks": [],
+                }
+            ],
+        )
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertIn("INV-28", codes, "追加次数投影不一致却未被拦截")
+
+
+class TestAdapterRunner(unittest.TestCase):
+    """V15 入口（conformance/adapter）：语义判定必须钉死，否则"覆盖"会被宽解成"通过"。"""
+
+    def test_prefix_covers_file_inside(self) -> None:
+        self.assertTrue(run_adapter.scope_covers("src/auth", "prefix", "src/auth/login.ts"))
+
+    def test_prefix_does_not_cover_sibling(self) -> None:
+        self.assertFalse(run_adapter.scope_covers("src/auth", "prefix", "src/gateway/router.ts"))
+
+    def test_exact_does_not_cover_children(self) -> None:
+        self.assertFalse(run_adapter.scope_covers("src/auth", "exact", "src/auth/login.ts"))
+        self.assertTrue(run_adapter.scope_covers("src/auth/login.ts", "exact", "src/auth/login.ts"))
+
+    def test_glob_covers_nested(self) -> None:
+        self.assertTrue(run_adapter.scope_covers("src/**", "glob", "src/a/b/c.ts"))
+        self.assertFalse(run_adapter.scope_covers("lib/**", "glob", "src/a.ts"))
+
+    def test_policy_scope_assertion_catches_missing_area(self) -> None:
+        rule = {
+            "id": "POL-01",
+            "severity": "error",
+            "when": {},
+            "require": {"scopeMustInclude": [{"pattern": "conformance/checks.py", "reason": "改 schema 必须改校验器"}]},
+            "message": "范围要包含校验器",
+        }
+        sheet = {"taskId": "EX-640", "scope": {"match": "prefix", "files": ["schemas"]}}
+        self.assertTrue(run_adapter.policy_matches(rule, sheet))
+        self.assertTrue(run_adapter.policy_violations(rule, sheet), "范围未覆盖 conformance/checks.py 却未报违规")
+
+    def test_policy_has_supersedes_condition(self) -> None:
+        rule = {
+            "id": "POL-02",
+            "severity": "error",
+            "when": {"hasSupersedes": True},
+            "require": {"fieldsMustBePresent": ["supersedeScope"]},
+            "message": "重签发必须声明改法",
+        }
+        self.assertFalse(run_adapter.policy_matches(rule, {"taskId": "EX-641"}))
+        self.assertTrue(run_adapter.policy_matches(rule, {"taskId": "EX-641", "supersedes": ["EX-640"]}))
+
+    def test_manifest_outside_framework_range_fails(self) -> None:
+        registry = Registry.load()
+        report = run_adapter.AdapterReport()
+        run_adapter.check_framework_range(registry, {"frameworkVersionRange": ">=1.0.0 <2.0.0"}, report)
+        self.assertTrue(report.errors, "框架版本不在清单区间内却没失败")
 
 
 class TestCounterexamples(RegistryCase):

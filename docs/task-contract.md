@@ -93,8 +93,44 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `scope` | object | 否 | 含 `scope.files` / `scope.modules` / `scope.interfaces` |
+| `scope` | object | 否 | 含 `scope.match` / `scope.files` / `scope.amendments` / `scope.modules` / `scope.interfaces` |
 | `exclusions` | string[] | 否 | 排除项，与 `outOfScope` 互补（前者是切片边界，后者是目标边界） |
+
+#### 3.4.1 匹配语义（`scope.match`）
+
+`scope.files` 的每个条目如何解释，由 `scope.match` 显式声明，不得由守卫自行默认：
+
+| 取值 | 语义 | 条目形态 |
+| --- | --- | --- |
+| `prefix`（缺省） | 按目录前缀覆盖其下全部文件：`a/b` 覆盖 `a/b/c.ts` | 不得含通配符 |
+| `exact` | 与仓内路径逐字符相等才算覆盖 | 不得含通配符 |
+| `glob` | 按通配符匹配：`*` 单段、`**` 跨段 | 含通配符；不含通配符的条目等价 `exact` |
+
+同一个条目在不同任务里被不同角色按不同语义理解，是"守卫说没覆盖、执行方说已覆盖"的来源。这类争议没有技术解，只能靠显式声明消除：语义必须与写法自洽（`prefix` 却写 `src/**/*.ts` 属于声明与写法矛盾，由 INV-26 拦下）。
+
+#### 3.4.2 原地追加（`scope.amendments`）
+
+任务单进入 `ready` 后，发现漏列路径的**唯一低成本通道**是原地追加，而不是整单作废重签：
+
+- **只增不减**：追加只能增加条目，不得删除或改写既有 `scope.files`；要删要改走重签发。
+- **必须留痕**：每条追加必须有 `at`、`by`、`reason`（漏了什么、不追加的后果）与至少一条 `addedFiles`；`at` 不得早于任务单 `createdAt` 或前一条追加。
+- **不得重复**：`addedFiles` 不得与既有条目或前序追加重复。
+- **R2 需二次门禁**：`riskClass: R2` 的任务追加范围必须带 `approvalRef`，指向审批记录；R0 / R1 可空。
+- **事件面同步**：状态面必须追加一条 `scope-amended` 事件（`from=to`，仅允许从 `ready` / `working` 触发），其 `payload.amendments` 与任务单保持一致；索引 `scopeAmendmentCount` 必须等于追加条数（INV-28）。
+
+> 为什么值钱：一次 `cancel + 重签` 的成本是一张新任务单、一个新编号、一份新记录包、一次队列重排与一次上下文重建。实测里 67% 的取消（166 次里的 112 次）都是这一类漏列，成本被放大了一个数量级。
+
+#### 3.4.3 重签发范围关系（`supersedeScope`）
+
+取消后重签新单时，必须声明新单范围相对被取代单的关系：
+
+| 取值 | 含义 | 额外要求 |
+| --- | --- | --- |
+| `superset` | 覆盖原单全部范围并可能追加 | 无 |
+| `narrowed` | 收窄了原单范围 | 必须写 `supersedeScopeRationale`：被剔除的部分由哪张单承接 |
+| `disjoint` | 与原单范围不相交（拆分或改道） | 必须写 `supersedeScopeRationale` |
+
+声明了 `supersedes` 而不声明本字段，等于把"到底多了什么"藏进新单号里（INV-25 拦下）。
 
 ### 3.5 能力组
 
@@ -208,14 +244,15 @@
 
 ---
 
-### 6.3 任务单冻结与状态唯一权威源（v2.0.0）
+### 6.3 任务单冻结与状态唯一权威源（v2.0.0，v2.2.0 修订）
 
 | 项 | 规定 |
 | --- | --- |
 | 冻结时点 | 任务单在 `ready` 之后**冻结**；`objective`、`successCriteria`、`scope`、`exclusions`、`gates` 不得在派发后修改 |
+| 唯一例外 | `scope.files` 可经 `scope.amendments` **原地追加**（只增不减、必带理由、R2 带 `approvalRef`，见 §3.4.2）；追加不是修改，删除或改写既有条目仍属冻结范围，必须重签 |
 | `status` 语义 | 任务单上的 `status` 是**立项快照**，仅供登记与检索；它不是运行态真相源，不得回写 |
 | 运行态真相源 | 状态索引 `tasks[].status`（由 `state-event` 日志投影而来） |
-| 变更需求 | 目标或切片变化 → 新开任务（沿用 `contextId`），不改冻结的任务单 |
+| 变更需求 | 目标变化，或切片需要收窄 / 改道 → 新开任务（沿用 `contextId`，填 `supersedes` 与 `supersedeScope`），不改冻结的任务单 |
 | 例外 | 仅在 `backlog` 阶段允许修订；修订后必须重跑 `python conformance/run.py` |
 
 > 允许"任务单 + 索引 + 回执"三处都出现同一字段（如 `taskId`、`baselineRef`），但**只允许一处权威**：任务标识与基线以任务单为准，运行态以索引为准，交付结论以回执为准。三方不一致即 INV-11 违规。

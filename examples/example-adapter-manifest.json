@@ -1,0 +1,83 @@
+{
+  "fileKind": "adapter-manifest",
+  "schemaVersion": "1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.0.0",
+  "projectId": "demo-service",
+  "frameworkVersionRange": ">=2.2.0 <3.0.0",
+  "vendoredContracts": "contracts/agent-collaboration-framework/2.2.0",
+  "directories": {
+    "taskSheets": "docs/worklog",
+    "deliveryRecords": "docs/worklog/completed",
+    "receipts": "docs/worklog/records",
+    "stateIndex": "docs/team/agent-orchestration/task-state-index.json",
+    "stateJournal": "docs/team/agent-orchestration/state/journal.jsonl",
+    "artifacts": "artifacts"
+  },
+  "statePlane": {
+    "journal": "docs/team/agent-orchestration/state/journal.jsonl",
+    "index": "docs/team/agent-orchestration/task-state-index.json",
+    "writer": "single-writer",
+    "lock": ".orchestration.lock",
+    "rebuildCommand": "node scripts/orchestration/cli.mjs events rebuild"
+  },
+  "conformance": {
+    "command": "node scripts/orchestration/cli.mjs validate",
+    "ciHook": "orchestration-validate",
+    "unknownEnumPolicy": "tolerant"
+  },
+  "tools": [
+    {
+      "category": "workspace-read",
+      "allowedRoles": ["orchestrator", "executor", "reviewer", "researcher", "critic"],
+      "sideEffect": "read-only"
+    },
+    {
+      "category": "workspace-write",
+      "allowedRoles": ["executor"],
+      "sideEffect": "restricted-write"
+    },
+    {
+      "category": "gate-execution",
+      "allowedRoles": ["executor", "reviewer"],
+      "sideEffect": "read-only"
+    },
+    {
+      "category": "state-store",
+      "allowedRoles": ["orchestrator"],
+      "sideEffect": "sensitive"
+    }
+  ],
+  "gates": [
+    {
+      "command": "pnpm lint:fast",
+      "check": "静态检查无回归",
+      "threshold": "PASS"
+    },
+    {
+      "command": "pnpm orchestration:validate",
+      "check": "任务单与状态契约校验通过",
+      "threshold": "PASS"
+    }
+  ],
+  "policies": [
+    {
+      "packId": "POLPACK-demo-governance",
+      "path": "docs/team/policies/demo-governance.policy.json",
+      "severity": "error"
+    }
+  ],
+  "capabilities": {
+    "executorSession": "supported",
+    "gateAssurance": "partial",
+    "timing": "unsupported",
+    "dependencyResolution": "unsupported",
+    "scopeAmendment": "partial",
+    "policyPacks": "supported"
+  },
+  "legacyTolerance": {
+    "verdictBefore": 120,
+    "taskSheetBefore": "2026-11-20T00:00:00+08:00",
+    "receiptBefore": null,
+    "note": "2026-11-20 之前的事件未携带 verdict；自 eventSeq 121 起强制，债务随归档逐批清偿。"
+  }
+}

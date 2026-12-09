@@ -1,0 +1,71 @@
+# 适配层清单与合规校验（v2.2.0）
+
+## 0. 要解决的问题
+
+框架仓的校验器只能校验框架自己的 fixtures：契约面自洽、正反例齐备，全部通过。但它看不到接入项目的真实数据——真实事件日志里 610 条验收事件没有结论、真实回执缺组、真实任务单把 `scope` 写成通配符却声明 `prefix`，这些都发生在框架仓之外。
+
+结果是一种很舒服也很危险的错觉：**"框架全绿"被读成"落地没问题"**。
+
+本机实测的反差就是例子：框架 565 项全绿的同一天，接入仓有 61 次驳回与 549 次验收事件的 `payload.verdict` 全为空，事后算不出失败原因分布；而这件事没有任何一个闸门会报。
+
+`adapter-manifest` 与 `conformance/adapter` 就是补这个缺口的两个部件：一个把"接入项目如何落地"变成可机读声明，一个拿这份声明去校验真实数据。
+
+## 1. 清单：唯一可机检的落地声明
+
+清单是一份 JSON（形状见 `examples/example-adapter-manifest.json`），契约见 `schemas/adapter-manifest.schema.json`。必填九组：
+
+| 组 | 关键字段 | 说明 |
+| --- | --- | --- |
+| 身份 | `projectId`、`schemaVersion` | 同一仓库内唯一 |
+| 版本区间 | `frameworkVersionRange` | 形如 `>=2.2.0 <3.0.0`；仓库必须落在区间内，否则升级后清单没回填会被 A2 拦下 |
+| 契约副本 | `vendoredContracts` | 采用 vendoring 时指向副本目录，必须与框架 tag 一一对应 |
+| 目录映射 | `directories.taskSheets` / `deliveryRecords` / `receipts` / `stateIndex` / `stateJournal` / `artifacts` | 合规入口按这些根目录找事实 |
+| 状态面 | `statePlane.journal` / `index` / `writer` / `lock` / `rebuildCommand` | `multi-writer` 必须声明锁与重建命令，否则无法证明可重建 |
+| 校验入口 | `conformance.command` / `ciHook` / `unknownEnumPolicy` | `strict` 遇未知枚举即失败；`tolerant` 按未识别处理并告警 |
+| 工具与角色 | `tools[].category` / `allowedRoles` / `sideEffect` | 未列出的类别视为不可用 |
+| 门禁 | `gates[].command` / `check` / `threshold` | 项目级门禁矩阵 |
+| 能力支持度 | `capabilities.*` = `supported` / `partial` / `unsupported` | **未声明按 unsupported 处理**：口头支持不算支持 |
+
+另有两组可选但强烈建议：
+
+- `policies[]`：启用的策略包（`packId` / `path` / `severity`），见 `docs/policy-packs.md`。
+- `legacyTolerance`：历史债务容忍边界（见 §3）。
+
+## 2. 合规入口：校验真实数据
+
+```bash
+python -m conformance.adapter.run_adapter --manifest docs/team/adapter-manifest.json --root .
+python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --since 2026-12-01
+python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --report-only
+```
+
+它做六件事：
+
+| 阶段 | 校验 | 典型失败 |
+| --- | --- | --- |
+| A1 | 清单本身是否满足 `adapter-manifest` | 缺 `statePlane`、版本区间写成 `2.2.0` |
+| A2 | 框架版本是否落在清单声明区间内 | 框架已到 2.2.0，清单仍写 `<2.2.0` |
+| A3 | 事件日志：`eventSeq` 严格递增唯一、每条满足 `state-event`、`verified` / `rejected` 携带 `verdict` | 结论为空、驳回无 `failureReasonCode` |
+| A4 | 状态索引满足契约、`tasks` 与 `archivedTasks` 不相交 | 同一 taskId 两处都在 |
+| A5 | 任务单满足契约；INV-24 / INV-25 / INV-26 / INV-28 | 追加无理由、重签发未声明范围、`prefix` 写通配符 |
+| A6 | 回执必备六组存在；`passed` 但 `scopeCheck` 越界 | 缺 `backlogItems`、越界判通过 |
+| A7 | 策略包形状合法并逐条求值 | 缺迁移双登记点、R2 没挂契约校验门禁 |
+
+范围覆盖判断按任务单声明的 `scope.match` 语义做**静态前缀**比较，不展开到具体文件：逐文件展开是适配层守卫的职责，框架只回答"这条范围是否覆盖了那个区域"。口径保守，宁可漏报也不误报。
+
+## 3. 历史债务：一次划定，逐批清偿
+
+收紧必填会让既有事件集体违规。处理方式不是"新规则不管旧数据"，也不是"永远豁免"，而是：
+
+- 适配层在清单里声明 `legacyTolerance.verdictBefore`（`eventSeq` 上界）、`taskSheetBefore` / `receiptBefore`（时间上界）；
+- 基准**之前**的同类问题计入"历史容忍"并单独打印条数；基准**之后**一律 error；
+- 基准只能上调一次、不得反复外推；每次上调必须在 `note` 里写清偿计划。
+
+这样"610 条结论为空"会变成一个可见、可追踪、会下降的数字，而不是一个谁都不提的黑洞。
+
+## 4. 采纳建议
+
+1. 先只跑 `--report-only`，把当前 error 与历史债务数量记进交付记录；
+2. 按 A1 → A3 → A5 → A6 → A7 的顺序收敛（清单形状最便宜，策略断言最贵）；
+3. 把 `capabilities` 写成诚实值：`unsupported` 不是丢人，假装 `supported` 才是；
+4. 挂进 CI 时只用 `--since <上次合并点>`，别让历史债务每天刷屏。

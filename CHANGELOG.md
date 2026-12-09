@@ -51,7 +51,55 @@
 
 ---
 
-## [Unreleased]
+## [2.2.0] - 2026-12-09
+
+**把半个月实跑暴露的四处缺口收口，而不是继续加抽象契约。** 本版新增 2 份契约、升级 3 份契约、新增 5 条不变量，并首次让校验器具备"校适配层真实数据"的能力；全部为向后兼容新增，不删除既有字段。
+
+起点是一组真实数字（2026-11-16 → 12-09，单仓 785 个任务 / 3,910 条事件 / 682 份回执）：819 条归档里 166 次取消、61 次驳回，其中 **112 次取消（67%）因 scope 或资源域**；`timing` 字段落地 0/819；61 次 rejected 与 549 次 verified 的 `payload.verdict` 全为空，事后算不出失败原因分布；本机 `python conformance/run.py` 因缺 `pyyaml` 直接起不来。本版逐条对着这四个数字改。
+
+### 新增契约（2 份）
+
+- `schemas/adapter-manifest.schema.json` 1.0.0：适配层清单契约。把 `adapters/README.md` 的八类映射项从散文变成可机检声明（目录映射、状态面存储与写入模式、工具与角色、门禁、策略包、契约支持度、历史债务容忍）。未声明的能力一律按 `unsupported` 处理——**"口头支持"从此不算支持**。
+- `schemas/policy-pack.schema.json` 1.0.0：策略包契约。项目级硬约束（范围完整性、门禁完整性、字段存在性、风险下限）落成可执行断言，由 `conformance/adapter` 在立项/校验时求值，替代"事后靠 pre-commit 拦"。
+
+### 升级契约（3 份）
+
+- `schemas/task-sheet.schema.json` 1.2.0 → **1.3.0**：新增 `scope.match`（`exact` / `prefix` / `glob`，显式声明路径匹配语义）、`scope.amendments`（原地追加留痕：只增不减、必带理由与新增条目、R2 需 `approvalRef`）、`supersedeScope` + `supersedeScopeRationale`（重签发时相对前单的范围关系：superset / narrowed / disjoint）。
+- `schemas/state-event.schema.json` 1.0.0 → **1.1.0**：新增 `scope-amended` 事件类型（只能从 `ready` / `working` 触发且 `from=to`）；把 `verified` / `rejected` 的 `payload.verdict` 收紧为**条件必填**，`rejected` 另需非空 `failureReasonCode`。
+- `schemas/task-state-index.schema.json` 1.2.0 → **1.3.0**：新增 `scopeAmendmentCount` 投影，让"这单扩过几次范围"在索引里可查。
+
+### 新增不变量（5 条，总计 28 条）
+
+- **INV-24 scope 原地追加只增不减且留痕**：`reason` / `by` / `at` 非空，`at` 不得早于 `createdAt` 或前一条追加，`addedFiles` 至少一条且不得重复；反例 `invalid/task-sheet/empty-amendment.md`。
+- **INV-25 重签发必须声明范围关系**：声明 `supersedes` 必须填 `supersedeScope`；`narrowed` / `disjoint` 必须写依据；无 `supersedes` 却填 `supersedeScope` 视为关系无对端；反例 `invalid/bundle-scope-delta/`。
+- **INV-26 scope 匹配语义与条目形式一致**：`match` 必须命中枚举；`exact` / `prefix` 时条目不得含通配符；反例 `invalid/task-sheet/prefix-with-glob.md`。
+- **INV-27 验收与驳回事件必须携带机读结论**：`verified` / `rejected` 必须有 `payload.verdict` 且 `result` 命中 `reviewVerdicts`，`rejected` 另需 `failureReasonCode`；反例 `invalid/state-journal-no-verdict/`。
+- **INV-28 索引追加次数等于任务单追加条数**：索引声明 `scopeAmendmentCount` 时必须与任务单 `scope.amendments` 条数一致；反例 `invalid/bundle-scope-count/`。
+
+### 适配层合规入口（新）
+
+- 新增 `conformance/adapter/run_adapter.py`：吃适配层的 `adapter-manifest` + 真实 `journal.jsonl` / 状态索引 / 任务单 / 回执 / 策略包，跑不变量与策略断言。与本仓 `run.py` 的区别是**校验对象是接入项目的真实数据**，不是框架自己的 fixtures——这是"框架全绿但适配层 610 条结论为空"这类问题唯一的发现路径。
+- 历史债务按清单的 `legacyTolerance`（`verdictBefore` / `taskSheetBefore` / `receiptBefore`）划定边界：**基准之后同类问题一律 error**，容忍不得变成永久豁免。
+
+### 可复现性
+
+- 新增 `requirements.txt`，钉住 `jsonschema==4.23.0` 与 `PyYAML==6.0.2`；CI 与本机共用同一份，`pip install -r requirements.txt` 后可在干净环境复现同一组检查项数字。此前 CI 用未钉版本的 `pip install jsonschema pyyaml`，而本机缺依赖时 `run.py` 直接 `ModuleNotFoundError`。
+
+### 规范新增
+
+- `docs/task-contract.md` §3.9–§3.11：scope 匹配语义、原地追加（含 R2 二次门禁与留痕要求）、重签发范围关系；§4 冻结条款改为"ready 后不可原地改，但可经 `scope-amended` 追加"。
+- `docs/state-machine.md` §5 规则 15 / §7：`scope-amended` 事件的合法性、`from=to` 约束与投影口径；`verified` / `rejected` 必须携带 `verdict`。
+- `docs/adapter-conformance.md`（新）：适配层清单字段口径、合规入口用法、历史债务容忍边界。
+- `docs/policy-packs.md`（新）：策略包写法、四类断言、severity 处置与 owner 归属。
+- `docs/reliability.md` §9.2：周期时间**最小可用观测**——在 `timing` 未全量落地前，只要求 `verified` 与 `archived` 两个时点，先把"慢在哪一段"变成可算。
+- `docs/tools.md` §8：补 V15 说明（适配层清单与策略包的契约覆盖）。
+
+### 兼容性与采纳边界
+
+- 旧任务单无需回填：`scope.match` 缺省 `prefix`，`amendments` 缺省空，`supersedeScope` 缺省 `null`。
+- 旧索引无需回填：`scopeAmendmentCount` 未声明按 0 处理，且只在显式声明后参与 INV-28。
+- `payload.verdict` 收紧只对**基准之后**的事件生效；既有事件由适配层在清单里声明 `legacyTolerance.verdictBefore` 划定边界，不重写历史证据。
+- 适配层若尚未支持新能力，必须在清单 `capabilities` 里显式标注 `unsupported`，不得静默假装支持。
 
 ### 次版本级契约新增（agent-card 1.2.0，新增 2 条不变量）
 

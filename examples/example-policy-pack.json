@@ -1,0 +1,70 @@
+{
+  "fileKind": "policy-pack",
+  "packId": "POLPACK-demo-governance",
+  "version": "1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:policy-pack:1.0.0",
+  "description": "示例项目治理断言：迁移双登记点、门禁齐全、重签发必须写依据。",
+  "frameworkVersionRange": ">=2.2.0 <3.0.0",
+  "rules": [
+    {
+      "id": "POL-01",
+      "description": "任何改 schema 的任务必须同时改校验器与样例，否则契约与实现必然漂移",
+      "severity": "error",
+      "when": {
+        "taskType": ["implementation", "fix"],
+        "scopeTouches": ["schemas/*.json"]
+      },
+      "require": {
+        "scopeMustInclude": [
+          {
+            "pattern": "conformance/checks.py",
+            "reason": "只改 schema 不改校验器，新契约无人执行"
+          },
+          {
+            "pattern": "examples/example-*.json",
+            "reason": "缺样例则契约没有可复制的正确形状"
+          }
+        ]
+      },
+      "message": "改 schema 必须同时把 conformance/checks.py 与 examples 样例纳入范围。"
+    },
+    {
+      "id": "POL-02",
+      "description": "重签发单必须声明范围关系并写依据，否则取消重签会掩盖真正的漏列",
+      "severity": "error",
+      "when": {
+        "taskType": ["implementation", "fix", "documentation", "review"],
+        "hasSupersedes": true
+      },
+      "require": {
+        "fieldsMustBePresent": ["supersedeScope"]
+      },
+      "message": "重签发请补 supersedeScope（superset / narrowed / disjoint）与依据。",
+      "owner": "orchestrator"
+    },
+    {
+      "id": "POL-03",
+      "description": "R2 任务必须至少带一条契约校验门禁",
+      "severity": "error",
+      "when": {
+        "riskClass": ["R2"]
+      },
+      "require": {
+        "gatesMustInclude": ["conformance/run.py"]
+      },
+      "message": "R2 任务的门禁里必须包含框架契约校验命令。"
+    },
+    {
+      "id": "POL-04",
+      "description": "文档类任务不强制跑业务单测，提醒可选而非阻断",
+      "severity": "warn",
+      "when": {
+        "taskType": ["documentation"]
+      },
+      "require": {
+        "riskClassAtLeast": "R0"
+      },
+      "message": "文档任务按 R0 处理即可，无需挂业务单测。"
+    }
+  ]
+}
