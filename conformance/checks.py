@@ -900,17 +900,32 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             if wild:
                 out.append(("INV-26", f"{tid} 的 scope.match={match} 却含通配符条目 {wild}：语义与写法不一致"))
 
-    # INV-27 验收与驳回事件必须携带机读结论
+    # INV-27 验收与驳回事件必须携带机读结论（自 verdictRequiredSince 起；此前是历史债务）
     verdicts = set(enums.get("reviewVerdicts", []))
+    verdict_since = _parse_dt(str(enums.get("verdictRequiredSince") or ""))
     for origin, events in facts.journals:
         for event in events:
             if not isinstance(event, dict) or event.get("type") not in {"verified", "rejected"}:
                 continue
+            eid = event.get("eventId") or event.get("idempotencyKey") or "<无 eventId>"
+            at = _parse_dt(str(event.get("at") or ""))
+            if verdict_since is not None and at is not None:
+                try:
+                    if at < verdict_since:
+                        continue  # 历史事件：契约切换前不追溯
+                except TypeError:  # 混用 tz-aware / naive
+                    if _strip_tz(at) < _strip_tz(verdict_since):
+                        continue
             payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
             verdict = payload.get("verdict")
-            eid = event.get("eventId") or event.get("idempotencyKey") or "<无 eventId>"
             if not isinstance(verdict, dict):
-                out.append(("INV-27", f"{origin} 的 {eid}（{event.get('type')}）缺 payload.verdict：状态面算不出结论"))
+                out.append(
+                    (
+                        "INV-27",
+                        f"{origin} 的 {eid}（{event.get('type')}）缺 payload.verdict："
+                        f"{enums.get('verdictRequiredSince')} 之后的验收结论必须落在事件上",
+                    )
+                )
                 continue
             if verdict.get("result") not in verdicts:
                 out.append(("INV-27", f"{origin} 的 {eid} 的 verdict.result={verdict.get('result')} 不在 reviewVerdicts 中"))
@@ -947,6 +962,15 @@ def _parse_dt(value: str):
         return datetime.fromisoformat(text)
     except ValueError:
         return None
+
+
+def _strip_tz(value):
+    """把时间统一成 naive UTC，用于跨时区比较（历史日志里既有 +08:00 也有 Z）。"""
+    from datetime import timezone
+
+    if getattr(value, "tzinfo", None) is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _is_backwards(earlier: str, later: str) -> bool:

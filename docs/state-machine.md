@@ -102,7 +102,7 @@ backlog ──► ready ──► submitted ──► working ──► submitte
 | 13 | **上游非 `completed` 的解锁策略** | 上游 `failed` / `canceled` → 下游按适配层策略自动 `canceled`（默认）或转人工；上游 `rejected` → 下游不得解锁，须等同一 `contextId` 的返修任务（经 `priorTasks` 关联）`completed` 后再解锁；上游有 `supersededBy` 后继任务时，下游必须按 `dependencyResolutions` 显式转接到后继任务（`basis=superseded`），不得静默阻塞或连带取消 |
 | 14 | **归档唯一触发** | 终态 + 回执与交付记录成对 + 保留窗口到期，三条同时满足才可归档；归档后 `tasks[]` 与 `archivedTasks[]` 的 `taskId` 集合不相交 |
 | 15 | **范围追加不改状态（v2.2）** | `scope-amended` 事件只允许从 `ready` / `working` 触发且 `from=to`，净效果是不改变状态；它只允许增加范围，删除或改写既有范围必须走重签发。事件必须带 `reason` 与 `payload.amendments`，与任务单 `scope.amendments` 一一对应（INV-24 / INV-28） |
-| 16 | **验收结论必须落在事件上（v2.2）** | `verified` 与 `rejected` 事件必须携带 `payload.verdict`（`result` 取 `reviewVerdicts`），`rejected` 另需非空 `failureReasonCode`（INV-27）；结论只写在回执或聊天文本里，状态面就算不出失败原因分布与返修率 |
+| 16 | **验收结论必须落在事件上（v2.2）** | `verified` 与 `rejected` 事件必须携带 `payload.verdict`（`result` 取 `reviewVerdicts`），`rejected` 另需非空 `failureReasonCode`（INV-27）；结论只写在回执或聊天文本里，状态面就算不出失败原因分布与返修率。该要求由不变量强制且只对 `contract-enums.json` 中 `verdictRequiredSince` 之后的事件生效——schema 层保持 `verdict` 可选，历史日志必须能原样重放；切换前的事件是历史债务，不追溯、不改写 |
 
 ### 5.1 终态任务的工件归宿
 

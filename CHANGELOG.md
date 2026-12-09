@@ -65,7 +65,7 @@
 ### 升级契约（3 份）
 
 - `schemas/task-sheet.schema.json` 1.2.0 → **1.3.0**：新增 `scope.match`（`exact` / `prefix` / `glob`，显式声明路径匹配语义）、`scope.amendments`（原地追加留痕：只增不减、必带理由与新增条目、R2 需 `approvalRef`）、`supersedeScope` + `supersedeScopeRationale`（重签发时相对前单的范围关系：superset / narrowed / disjoint）。
-- `schemas/state-event.schema.json` 1.0.0 → **1.1.0**：新增 `scope-amended` 事件类型（只能从 `ready` / `working` 触发且 `from=to`）；把 `verified` / `rejected` 的 `payload.verdict` 收紧为**条件必填**，`rejected` 另需非空 `failureReasonCode`。
+- `schemas/state-event.schema.json` 1.0.0 → **1.1.0**：新增 `scope-amended` 事件类型（只能从 `ready` / `working` 触发且 `from=to`）。`payload.verdict` **在 schema 层保持可选**（历史日志必须能原样重放），"`verified` / `rejected` 必须带 verdict、`rejected` 另需非空 `failureReasonCode`"改由 INV-27 从 `contract-enums.json` 的 `verdictRequiredSince`（2026-12-09T00:00:00+08:00）起强制；声明了 verdict 时 `result` 必填且命中 `reviewVerdicts`。
 - `schemas/task-state-index.schema.json` 1.2.0 → **1.3.0**：新增 `scopeAmendmentCount` 投影，让"这单扩过几次范围"在索引里可查。
 
 ### 新增不变量（5 条，总计 28 条）
@@ -73,7 +73,7 @@
 - **INV-24 scope 原地追加只增不减且留痕**：`reason` / `by` / `at` 非空，`at` 不得早于 `createdAt` 或前一条追加，`addedFiles` 至少一条且不得重复；反例 `invalid/task-sheet/empty-amendment.md`。
 - **INV-25 重签发必须声明范围关系**：声明 `supersedes` 必须填 `supersedeScope`；`narrowed` / `disjoint` 必须写依据；无 `supersedes` 却填 `supersedeScope` 视为关系无对端；反例 `invalid/bundle-scope-delta/`。
 - **INV-26 scope 匹配语义与条目形式一致**：`match` 必须命中枚举；`exact` / `prefix` 时条目不得含通配符；反例 `invalid/task-sheet/prefix-with-glob.md`。
-- **INV-27 验收与驳回事件必须携带机读结论**：`verified` / `rejected` 必须有 `payload.verdict` 且 `result` 命中 `reviewVerdicts`，`rejected` 另需 `failureReasonCode`；反例 `invalid/state-journal-no-verdict/`。
+- **INV-27 验收与驳回事件必须携带机读结论**：`verified` / `rejected` 必须有 `payload.verdict` 且 `result` 命中 `reviewVerdicts`，`rejected` 另需 `failureReasonCode`；**只对 `verdictRequiredSince` 之后的事件生效**（此前是历史债务，不追溯、不改写证据）；反例 `invalid/state-journal-no-verdict/`。
 - **INV-28 索引追加次数等于任务单追加条数**：索引声明 `scopeAmendmentCount` 时必须与任务单 `scope.amendments` 条数一致；反例 `invalid/bundle-scope-count/`。
 
 ### 适配层合规入口（新）
@@ -88,7 +88,7 @@
 ### 规范新增
 
 - `docs/task-contract.md` §3.9–§3.11：scope 匹配语义、原地追加（含 R2 二次门禁与留痕要求）、重签发范围关系；§4 冻结条款改为"ready 后不可原地改，但可经 `scope-amended` 追加"。
-- `docs/state-machine.md` §5 规则 15 / §7：`scope-amended` 事件的合法性、`from=to` 约束与投影口径；`verified` / `rejected` 必须携带 `verdict`。
+- `docs/state-machine.md` §5 规则 15 / §7：`scope-amended` 事件的合法性、`from=to` 约束与投影口径；`verified` / `rejected` 必须携带 `verdict`（自 `verdictRequiredSince` 起）。
 - `docs/adapter-conformance.md`（新）：适配层清单字段口径、合规入口用法、历史债务容忍边界。
 - `docs/policy-packs.md`（新）：策略包写法、四类断言、severity 处置与 owner 归属。
 - `docs/reliability.md` §9.2：周期时间**最小可用观测**——在 `timing` 未全量落地前，只要求 `verified` 与 `archived` 两个时点，先把"慢在哪一段"变成可算。
@@ -98,7 +98,7 @@
 
 - 旧任务单无需回填：`scope.match` 缺省 `prefix`，`amendments` 缺省空，`supersedeScope` 缺省 `null`。
 - 旧索引无需回填：`scopeAmendmentCount` 未声明按 0 处理，且只在显式声明后参与 INV-28。
-- `payload.verdict` 收紧只对**基准之后**的事件生效；既有事件由适配层在清单里声明 `legacyTolerance.verdictBefore` 划定边界，不重写历史证据。
+- `payload.verdict` 收紧只对 **`verdictRequiredSince`（2026-12-09）之后**的事件生效，且由 INV-27 而非 schema 强制：schema 层的可选性保证 682 份历史日志仍能原样重放（本版验收时实测过——把 verdict 做成 schema 必填，接入仓 682 份历史事件当场全红）。适配层可用清单里 `legacyTolerance.verdictBefore` 把边界前移，不重写历史证据。
 - 适配层若尚未支持新能力，必须在清单 `capabilities` 里显式标注 `unsupported`，不得静默假装支持。
 
 ### 次版本级契约新增（agent-card 1.2.0，新增 2 条不变量）

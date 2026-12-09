@@ -219,9 +219,10 @@
   },
   "eventNotes": {
     "scope-amended": "原地追加范围的唯一入口：只能从 ready / working 触发且 from=to；只增不减、必带 reason 与 addedFiles、每条 amend 必须留痕；见到本事件即说明该单未走重签发。",
-    "verified": "必须携带 payload.verdict，result 取自 reviewVerdicts；缺 verdict 的验收事件等于没有结论。",
-    "rejected": "必须携带 payload.verdict 且 failureReasonCode 非空；与本仓 INV-27 同口径。"
+    "verified": "必须携带 payload.verdict，result 取自 reviewVerdicts；缺 verdict 的验收事件等于没有结论。自 verdictRequiredSince 起由 INV-27 强制，该日期之前的事件是历史债务。",
+    "rejected": "必须携带 payload.verdict 且 failureReasonCode 非空；与本仓 INV-27 同口径，同样只对 verdictRequiredSince 之后的事件生效。"
   },
+  "verdictRequiredSince": "2026-12-09T00:00:00+08:00",
   "statusMap": {
     "backlog": null,
     "ready": null,

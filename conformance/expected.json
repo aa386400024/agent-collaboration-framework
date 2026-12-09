@@ -34,7 +34,7 @@
     "invalid/task-sheet/empty-amendment.md": {"codes": ["V1", "INV-24"], "why": "scope 追加无理由、无新增条目、时间早于创建"},
     "invalid/bundle-scope-delta/": {"codes": ["INV-25"], "why": "重签发单未声明 supersedeScope，范围关系不可判"},
     "invalid/task-sheet/prefix-with-glob.md": {"codes": ["INV-26"], "why": "match=prefix 却写通配符条目，语义与写法不一致"},
-    "invalid/state-journal-no-verdict/": {"codes": ["V2", "INV-27"], "why": "verified 事件缺 payload.verdict，状态面算不出结论"},
+    "invalid/state-journal-no-verdict/": {"codes": ["INV-27"], "why": "verified 事件缺 payload.verdict 且事件时间在 verdictRequiredSince 之后：状态面算不出结论（schema 层不拦，历史日志须可原样重放）"},
     "invalid/bundle-scope-count/": {"codes": ["INV-28"], "why": "索引 scopeAmendmentCount=0 但任务单有一条追加"}
   }
 }

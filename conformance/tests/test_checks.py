@@ -300,6 +300,23 @@ class TestV22ScopeAndVerdict(RegistryCase):
         codes = {code for code, _ in checks.invariants(self.registry, facts)}
         self.assertNotIn("INV-27", codes, "带 verdict 的验收事件被误判")
 
+    def test_legacy_event_before_cutover_is_exempt(self) -> None:
+        event = {
+            "eventId": "EV-003",
+            "eventSeq": 1,
+            "taskId": "EX-631",
+            "type": "verified",
+            "from": "submitted",
+            "to": "completed",
+            "by": "reviewer",
+            "at": "2026-11-20T09:00:00+08:00",
+            "idempotencyKey": "EX-631:verified:1",
+            "payload": {},
+        }
+        facts = Facts(journals=[("demo.jsonl", [event])])
+        codes = {code for code, _ in checks.invariants(self.registry, facts)}
+        self.assertNotIn("INV-27", codes, "契约切换前的历史事件被追溯判红：历史日志必须能原样重放")
+
     def test_scope_amendment_count_mismatch_is_invalid(self) -> None:
         facts = Facts(
             sheets=[

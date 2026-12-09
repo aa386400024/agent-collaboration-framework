@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:agent-collaboration-framework:schema:state-event:1.1.0",
   "title": "Agent Collaboration Framework - State Event Contract",
-  "description": "状态事件契约。状态索引的唯一写入面：每次状态迁移追加一条事件（JSON Lines 一行一条），索引由事件投影重建。事件不可修改、不可删除；重复投递靠 idempotencyKey 去重。v1.1.0 新增 scope-amended 事件（scope 原地追加的唯一入口），并把 verified / rejected 的 payload.verdict 收紧为条件必填——验收结论必须落在事件面上，否则状态面永远算不出失败原因分布。",
+  "description": "状态事件契约。状态索引的唯一写入面：每次状态迁移追加一条事件（JSON Lines 一行一条），索引由事件投影重建。事件不可修改、不可删除；重复投递靠 idempotencyKey 去重。v1.1.0 新增 scope-amended 事件（scope 原地追加的唯一入口）。验收结论（payload.verdict）在 schema 层仍是可选字段——历史日志必须能原样重放；「verified / rejected 必须带 verdict」由 INV-27 从 contract-enums 的 verdictRequiredSince 起强制，日期之前的事件按历史债务豁免。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -260,29 +260,29 @@
     {
       "if": {
         "properties": {
-          "type": {
-            "enum": [
-              "verified",
-              "rejected"
+          "payload": {
+            "properties": {
+              "verdict": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "verdict"
             ]
           }
         },
         "required": [
-          "type"
+          "payload"
         ]
       },
       "then": {
-        "required": [
-          "payload"
-        ],
         "properties": {
           "payload": {
-            "required": [
-              "verdict"
-            ],
             "properties": {
               "verdict": {
-                "type": "object"
+                "required": [
+                  "result"
+                ]
               }
             }
           }
@@ -305,9 +305,6 @@
           "payload": {
             "properties": {
               "verdict": {
-                "required": [
-                  "failureReasonCode"
-                ],
                 "properties": {
                   "failureReasonCode": {
                     "type": "string",
