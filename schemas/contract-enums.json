@@ -1,6 +1,6 @@
 {
   "fileKind": "contract-enums",
-  "schemaVersion": "2.1.0",
+  "schemaVersion": "2.2.0",
   "description": "跨契约复用的枚举取值、标识模式与状态迁移表单一真相源。各 schema 内的 enum / pattern / transitions 为自包含镜像，取值必须与本文件一致；一致性由 conformance/run.py 的 C4 检查兜底。本文件本身不是 JSON Schema，不用于直接校验对象。",
   "taskTypes": [
     "implementation",
@@ -14,6 +14,35 @@
     "R0",
     "R1",
     "R2"
+  ],
+  "scopeMatches": [
+    "exact",
+    "prefix",
+    "glob"
+  ],
+  "scopeMatchNotes": {
+    "exact": "条目与仓内路径逐字符相等才算覆盖；条目不得含通配符。",
+    "prefix": "条目按目录前缀覆盖其下全部文件（`a/b` 覆盖 `a/b/c.ts`）；条目不得含通配符。缺省值。",
+    "glob": "条目按通配符匹配（`*` 单段、`**` 跨段）；不含通配符的条目等价 exact。"
+  },
+  "scopeDeltas": [
+    "superset",
+    "narrowed",
+    "disjoint"
+  ],
+  "scopeDeltaNotes": {
+    "superset": "后继任务覆盖原任务全部路径并可能追加；重签发的默认期望值。",
+    "narrowed": "后继任务收窄了原任务范围，必须写 supersedeScopeRationale 说明被剔除的部分去了哪里。",
+    "disjoint": "后继任务与原任务范围不相交（拆分或改道），必须写 supersedeScopeRationale。"
+  },
+  "policySeverities": [
+    "error",
+    "warn"
+  ],
+  "capabilityStates": [
+    "supported",
+    "partial",
+    "unsupported"
   ],
   "riskClassNotes": {
     "R0": "文档、注释、纯生成物或零运行时影响；最低门禁档，但仍须通过编码/链接/任务单契约。",
@@ -135,6 +164,7 @@
     "started",
     "interrupted",
     "resumed",
+    "scope-amended",
     "submitted",
     "verified",
     "rejected",
@@ -186,6 +216,11 @@
     "submitted->rejected": "验收打回；必须带 verdict.failureReasonCode，并新建返修任务（priorTasks 指向被拒任务）。",
     "working->ready": "仅限租约超时或执行方失联后的显式释放，必须写 releaseReason；禁止用于绕过验收。",
     "auth-required": "v2 冻结：当前形态禁止进入；需要授权一律进入 input-required 并走升级消息。"
+  },
+  "eventNotes": {
+    "scope-amended": "原地追加范围的唯一入口：只能从 ready / working 触发且 from=to；只增不减、必带 reason 与 addedFiles、每条 amend 必须留痕；见到本事件即说明该单未走重签发。",
+    "verified": "必须携带 payload.verdict，result 取自 reviewVerdicts；缺 verdict 的验收事件等于没有结论。",
+    "rejected": "必须携带 payload.verdict 且 failureReasonCode 非空；与本仓 INV-27 同口径。"
   },
   "statusMap": {
     "backlog": null,

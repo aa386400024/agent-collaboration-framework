@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.2.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-state-index:1.3.0",
   "title": "Agent Collaboration Framework - Task State Index Contract",
   "description": "状态索引契约。v1.1.0 起索引是事件日志（state-event）的只读投影：projection 字段记录投影来源与末条事件序号，禁止手改投影中的状态；新增 waitingOn / triggerReason / deadLetter / deadLetterReason 与 verdict.failureReasonCode；归档仅接受终态；时间字段一律 ISO 8601 带时区。v1.2.0 新增 riskClass、dependencyResolutions 与 timing，用于风险分级、依赖转接和周期时间观测。",
   "type": "object",
@@ -263,6 +263,11 @@
         "timing": {
           "$ref": "#/$defs/timing",
           "description": "任务周期时间投影；由事件时间与适配层观测点生成，不替代事件日志。"
+        },
+        "scopeAmendmentCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "scope 原地追加次数投影；声明后必须等于任务单 scope.amendments 的条数（INV-28），未声明按 0 处理。"
         },
         "policyRefs": {
           "type": "array",

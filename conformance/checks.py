@@ -59,6 +59,8 @@ VALID_EXAMPLE_CONTRACTS = {
     "agent-card",
     "review-handover",
     "protocol-view",
+    "adapter-manifest",
+    "policy-pack",
 }
 
 
@@ -85,6 +87,8 @@ EXAMPLE_CONTRACTS: dict[str, str] = {
     "example-approval.json": "approval",
     "example-delivery-package.json": "delivery-package",
     "example-state-event.json": "state-event",
+    "example-adapter-manifest.json": "adapter-manifest",
+    "example-policy-pack.json": "policy-pack",
 }
 
 
@@ -191,7 +195,12 @@ MIRRORS: list[tuple[str, list[tuple[str, str]]]] = [
         ("task-state-index", "$defs.taskRecord.properties.verdict.oneOf.0.properties.result.enum"),
         ("receipt", "properties.reviewVerdict.enum"),
         ("delivery-package", "properties.tasks.items.properties.reviewVerdict.enum"),
+        ("state-event", "properties.payload.properties.verdict.properties.result.enum"),
     ]),
+    ("scopeMatches", [("task-sheet", "$defs.scopeMatch.enum")]),
+    ("scopeDeltas", [("task-sheet", "$defs.scopeDelta.enum")]),
+    ("policySeverities", [("policy-pack", "properties.rules.items.properties.severity.enum")]),
+    ("capabilityStates", [("adapter-manifest", "$defs.capability.enum")]),
 ]
 
 
@@ -824,6 +833,103 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
                 fallback = protection.get("localFallback") or []
                 if not isinstance(fallback, list) or not fallback:
                     out.append(("INV-23", f"{cid} 远端保护状态 {remote_status} 但 localFallback 为空，集成分支处于无防护真空"))
+
+    # INV-24 scope 原地追加只增不减且留痕
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        scope = sheet.get("scope") if isinstance(sheet.get("scope"), dict) else {}
+        amendments = scope.get("amendments") or []
+        known = set(scope.get("files") or [])
+        previous_at = sheet.get("createdAt")
+        for seq, amendment in enumerate(amendments, 1):
+            if not isinstance(amendment, dict):
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope.amendments 必须是对象"))
+                continue
+            if not str(amendment.get("reason") or "").strip():
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加缺 reason：无理由的扩范围无法复核"))
+            if not str(amendment.get("by") or "").strip():
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加缺 by"))
+            added = amendment.get("addedFiles") or []
+            if not isinstance(added, list) or not added:
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加没有新增条目（只增不减：删除或改写请走重签发）"))
+            at = amendment.get("at")
+            if not at:
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加缺 at"))
+            elif _parse_dt(str(at)) is None:
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加的 at 不是合法 ISO 8601：{at}"))
+            elif previous_at and _is_backwards(str(previous_at), str(at)):
+                out.append(("INV-24", f"{tid} 的第 {seq} 条 scope 追加时间 {at} 早于前序时点 {previous_at}"))
+            if at:
+                previous_at = at
+            for path in added if isinstance(added, list) else []:
+                if path in known:
+                    out.append(("INV-24", f"{tid} 追加的 {path} 已在范围内重复出现"))
+                known.add(path)
+
+    # INV-25 重签发必须声明范围关系
+    deltas = set(enums.get("scopeDeltas", []))
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        supersedes = sheet.get("supersedes") or []
+        delta = sheet.get("supersedeScope")
+        if supersedes:
+            if delta is None:
+                out.append(("INV-25", f"{tid} 是重签发单（被取代：{supersedes}）但未声明 supersedeScope 相对范围关系"))
+            elif delta not in deltas:
+                out.append(("INV-25", f"{tid} 的 supersedeScope={delta} 不在 contract-enums.scopeDeltas 中"))
+            elif delta in {"narrowed", "disjoint"} and not str(sheet.get("supersedeScopeRationale") or "").strip():
+                out.append(("INV-25", f"{tid} 把范围改为 {delta} 但未写 supersedeScopeRationale：被剔除的部分去了哪里必须可追"))
+        elif delta is not None:
+            out.append(("INV-25", f"{tid} 声明了 supersedeScope={delta} 却没有任何 supersedes，关系无对端"))
+
+    # INV-26 scope 匹配语义与条目形式一致
+    matches = set(enums.get("scopeMatches", []))
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        scope = sheet.get("scope") if isinstance(sheet.get("scope"), dict) else {}
+        match = scope.get("match") or "prefix"
+        if match not in matches:
+            out.append(("INV-26", f"{tid} 的 scope.match={match} 不在 contract-enums.scopeMatches 中"))
+            continue
+        entries = list(scope.get("files") or [])
+        for amendment in scope.get("amendments") or []:
+            if isinstance(amendment, dict):
+                entries.extend(amendment.get("addedFiles") or [])
+        if match != "glob":
+            wild = [p for p in entries if "*" in str(p)]
+            if wild:
+                out.append(("INV-26", f"{tid} 的 scope.match={match} 却含通配符条目 {wild}：语义与写法不一致"))
+
+    # INV-27 验收与驳回事件必须携带机读结论
+    verdicts = set(enums.get("reviewVerdicts", []))
+    for origin, events in facts.journals:
+        for event in events:
+            if not isinstance(event, dict) or event.get("type") not in {"verified", "rejected"}:
+                continue
+            payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+            verdict = payload.get("verdict")
+            eid = event.get("eventId") or event.get("idempotencyKey") or "<无 eventId>"
+            if not isinstance(verdict, dict):
+                out.append(("INV-27", f"{origin} 的 {eid}（{event.get('type')}）缺 payload.verdict：状态面算不出结论"))
+                continue
+            if verdict.get("result") not in verdicts:
+                out.append(("INV-27", f"{origin} 的 {eid} 的 verdict.result={verdict.get('result')} 不在 reviewVerdicts 中"))
+            if event.get("type") == "rejected" and not str(verdict.get("failureReasonCode") or "").strip():
+                out.append(("INV-27", f"{origin} 的 {eid} 是驳回事件但缺 verdict.failureReasonCode"))
+
+    # INV-28 索引声明的修订次数必须等于任务单追加条数
+    for index in facts.indexes:
+        for task in index.get("tasks", []):
+            if "scopeAmendmentCount" not in task:
+                continue
+            tid = task.get("taskId", "<无 taskId>")
+            sheet = sheets_by_id.get(tid)
+            if sheet is None:
+                continue
+            scope = sheet.get("scope") if isinstance(sheet.get("scope"), dict) else {}
+            actual = len(scope.get("amendments") or [])
+            if task.get("scopeAmendmentCount") != actual:
+                out.append(("INV-28", f"{tid} 索引 scopeAmendmentCount={task.get('scopeAmendmentCount')} 与任务单追加 {actual} 条不一致"))
 
     return out
 

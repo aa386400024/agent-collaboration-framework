@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:policy-pack:1.0.0",
+  "title": "Agent Collaboration Framework - Policy Pack Contract",
+  "description": "策略包契约。把「项目级硬约束」从散文规则变成可执行断言：任务单进入 ready 前，按 when 条件匹配、按 require 断言校验，命中即按 severity 处置。策略包由适配层维护、框架侧统一校验形状；未通过契约校验的策略包不得启用。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "fileKind",
+    "packId",
+    "version",
+    "rules"
+  ],
+  "properties": {
+    "fileKind": {
+      "const": "policy-pack",
+      "description": "文件类型标识。"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^POLPACK-[a-z0-9-]+$",
+      "description": "策略包标识；与适配层清单 policies[].packId 一一对应。"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "策略包版本；规则语义变更必须升版。"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "策略包用途与维护方。"
+    },
+    "frameworkVersionRange": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+ <[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "适用的框架版本区间；为空表示不限。"
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "description": "断言列表；同一任务可命中多条，error 级命中即阻断。",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "description",
+          "severity",
+          "when",
+          "require",
+          "message"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^POL-[0-9]+$",
+            "description": "规则标识，包内唯一。"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "这条规则拦什么。"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warn"
+            ],
+            "description": "命中后的处置级别；error 阻断 ready，warn 只记录。"
+          },
+          "when": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "匹配条件；全部满足才触发。空对象表示对所有任务生效。",
+            "properties": {
+              "taskType": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "任务类型白名单。"
+              },
+              "contextId": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "上下文白名单。"
+              },
+              "riskClass": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "R0",
+                    "R1",
+                    "R2"
+                  ]
+                },
+                "description": "风险等级白名单。"
+              },
+              "scopeTouches": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "范围接触条件（glob）；任务 scope.files 命中任一条即满足。"
+              },
+              "hasSupersedes": {
+                "type": "boolean",
+                "description": "是否重签发单：true 只匹配声明了 supersedes 的任务，false 只匹配非重签发单。"
+              }
+            }
+          },
+          "require": {
+            "type": "object",
+            "additionalProperties": true,
+            "minProperties": 1,
+            "description": "断言集合；至少一条。",
+            "properties": {
+              "scopeMustInclude": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "required": [
+                    "pattern",
+                    "reason"
+                  ],
+                  "properties": {
+                    "pattern": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "必须被某条 scope.files 覆盖的 glob。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "为什么必须覆盖：漏掉的后果。"
+                    }
+                  }
+                },
+                "description": "范围完整性断言：每条 pattern 必须被 scope.files 中至少一条按 scope.match 语义覆盖。"
+              },
+              "gatesMustInclude": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "门禁集合断言：gates[].command 必须包含这些子串。"
+              },
+              "fieldsMustBePresent": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "字段存在性断言：点号路径（如 supersedeScopeRationale）必须有非空值。"
+              },
+              "riskClassAtLeast": {
+                "type": "string",
+                "enum": [
+                  "R0",
+                  "R1",
+                  "R2"
+                ],
+                "description": "风险下限断言：命中任务的风险等级不得低于该值。"
+              }
+            }
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "命中时输出给人看的一句话；必须能直接指导补什么。"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "规则维护方；缺省视为适配层主责。"
+          }
+        }
+      }
+    }
+  }
+}

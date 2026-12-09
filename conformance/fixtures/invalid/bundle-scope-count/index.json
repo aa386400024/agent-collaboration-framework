@@ -1,0 +1,21 @@
+{
+  "version": "1.3.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:task-state-index:1.3.0",
+  "tasks": [
+    {
+      "taskId": "EX-720",
+      "status": "working",
+      "contextId": "scope-count-demo",
+      "type": "implementation",
+      "title": "索引与任务单的追加次数对不上",
+      "scopeAmendmentCount": 0,
+      "history": [
+        {"at": "2026-12-09T07:00:00+08:00", "from": "backlog", "to": "backlog", "by": "orchestrator"},
+        {"at": "2026-12-09T07:10:00+08:00", "from": "backlog", "to": "ready", "by": "orchestrator"},
+        {"at": "2026-12-09T07:20:00+08:00", "from": "ready", "to": "submitted", "by": "orchestrator"},
+        {"at": "2026-12-09T07:25:00+08:00", "from": "submitted", "to": "working", "by": "executor"}
+      ]
+    }
+  ],
+  "archivedTasks": []
+}

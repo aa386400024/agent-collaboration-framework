@@ -11,7 +11,8 @@
 python conformance/run.py                    # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose          # 逐项打印（含通过项），用于取证
 python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG
-python -m unittest discover -s conformance/tests -v   # 校验器单测（19 条）
+python -m unittest discover -s conformance/tests -v   # 校验器单测
+python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>   # 适配层合规（校真实数据）
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json --stamp
 ```
@@ -23,7 +24,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `--changelog-base REF` | CI 用：以 `git diff REF...HEAD` 取改动集做 V11，避免干净 checkout 下恒真 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |
 
-输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 23/23`。退出码非 0 表示有失败项。
+输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 28/28`。退出码非 0 表示有失败项。
 
 ---
 
@@ -32,11 +33,12 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 文件 | 职责 |
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
-| `checks.py` | V1–V14 的实现与 `invariants()`（23 条不变量的函数注册表） |
+| `checks.py` | V1–V14 的实现与 `invariants()`（28 条不变量的函数注册表） |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 30 个反例的**预期错误码**与理由 |
+| `expected.json` | 35 个反例的**预期错误码**与理由 |
+| `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
@@ -44,7 +46,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 3. V1–V14 错误码
+## 3. V1–V15 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -55,13 +57,14 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V5 | 编码 | 带 BOM / 含 CRLF / 非 UTF-8 |
 | V6 | 工具契约 | 工具声明不符合 schema，或类别不在 8 值枚举 |
 | V7 | 其余契约族 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 交接件不合规 |
-| V8 | 不变量 | INV-01…INV-23 任一条被违反 |
+| V8 | 不变量 | INV-01…INV-28 任一条被违反 |
 | V9 | 模板漂移 | 模板字段不在 schema 路径内，或 schema 必填字段在模板缺失 |
 | V10 | README 覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件未被 README 收录 |
 | V11 | CHANGELOG 同步 | 改动触及规范面但未改 `CHANGELOG.md` |
 | V12 | 版本三轴 | `$id` 版本 ≠ `versions.json`，或 framework 版本无 CHANGELOG 条目 |
 | V13 | 重放幂等 | 日志重建结果与提交索引不一致（INV-15 的机读入口） |
 | V14 | 枚举镜像 | schema 枚举 / 模式与 `contract-enums.json` 不逐值一致 |
+| V15 | 适配层合规 | 接入仓清单、真实事件 `verdict`、范围语义、回执必备组、策略断言不合规（见 `docs/adapter-conformance.md`） |
 
 ---
 
@@ -102,14 +105,17 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 7. 单测（`tests/`）
 
-`tests/test_checks.py` 19 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py` 35 条，覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |
 | `TestConditionalTraps` | `if/then` 空真：字段缺失时不得触发 `then`；`deadLetter: true` 必须要求原因 |
-| `TestEnumMirrors` | 13 组枚举镜像路径可解析、与真相源逐值一致 |
+| `TestEnumMirrors` | 20 组枚举镜像路径可解析、与真相源逐值一致 |
 | `TestProjection` | 投影 / `normalize` 确定性、`tasks` 按 `taskId` 稳定排序 |
 | `TestTransitionTable` | 终态与冻结态无出边、`submitted` 含 `completed`/`rejected`、`working` 含 `ready` |
+| `TestV21Invariants` | 冻结态不可再变、R2 必带理由、supersede 双向一致、过期心跳 |
+| `TestV22ScopeAndVerdict` | 追加必须真加条目（INV-24）、重签发必带范围关系（INV-25）、prefix 禁通配（INV-26）、验收必带 verdict（INV-27）、修订次数投影一致（INV-28）；含正例防误判 |
+| `TestAdapterRunner` | 适配层语义：prefix/exact/glob 三种覆盖判定、策略断言命中与违规、框架版本区间不匹配必失败 |
 | `TestCounterexamples` | 每个反例单元都已登记 `codes` + `why`（零触发守卫的前置条件） |
 | `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |
 
@@ -117,9 +123,6 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 8. 依赖
 
-```
-jsonschema>=4.18
-pyyaml>=6.0
-```
+依赖清单钉在仓库根的 `requirements.txt`（`jsonschema==4.23.0`、`PyYAML==6.0.2`）：CI 与本机装同一份，才不会出现"本机能跑、CI 数字不一样"。除这两项无其他第三方依赖。CI 见 `.github/workflows/contracts.yml`。
 
-无其他第三方依赖。CI 见 `.github/workflows/contracts.yml`。
+> 2026-12 的实测教训：此前依赖只在 CI 里 `pip install jsonschema pyyaml`（未钉版本），仓库内无 `requirements.txt`。结果在本机跑 `python conformance/run.py` 直接 `ModuleNotFoundError: No module named 'yaml'`——"565 项全绿"无法在干净环境自证。v2.2.0 起钉版本。
