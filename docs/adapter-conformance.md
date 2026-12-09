@@ -19,7 +19,7 @@
 | 身份 | `projectId`、`schemaVersion` | 同一仓库内唯一 |
 | 版本区间 | `frameworkVersionRange` | 形如 `>=2.2.0 <3.0.0`；仓库必须落在区间内，否则升级后清单没回填会被 A2 拦下 |
 | 契约副本 | `vendoredContracts` | 采用 vendoring 时指向副本目录，必须与框架 tag 一一对应 |
-| 目录映射 | `directories.taskSheets` / `deliveryRecords` / `receipts` / `stateIndex` / `stateJournal` / `artifacts` | 合规入口按这些根目录找事实 |
+| 目录映射 | `directories.taskSheets` / `deliveryRecords` / `receipts` / `stateIndex` / `stateJournal` / `artifacts` | 合规入口按这些根目录找事实；任务单默认只认 `task-sheet*.md`，可用可选字段 `taskSheetGlob` 覆盖（2.2.1 起） |
 | 状态面 | `statePlane.journal` / `index` / `writer` / `lock` / `rebuildCommand` | `multi-writer` 必须声明锁与重建命令，否则无法证明可重建 |
 | 校验入口 | `conformance.command` / `ciHook` / `unknownEnumPolicy` | `strict` 遇未知枚举即失败；`tolerant` 按未识别处理并告警 |
 | 工具与角色 | `tools[].category` / `allowedRoles` / `sideEffect` | 未列出的类别视为不可用 |
@@ -63,9 +63,13 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>
 
 这样"610 条结论为空"会变成一个可见、可追踪、会下降的数字，而不是一个谁都不提的黑洞。
 
+2.2.1 起，切点之前任务单的 **schema 违规**也一并按历史债跳过（此前先做 schema 校验再判切点，结果历史单据仍被逐张判红）；切点之后照旧一律 error。裸日期（`2026-11-15`）按 UTC 解释，只用于和切点比较先后，不参与业务计时。
+
 ## 4. 采纳建议
 
 1. 先只跑 `--report-only`，把当前 error 与历史债务数量记进交付记录；
 2. 按 A1 → A3 → A5 → A6 → A7 的顺序收敛（清单形状最便宜，策略断言最贵）；
 3. 把 `capabilities` 写成诚实值：`unsupported` 不是丢人，假装 `supported` 才是；
 4. 挂进 CI 时只用 `--since <上次合并点>`，别让历史债务每天刷屏。
+
+> 命名与切点这两件事，第一次接真实仓库就会被教育。首个接入仓（mofang-nestjs）跑出 522 个 error，其中 513 个是校验器自己的误判——这也解释了 2.2.1 为何只修工具、不动契约。

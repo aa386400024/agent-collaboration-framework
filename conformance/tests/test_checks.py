@@ -387,6 +387,98 @@ class TestAdapterRunner(unittest.TestCase):
         run_adapter.check_framework_range(registry, {"frameworkVersionRange": ">=1.0.0 <2.0.0"}, report)
         self.assertTrue(report.errors, "框架版本不在清单区间内却没失败")
 
+    def test_frontmatter_dates_load_as_iso_strings(self) -> None:
+        """YAML 隐式日期必须还原成字符串：否则每张任务单都会被判 createdAt 类型错。"""
+        from conformance.acf_core import load_frontmatter
+
+        sheet = (
+            "---\n"
+            "taskId: EX-700\n"
+            "type: implementation\n"
+            "createdAt: 2026-11-25T09:45:00+08:00\n"
+            "dueOn: 2026-11-30\n"
+            "gates:\n"
+            "  - at: 2026-11-25\n"
+            "    command: pnpm lint\n"
+            "---\n"
+            "正文\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "task-sheet.md"
+            path.write_text(sheet, encoding="utf-8")
+            meta, _ = load_frontmatter(path)
+        self.assertEqual(meta["createdAt"], "2026-11-25T09:45:00+08:00")
+        self.assertEqual(meta["dueOn"], "2026-11-30")
+        self.assertEqual(meta["gates"][0]["at"], "2026-11-25")
+
+    def test_task_sheets_skip_non_sheet_markdown(self) -> None:
+        """记录包里的 delivery-record.md 不该按任务单校验（会造出无意义的红）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "records" / "ctx" / "EX-701"
+            base.mkdir(parents=True)
+            (base / "task-sheet.md").write_text("---\ntaskId: EX-701\n---\n", encoding="utf-8")
+            (base / "delivery-record.md").write_text("---\n标题\n---\n", encoding="utf-8")
+            found = [p.name for p in run_adapter.iter_task_sheets(Path(tmp), "records")]
+        self.assertEqual(found, ["task-sheet.md"])
+
+    def test_section_status_ignores_earlier_errors(self) -> None:
+        """分段状态只看本段新增 error：前一段红了不该把后一段也染红。"""
+        report = run_adapter.AdapterReport()
+        report.error("A5", "前面那段的错")
+        before = len(report.errors)
+        self.assertTrue(run_adapter.section_ok(report, before))
+        report.error("A7", "本段的错")
+        self.assertFalse(run_adapter.section_ok(report, before))
+
+    def test_parse_dt_makes_naive_and_aware_comparable(self) -> None:
+        """裸日期（naive）与带时区切点（aware）必须能比较，否则真实仓库直接抛 TypeError。"""
+        naive = run_adapter.parse_dt("2026-11-15")
+        aware = run_adapter.parse_dt("2026-12-09T00:00:00+08:00")
+        self.assertIsNotNone(naive)
+        self.assertIsNotNone(aware)
+        self.assertLess(naive, aware)
+        self.assertEqual(run_adapter.parse_dt("2026-12-08T16:00:00Z"), aware)
+
+    def test_legacy_sheet_schema_errors_are_skipped_by_cut(self) -> None:
+        """切点之前的任务单，schema 违规同属历史债；切点之后必须报出来。"""
+        registry = Registry.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            legacy = root / "records" / "ctx" / "EX-702"
+            legacy.mkdir(parents=True)
+            (legacy / "task-sheet.md").write_text("---\ntaskId: EX-702\ncreatedAt: 2026-11-15\n---\n", encoding="utf-8")
+            fresh = root / "records" / "ctx" / "EX-703"
+            fresh.mkdir(parents=True)
+            (fresh / "task-sheet.md").write_text("---\ntaskId: EX-703\ncreatedAt: 2026-12-09T10:00:00+08:00\n---\n", encoding="utf-8")
+            manifest = {
+                "directories": {"taskSheets": "records"},
+                "legacyTolerance": {"taskSheetBefore": "2026-12-09T00:00:00+08:00"},
+            }
+            report = run_adapter.AdapterReport()
+            sheets = run_adapter.check_sheets(registry, root, manifest, report, {})
+        self.assertEqual([s["taskId"] for s in sheets], ["EX-703"], "历史单不该进入严格校验集")
+        self.assertTrue(report.errors, "切点之后的任务单缺 title 却没报错")
+        self.assertTrue(all("EX-703" in msg for _, msg in report.errors), "历史单的 schema 违规被当成 error")
+
+    def test_legacy_receipt_acceptance_at_is_recognized(self) -> None:
+        """早期回执用 acceptanceAt 记时间，切点判断必须认这个字段。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "records" / "ctx" / "EX-704"
+            base.mkdir(parents=True)
+            (base / "receipt-1.json").write_text(
+                json.dumps({"taskId": "EX-704", "acceptanceAt": "2026-11-18T18:15:00+08:00", "gateResults": [], "reviewVerdict": "passed"}),
+                encoding="utf-8",
+            )
+            manifest = {
+                "directories": {"receipts": "records", "deliveryRecords": "completed"},
+                "legacyTolerance": {"receiptBefore": "2026-12-09T00:00:00+08:00"},
+            }
+            report = run_adapter.AdapterReport()
+            count = run_adapter.check_receipts(root, manifest, report)
+        self.assertEqual(count, 1)
+        self.assertEqual(report.errors, [], "历史回执缺组被当成 error")
+
 
 class TestCounterexamples(RegistryCase):
     def test_every_invalid_unit_is_registered(self) -> None:

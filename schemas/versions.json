@@ -1,9 +1,9 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.2.0",
+    "version": "2.2.1",
     "releasedAt": "2026-12-09",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.2.1 仅修校验器，契约与枚举零变更"
   },
   "enums": {
     "path": "schemas/contract-enums.json",

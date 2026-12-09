@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 from dataclasses import dataclass, field
@@ -75,6 +76,24 @@ def load_json(path: Path) -> Any:
 FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
 
 
+def _normalize_scalars(value: Any) -> Any:
+    """把 YAML 隐式类型还原成契约里的字面量形状。
+
+    YAML 会把 `createdAt: 2026-11-25T09:45:00+08:00` 解析成 datetime、把
+    `createdAt: 2026-11-15` 解析成 date。契约要求这些字段是字符串（ISO 8601），
+    不还原就会让每一张任务单都"不合规"——怪到作者头上，其实是加载器的手感问题。
+    """
+    if isinstance(value, dt.datetime):
+        return value.isoformat()
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: _normalize_scalars(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_normalize_scalars(item) for item in value]
+    return value
+
+
 def load_frontmatter(path: Path) -> tuple[dict[str, Any], str]:
     """解析 Markdown 的 YAML frontmatter；无 frontmatter 视为空元数据。"""
     text = path.read_text(encoding="utf-8")
@@ -84,7 +103,7 @@ def load_frontmatter(path: Path) -> tuple[dict[str, Any], str]:
     meta = yaml.safe_load(m.group(1)) or {}
     if not isinstance(meta, dict):
         raise ValueError(f"{rel(path)} frontmatter 必须是映射")
-    return meta, text[m.end():]
+    return _normalize_scalars(meta), text[m.end():]
 
 
 def load_journal(path: Path) -> list[dict[str, Any]]:

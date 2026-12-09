@@ -51,6 +51,26 @@
 
 ---
 
+## [2.2.1] - 2026-12-09
+
+**契约没变，修的是校验器。** 首次把 V15 接到真实接入仓（mofang-nestjs，818 张任务单 / 3,931 条事件）后，522 个 error 里有 513 个是工具自己的误判——校验器把每一张任务单都判成不合规，这种红比不红更糟，因为它教人忽略报告。
+
+### 修复（仅 `conformance/`，schema 与枚举零变更）
+
+- `acf_core.load_frontmatter`：YAML 隐式日期（`createdAt: 2026-11-25T09:45:00+08:00` → `datetime`、`2026-11-15` → `date`）统一还原为 ISO 字符串，不再让作者为加载器的类型手感背锅。
+- `adapter/run_adapter.iter_task_sheets`：默认只收 `task-sheet*.md`；记录包里的 `delivery-record.md` 等不再被当成任务单校验。命名不合约定的接入方可用清单 `directories.taskSheetGlob` 覆盖。
+- `adapter/run_adapter`：各段 PASS/FAIL 改为只看本段新增 error，不再出现「策略断言 FAIL（0 个包，0 次求值）」这种自相矛盾的行；`section_ok` 同时暴露给单测。
+- `adapter/run_adapter.parse_dt`：统一解析为带时区 UTC，修复历史单据的裸日期与切点（aware）比较时 `TypeError: can't compare offset-naive and offset-aware`。
+- `adapter/run_adapter.check_sheets`：历史切点之前（`legacyTolerance.taskSheetBefore`）的任务单，其 schema 违规也按历史债跳过，与既有"切点后一律 error"的承诺对称。
+- `adapter/run_adapter.check_receipts`：时间戳识别补 `generatedAt` / `acceptanceAt`，早期回执不再因缺 `completedAt` 逃过切点判断。
+
+### 验证
+
+- 框架侧：653 项检查 0 失败，不变量 28/28，单测 42 项（新增 6 项锁住上述修复）。
+- 接入侧（mofang-nestjs）：V15 从 522 error 降到 **0 error / 1 warn**（1 个 submitted 任务待核对租约），历史债按切点单列：事件 614 条、任务单 792 张、回执 1 份。
+
+---
+
 ## [2.2.0] - 2026-12-09
 
 **把半个月实跑暴露的四处缺口收口，而不是继续加抽象契约。** 本版新增 2 份契约、升级 3 份契约、新增 5 条不变量，并首次让校验器具备"校适配层真实数据"的能力；全部为向后兼容新增，不删除既有字段。
