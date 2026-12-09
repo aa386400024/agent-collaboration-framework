@@ -256,6 +256,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | `NON-GOALS.md` | 非目标清单：11 项明确不做的事、边界与替代路径 |
 | `reviews/2026-11-16-缺陷闭环台账.md` | 审查 26 条缺陷的逐条闭环证据与残留归属 |
 | `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |
+| `docs/private-repo-branch-guard.md` | 私有仓 / 服务端分支保护不可用时，如何用「事前准入 + 事后对账」两层满足 INV-22 / INV-23（含判定口径、时间边界与基线策略） |
 
 ---
 
