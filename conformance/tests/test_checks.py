@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -858,6 +859,70 @@ class TestCounterexampleAttribution(RegistryCase):
                 weak.append(f"{key} 期望 {sorted(want_inv)}，实际产出 {sorted(produced)}")
         self.assertGreater(checked, 20, f"参与归因的反例太少（{checked}），清单口径可能已漂移")
         self.assertEqual(weak, [], f"以下反例的不变量码不是由 invariants() 产出的：{weak}")
+
+
+class TestDocNumberGuard(unittest.TestCase):
+    """V21 判据本身：写错数要报、把句子删掉也要报。
+
+    第二条比第一条重要。只查「数值对不上」的护栏，把整句删掉就能让它永久变绿——
+    删断言同样是一种漂移（读者从此看不到这个数，也就没人再核对）。
+    """
+
+    def _run(self, docs: dict[str, str], enums: dict) -> checks.Report:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "schemas").mkdir()
+            (root / "schemas/contract-enums.json").write_text(json.dumps(enums), encoding="utf-8")
+            for name, text in docs.items():
+                (root / name).write_text(text, encoding="utf-8")
+            saved_root, saved_claims = checks.ROOT, checks.DOC_NUMBER_CLAIMS
+            checks.ROOT = root
+            checks.DOC_NUMBER_CLAIMS = [
+                checks.DocNumberClaim(
+                    "GLOSSARY.md", re.compile(r"(\d+) 个必须人批的时刻"), "approval_nodes", "schemas/contract-enums.json", "审批节点个数"
+                ),
+                checks.DocNumberClaim(
+                    "GLOSSARY.md",
+                    re.compile(r"有 (\d+) 类护栏（V1–V(\d+)）", re.M),
+                    "approval_nodes",
+                    "schemas/contract-enums.json",
+                    "护栏条数与末位编号",
+                    "approval_nodes",
+                ),
+            ]
+            try:
+                report = checks.Report()
+                checks.check_doc_numbers(None, report)
+            finally:
+                checks.ROOT, checks.DOC_NUMBER_CLAIMS = saved_root, saved_claims
+            return report
+
+    ENUMS = {"approvalNodes": ["a", "b", "c"]}
+
+    def test_wrong_number_fails(self) -> None:
+        report = self._run({"GLOSSARY.md": "共 2 个必须人批的时刻。\n"}, self.ENUMS)
+        self.assertTrue(report.failures, "数字写错却通过：V21 形同虚设")
+        self.assertEqual({code for code, _ in report.failures}, {"V21"})
+        self.assertIn("真相源是 3", report.failures[0][1])
+
+    def test_correct_number_passes(self) -> None:
+        report = self._run({"GLOSSARY.md": "共 3 个必须人批的时刻。\n有 3 类护栏（V1–V3）\n"}, self.ENUMS)
+        self.assertEqual(report.failures, [], f"正确数字被判失败：{report.failures}")
+
+    def test_deleted_sentence_fails(self) -> None:
+        report = self._run({"GLOSSARY.md": "审批节点见 schemas/contract-enums.json。\n"}, self.ENUMS)
+        self.assertTrue(report.failures, "断言被删掉却通过：删句子即可绕过护栏")
+        self.assertIn("找不到", report.failures[0][1])
+
+    def test_every_capture_group_is_checked(self) -> None:
+        # 两个数字、其中一个错：必须报错（只比第一个数字会漏掉「V1–V20」这种区间末号）
+        report = self._run({"GLOSSARY.md": "有 3 类护栏（V1–V2）\n"}, self.ENUMS)
+        self.assertTrue(report.failures, "区间末号写错却通过：只校验了第一个捕获组")
+
+    def test_repo_claims_are_satisfied(self) -> None:
+        report = checks.Report()
+        checks.check_doc_numbers(None, report)
+        self.assertEqual(report.failures, [], f"仓内文档条数口径不一致：{report.failures}")
 
 
 def contextlib_silence():

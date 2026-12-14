@@ -25,6 +25,7 @@ from .acf_core import (
     SCHEMA_FILES,
     Facts,
     Registry,
+    fixture_cases,
     load_frontmatter,
     load_json,
     rel,
@@ -697,6 +698,84 @@ GUARD_DOCS = ("docs/tools.md", "conformance/README.md")
 def _registry_guard_ids() -> list[str]:
     data = load_json(GUARD_REGISTRY)
     return [g["id"] for g in data.get("guards", [])]
+
+
+def check_doc_numbers(reg: Registry, rep: Report) -> None:
+    """V21：手写文档里出现的条数必须等于真相源推算值。
+
+    为什么需要这条：`AGENTS.md` §4 要求「数字以 run.py 输出为准」，但那条规矩只约束**生成物**。
+    手写正文里的「36 个反例」「16 篇」「INV-28」「6 个审批节点」没有任何人核对，于是逐版漂移——
+    而这份仓是给接入 Agent 读的，它会把过期数字当事实（以为只有 36 条反例而漏检新增的那些）。
+
+    做法是「断言 + 覆盖」双查：每一条声明既要比对数值，也必须仍然能在文档里命中。
+    只比对不覆盖的话，把句子删掉就能让护栏失效——去掉断言本身也是一种漂移。
+    """
+    for claim in DOC_NUMBER_CLAIMS:
+        text = (ROOT / claim.path).read_text(encoding="utf-8")
+        matches = claim.pattern.findall(text)
+        if not matches:
+            rep.fail("V21", f"{claim.path} 找不到「{claim.describe}」这条断言：文案被改形或删掉了，护栏随之失去落点")
+            continue
+        for found in matches:
+            groups = found if isinstance(found, tuple) else (found,)
+            keys = [claim.key] + [claim.second_key or claim.key] * (len(groups) - 1)
+            for raw, key in zip(groups, keys):
+                actual = doc_number(key)
+                rep.check(
+                    "V21",
+                    int(raw) == actual,
+                    f"{claim.path} 写「{claim.describe}」为 {raw}，真相源是 {actual}（{claim.source}）",
+                )
+
+
+@dataclass(frozen=True)
+class DocNumberClaim:
+    path: str
+    pattern: re.Pattern[str]
+    key: str
+    source: str
+    describe: str
+    second_key: str | None = None
+
+
+def _count_docs_pages() -> int:
+    return len([p for p in (ROOT / "docs").glob("*.md")])
+
+
+def doc_number(key: str) -> int:
+    """真相源推算：文档里能写的每个条数，都必须能从这里算出来。"""
+    if key == "fixtures_total":
+        return len(fixture_cases(ROOT / "conformance/fixtures"))
+    if key == "fixtures_valid":
+        return len([p for p in fixture_cases(ROOT / "conformance/fixtures") if "valid" in p.parts])
+    if key == "fixtures_invalid":
+        return len(load_json(ROOT / "conformance/expected.json").get("fixtures", {}))
+    if key == "invariants":
+        from . import gen_docs as _gen_docs
+
+        return len(_gen_docs.invariant_rows())
+    if key == "guards":
+        return len(_registry_guard_ids())
+    if key == "contracts":
+        return len(load_json(ROOT / "schemas/versions.json").get("contracts", {}))
+    if key == "docs_pages":
+        return _count_docs_pages()
+    if key == "approval_nodes":
+        return len(load_json(ROOT / "schemas/contract-enums.json").get("approvalNodes", []))
+    raise KeyError(f"未定义的文档数字口径：{key}")
+
+
+DOC_NUMBER_CLAIMS: list[DocNumberClaim] = [
+    DocNumberClaim("README.md", re.compile(r"expected\.json\s+#\s*(\d+) 个反例"), "fixtures_invalid", "conformance/expected.json", "反例条数"),
+    DocNumberClaim("README.md", re.compile(r"(\d+) 个正例 \+ (\d+) 个反例"), "fixtures_valid", "conformance/fixtures/valid", "正例与反例条数", "fixtures_invalid"),
+    DocNumberClaim("README.md", re.compile(r"\*\*(\d+) = `expected\.json` 的登记条目数\*\*"), "fixtures_invalid", "conformance/expected.json", "反例登记条目数"),
+    DocNumberClaim("README.md", re.compile(r"(\d+) 条不变量（`schemas/invariants\.yaml`）"), "invariants", "schemas/invariants.yaml", "不变量条数"),
+    DocNumberClaim("README.md", re.compile(r"规范正文（(\d+) 篇 \+ RFC）"), "docs_pages", "docs/*.md", "规范正文档数"),
+    DocNumberClaim("conformance/README.md", re.compile(r"expected\.json` \| (\d+) 个反例"), "fixtures_invalid", "conformance/expected.json", "反例条数"),
+    DocNumberClaim("GLOSSARY.md", re.compile(r"(\d+) 个必须人批的时刻"), "approval_nodes", "schemas/contract-enums.json:approvalNodes", "审批节点个数"),
+    DocNumberClaim("README.md", re.compile(r"^\s*(\d+) 类机读护栏（V1–V(\d+)", re.M), "guards", "conformance/guard-registry.json", "护栏条数与末位编号", "guards"),
+    DocNumberClaim("README.md", re.compile(r"有（(\d+) 份契约 schema"), "contracts", "schemas/versions.json:contracts", "契约份数"),
+]
 
 
 def check_guard_registry(reg: Registry, rep: Report) -> None:
@@ -1735,6 +1814,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("对外入口自洽", check_entrypoints),
     ("合规台账自洽", check_compliance_ledger),
     ("门禁分档完备", check_tiers),
+    ("文档条数口径", check_doc_numbers),
 ]
 
 

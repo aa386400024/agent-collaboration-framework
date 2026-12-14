@@ -213,6 +213,24 @@ class Facts:
         )
 
 
+def fixture_cases(fixtures_dir: Path) -> list[Path]:
+    """fixtures 的「用例」根：valid/ 与 invalid/ 下，契约目录再展开一层。
+
+    这段枚举被 run.py（跑用例）与 checks.py 的 V21（核对文档里写的条数）共用。
+    两处各写一份的后果是：文档依据的是另一套计数规则，数字对不上时没人知道谁错。
+    """
+    roots: list[Path] = []
+    for base in (fixtures_dir / "valid", fixtures_dir / "invalid"):
+        if not base.is_dir():
+            continue
+        for child in sorted(base.iterdir()):
+            if child.is_dir() and child.name in FIXTURE_SCHEMA_BY_DIR:
+                roots.extend(sorted(child.iterdir()))
+            else:
+                roots.append(child)
+    return sorted(roots)
+
+
 def facts_from_dir(path: Path, registry: Registry) -> Facts:
     """把一个目录（或单文件）内可识别对象装进 Facts。
 

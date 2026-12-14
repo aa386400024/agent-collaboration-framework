@@ -1,0 +1,24 @@
+# 编辑器与 git 的换行/编码口径（与 .gitattributes 一致）
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+# Markdown 句末两个空格是有意义的硬换行，不做裁剪
+trim_trailing_whitespace = false
+
+[*.{bat,cmd,ps1}]
+# Windows 脚本按 CRLF 存：LF 的 .cmd 在 cmd.exe 下会因行尾解析出现诡异失败
+end_of_line = crlf
+
+[Makefile]
+indent_style = tab

@@ -1,25 +1,37 @@
 # CODEOWNERS — 契约与校验器责任人
 #
 # 语法：GitHub CODEOWNERS（路径后跟 owner handle）。
-# 接入方 fork 本仓时，把 @zoran 换成自己组织的 handle；不要留空 owner。
+# 接入方 fork 本仓时，把 @aa386400024 换成自己组织的 handle；不要留空 owner。
 #
 # 责任边界：
 #   - 契约（schemas/）与校验器（conformance/）的改动必须由契约责任人评审；
 #   - 规范正文（docs/）与治理件由规范责任人评审；
-#   - 模板与样例随对应契约同批评审，不单独放行。
+#   - 模板与样例随对应契约同批评审，不单独放行；
+#   - 台账与收件箱（compliance/）与历史证据（reviews/）同样要走评审——它们是「谁在什么时候说了什么」
+#     的唯一凭据，改它等于改记录。
+#
+# 一人维护的现实：本仓当前只有一个 owner，所以这里的规则**产生不了「第二个人看过」**。
+# 这不是可以糊过去的地方：R2 交付的自签与独立评审必须显式降级（见 docs/solo-review.md，以及
+# approval 的 reviewIndependence: self + soloAttestation）。CODEOWNERS 只能保证「改动必须经过本人确认」，
+# 不能保证「改动经过他人复核」——把前者读成后者，就是一次自我豁免。
 
-*                       @zoran
+*                       @aa386400024
 
-/schemas/               @zoran
-/conformance/           @zoran
-/templates/             @zoran
-/examples/              @zoran
-/docs/                  @zoran
-/adapters/              @zoran
-/.github/               @zoran
+/schemas/               @aa386400024
+/conformance/           @aa386400024
+/templates/             @aa386400024
+/examples/              @aa386400024
+/docs/                  @aa386400024
+/adapters/              @aa386400024
+/.github/               @aa386400024
+/compliance/            @aa386400024
+/reviews/               @aa386400024
 
-/CONTRACTS.md           @zoran
-/GLOSSARY.md            @zoran
-/QUICKSTART.md          @zoran
-/CHANGELOG.md           @zoran
-/README.md              @zoran
+/AGENTS.md              @aa386400024
+/CONTRACTS.md           @aa386400024
+/GLOSSARY.md            @aa386400024
+/NON-GOALS.md           @aa386400024
+/QUICKSTART.md          @aa386400024
+/CHANGELOG.md           @aa386400024
+/README.md              @aa386400024
+/CONFORMANCE.md         @aa386400024

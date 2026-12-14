@@ -111,7 +111,7 @@
 | V5 | 编码一致性 | 文本工件无 BOM、纯 LF、严格 UTF-8 | `checks.check_encoding` |
 | V6 | 工具契约校验 | 工具声明符合 `schemas/tool-contract.schema.json`；类别命中 8 值枚举，角色白名单与副作用齐全 | `checks.check_examples` + fixtures `valid/tool-contract` |
 | V7 | 其余契约族校验 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 意见交接件各自符合其 schema；`docs/` 规范正文的条款锚点（`conformance/normative-anchors.json`）必须逐条存在 | `checks.check_examples` + fixture 目录 + `checks.check_normative_docs` |
-| V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-28 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
+| V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-32 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
 | V9 | 模板↔schema 漂移 | 模板 frontmatter 的键集合必须落在 schema 的字段路径内；schema 必填字段必须在模板出现 | `checks.check_templates` |
 | V10 | README 索引覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件必须被 README 收录 | `checks.check_readme` |
 | V11 | CHANGELOG 同步与顺序 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（本地 `--changelog-gate`，CI 用 `--changelog-base <ref>`；干净工作区下前者判失败）；条目必须按版本倒序排列 | `checks.check_changelog` / `checks.check_changelog_order` |
@@ -124,6 +124,7 @@
 | V18 | 对外入口自洽 | ① `CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 与真相源渲染结果逐字节一致（手改即失败）；② 每条不变量必须有实现与反例，或显式 `documented-only`；③ 每条护栏必须写 `limit`（拦不住什么）；④ `AGENTS.md` 声明的版本、真相源、入口件与命令必须真实存在 | `checks.check_entrypoints` + `conformance/gen_docs.py` |
 | V19 | 合规台账自洽 | ① `compliance/ledger.json` 与 `compliance/DASHBOARD.md` 必须逐字段等于由收件箱重算的结果（手改即失败）；② 未登记回传必须为零；③ `registry.json` 里的每个仓必须在台账里占一行（缺报也要出现） | `checks.check_compliance_ledger` + `conformance/ledger.py` + `conformance/collect_reports.py` |
 | V20 | 门禁分档完备 | ① `conformance/tiers.json` 的词表必须等于 `contract-enums.gateProfiles`；② 分档表的键必须与 `run.py` 真实运行的阶段逐项相等（漏分即失败，防止新增检查只在本地跑）；③ `gateProfileFloor` 的键集必须等于 `riskClasses`、取值必须在词表内且随风险单调不降；④ 每一档下至少有一个阶段会运行 | `checks.check_tiers` + `conformance/tiers.json` + `conformance/tiers.py` |
+| V21 | 文档条数口径 | 手写正文里登记的条数（反例数、正例数、不变量数、护栏数、契约份数、规范篇数、判据单测数、审批节点数、`V1–Vn` 末号）必须等于真相源推算值；且每条断言必须仍能在原文命中——把句子删掉同样判失败，删断言也是漂移 | `checks.check_doc_numbers` + `conformance/checks.py` 的 `DOC_NUMBER_CLAIMS` |
 
 > 新增护栏的完整流程：先在 `conformance/guard-registry.json` 登记编号 → 再写反例并登记 `expected.json` → 再写检查实现 → 最后同步本表与 `conformance/README.md` 的编号表（V17 会逐值比对，顺序颠倒当场失败）。缺任一步视为未落地。
 

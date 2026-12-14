@@ -35,6 +35,7 @@ if __package__ in (None, ""):
         Facts,
         Registry,
         facts_from_dir,
+        fixture_cases,
         load_frontmatter,
         load_journal,
         load_json,
@@ -49,6 +50,7 @@ else:  # pragma: no cover - 作为包导入时
         Facts,
         Registry,
         facts_from_dir,
+        fixture_cases,
         load_frontmatter,
         load_journal,
         load_json,
@@ -141,15 +143,7 @@ def _run_fixtures(registry: Registry, verbose: bool) -> tuple[int, checks.Report
         neutrality_rules = checks._load_neutrality()
     except (OSError, ValueError):
         neutrality_rules = {"rules": []}
-    roots: list[Path] = []
-    for base in (FIXTURES / "valid", FIXTURES / "invalid"):
-        if not base.is_dir():
-            continue
-        for child in sorted(base.iterdir()):
-            if child.is_dir() and child.name in CONTRACT_DIRS:
-                roots.extend(sorted(child.iterdir()))
-            else:
-                roots.append(child)
+    roots = fixture_cases(FIXTURES)
     passed = 0
     problems: list[str] = []
     for root in sorted(roots):

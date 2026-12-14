@@ -30,7 +30,7 @@
 | 迁移 | 一条 `state-event` 引起的状态变化；必须命中 `transitions`（INV-05） |
 | 裸中断 | 处于 `input-required` 却没有 `waitingOn` 或 `triggerReason`（INV-07） |
 | 升级（escalation） | 需要人或上游决策时的中断，必须给**至少两个**可选方案 |
-| 审批节点（approval node） | 6 个必须人批的时刻：`policy-exception` / `sensitive-action` / `route-selection` / `cross-task-change` / `verdict-arbitration` / `external-release` |
+| 审批节点（approval node） | 7 个必须人批的时刻：`policy-exception` / `sensitive-action` / `route-selection` / `cross-task-change` / `verdict-arbitration` / `external-release` / `final-review`（高风险交付终审，`final-review` 可由一人开发者以 `reviewIndependence: self` 自签，但必须带补偿控制） |
 | 死信（dead letter） | 反复失败或达返修上限的任务隔离标记；必须同时落终态（INV-08） |
 | 返修（repair） | 打回后在同一 `contextId` 下**新开任务**，不是把旧任务改回 `ready` |
 
@@ -45,7 +45,7 @@
 | 入口件（entry doc） | `AGENTS.md` / `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`：给接入 Agent 读的最小集。后三者由 `gen_docs.py` 从真相源渲染，手改即被 V18 判为漂移 |
 | 护栏 limit | 每条护栏在注册表里登记的「它拦不住什么」。只写拦得住什么会让人高估覆盖面 |
 | 判级（level） | 适配层 A 码的强制级别：`must` 阻断合并，`should` 仅作建议（`--level all` 下才阻断） |
-| 护栏（guard） | V1–V20 二十类机读检查；编号真相源是 `conformance/guard-registry.json`，与 `docs/tools.md` §8 逐值对应（由 V17 校验） |
+| 护栏（guard） | V1–V21 二十类机读检查；编号真相源是 `conformance/guard-registry.json`，与 `docs/tools.md` §8 逐值对应（由 V17 校验） |
 | 出生证明（provenance） | 报告里的 `repo` / `commit` / `frameworkVersion`：这份结论属于哪个仓、哪个提交、按哪个框架版本判的。缺任一项的报告不得进台账 |
 | 台账（ledger） | `compliance/ledger.json`：由收件箱重算的跨项目状态表，含 `asOf`、超龄阈值与六种状态；派生视图，V19 校验其等于重算结果 |
 | 回传（report back） | 接入仓把 `run_adapter --report-json` 的产物放进 `compliance/reports/`。不回传 ≠ 绿，而是「缺报」 |

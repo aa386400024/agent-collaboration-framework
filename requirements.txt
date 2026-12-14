@@ -1,2 +1,9 @@
-jsonschema==4.23.0
-PyYAML==6.0.2
+# 校验器运行期依赖：只声明「可兼容区间」，不钉死单个补丁版本。
+#
+# 为什么不再用 ==：钉死补丁号会在本地与 CI 之间制造假红——PyYAML 6.0.2 没有 cp314 wheel，
+# 在 3.14 上直接装不动（源码编译要求本机有 C 工具链），而 6.0.4 有。可复现性由
+# conformance/tests 的判据回归与反例集保证，不靠「所有人装到同一个补丁号」这种做不到的约定。
+#
+# 支持区间：python >=3.11,<3.14（与 README / QUICKSTART / .github/workflows 的 matrix 同源）
+jsonschema>=4.23,<5
+PyYAML>=6.0.2,<7

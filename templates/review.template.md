@@ -1,6 +1,6 @@
 ---
 handoverKind: review
-schemaVersion: "1.1.0"
+contractRef: "urn:agent-collaboration-framework:schema:review-handover:1.2.0"
 reviewId: "<意见交接件唯一标识>"
 taskId: "<XX-000>"
 contextId: "<归组标识>"

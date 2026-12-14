@@ -9,8 +9,8 @@
 
 | 项 | 要求 |
 | --- | --- |
-| python | 3.11+ |
-| 依赖 | `jsonschema`（4.x）、`pyyaml`（6.x） |
+| python | >=3.11, <3.14（CI 跑 3.11 / 3.12 / 3.13 三档矩阵） |
+| 依赖 | `jsonschema`（>=4.23,<5）、`pyyaml`（>=6.0.2,<7），区间在 `requirements.txt` |
 | 版本控制 | 可用 git（V11 闸门依赖 `git status`） |
 
 ```bash

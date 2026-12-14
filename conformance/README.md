@@ -39,14 +39,14 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
 | `gen_docs.py` | 从真相源渲染 `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`；V18 用同一套渲染结果比对仓内文件 |
-| `checks.py` | V1–V14、V16–V20 的实现与 `invariants()`（32 条不变量的函数注册表） |
+| `checks.py` | V1–V21 中除 V15 以外的实现与 `invariants()`（32 条不变量的函数注册表） |
 | `ledger.py` | 台账口径的唯一实现：收件箱 → 台账 → 看板；CLI 与 V19 共用，避免两套算法 |
 | `collect_reports.py` | 台账 CLI：重算 / `--check` 防漂移 / `--strict` 周检 / `--now` 定台账时刻 |
 | `guard-registry.json` | 护栏编号与每条护栏的 `limit`（拦不住什么），V17 / V18 的真相源 |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 47 个反例的**预期错误码**与理由 |
+| `expected.json` | 48 个反例的**预期错误码**与理由 |
 | `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `guard-registry.json` | 护栏编号真相源：连续编号、实现文件、V15 子码；V17 逐值比对文档表格与「V1–Vn」范围声明 |
@@ -57,7 +57,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 3. V1–V20 错误码
+## 3. V1–V21 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V18 | 对外入口自洽 | 生成物（`CONFORMANCE.md` / `llms.txt` / `llms-full.txt`）被手改或未随真相源重生成；不变量缺实现/缺反例且未降级；护栏没写 `limit`；`AGENTS.md` 的版本、路径、命令与真相源对不上 |
 | V19 | 合规台账自洽 | `compliance/ledger.json` 或 `DASHBOARD.md` 与收件箱重算结果不一致；存在未登记回传；清单里的仓在台账里没有行（见 `docs/compliance-ledger.md`） |
 | V20 | 门禁分档完备 | `conformance/tiers.json` 的词表或键集与实现不一致（新增阶段忘了分档）；`gateProfileFloor` 与 `riskClasses` 不同源或档位随风险下坠；某一档下没有任何阶段会运行（见 `conformance/tiers.json`） |
+| V21 | 文档条数口径 | 正文里的条数与真相源推算值不一致（「36 个反例」而登记表有 48 条），或该断言已被改写/删除到无法命中（视为护栏失去落点） |
 
 ---
 
@@ -141,7 +142,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 8. 单测（`tests/`）
 
-`tests/test_checks.py` 70 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py`（条数以 `CONFORMANCE.md` 与 `run.py --report-json` 为准，正文不硬写），覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |

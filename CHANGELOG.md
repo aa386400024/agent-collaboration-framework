@@ -35,13 +35,36 @@
 - **周检不再吞失败、也不再没有通知**（ACF-S-15/16）：`cp ... || true` 会把「收件箱为空」与「权限/路径写错」一起吞掉，现在按「有无匹配」分支处理；处置提示的 `§7` 改正为 `§2 + §7`；周检失败自动开 issue（同标题评论复用），把「没人回传」从沉默搬到有人看的地方。
 - **CI 健壮性**（ACF-S-14）：两个 workflow 补 `timeout-minutes`、`concurrency`、`cache: pip`，检出加 `persist-credentials: false`；去掉每次浮动的 `pip install --upgrade pip`。
 
+**第三批：把口径漂移变成可判的（新增 V21）**
+
+- **新增护栏 V21「文档条数口径」**（ACF-S-10）：手写正文里的条数（反例数、正例数、不变量数、护栏数与其末位编号、契约份数、规范篇数、审批节点数）必须等于真相源推算值，**并且每条断言必须仍能在原文命中**——把句子删掉同样判失败。只查数值不查覆盖的话，删掉那句话就能让护栏永久变绿，而读者从此看不到这个数。真相源推算集中在 `checks.doc_number()`，声明清单是 `DOC_NUMBER_CLAIMS`；新增断言要同时登记它指向哪个真相源。
+- **15 处数字与口径改正**：README「36 个反例」→ 48、「16 篇规范正文」→ 18、「八个问题」→ 九个（表里本来就有 9 行）、目录树与两处索引的「V1–V20」→「V1–V21」；`conformance/README` 的「47 个反例」→ 48；`docs/tools.md` 的「INV-01…INV-28」→「INV-01…INV-32」；`GLOSSARY.md` 的「6 个必须人批的时刻」→ 7 并补上 `final-review`；`NON-GOALS.md` 的「6 节点」→ 7 节点；`conformance/README` 的单测条数改为指向生成物（会随每次加测试变化的数字不该由手写正文承载）。
+- **事故数字统一**（ACF-S-10 的连带）：README / CHANGELOG 2.6.1 段 / `docs/task-contract.md` 三处对同一次实测的口径统一为「31 个阻断 = 29 张 `gateProfile` 别名 + 1 张 `scope.amendments` 缺 `by` + 1 项 CI 未挂 `run_adapter`」。此前三处写成 30 / 29 / 30 张，读者无法判断到底坏在哪。
+- **契约身份字段统一（部分）**（ACF-S-19）：`review-handover` 的样例与模板从 `schemaRef` + `schemaVersion` 双写改为单一 `contractRef`（该契约的 schema 早已接受 `contractRef`）。`agent-card` / `task-state-index` 的 `$id` 内嵌版本号，改字段等于升版，登记进 `NON-GOALS.md` #13 等下一次迁移窗口。
+- **中性占位判据补一条形态规则**（ACF-S-17）：新增 N-05「真实回传实例名」——`<owner>__<repo>@<commit>` 以**实例**形式出现在通用层即报错（以占位符写的规则不算）。同时把 N-01 从「项目标识」改名为「已知接入方标识（兜底名单）」，并在规则里写清：名单只能拦住已经泄漏过一次的名字，它不是判据；README 里「判据是形态而非黑名单」的说法同步改成准确表述。
+- **证据脚本不再绑本机路径**（ACF-S-18）：`reviews/evidence/*.py` 的 `ROOT` 从硬编码绝对路径改为 `Path(__file__).resolve().parents[2]`；`contract-audit.py` 里引用历史 `$id` 的探针改为显式报 `STALE_PROBE` 而不是 `KeyError`；脚本在 schema 形状已变处**显式退出 2 并说明「快照到期」**——它是历史证据，不是门禁，不为了「还能跑」去改写当时的判据。
+- **CODEOWNERS 修正**（ACF-S-09）：owner handle 从无效的 `@zoran` 改为仓所有者的真实账号；补 `/compliance/`、`/reviews/`、`/AGENTS.md`、`/NON-GOALS.md`、`/CONFORMANCE.md` 等显式条目；文件头写明单人维护的现实——这份规则产生不了「第二个人看过」，R2 的自签降级另有契约（`docs/solo-review.md`）。
+
+**第四批：企业级基线件（补的是「别人接手时不用猜」）**
+
+- **依赖声明改为兼容区间**（ACF-S-05/06）：`requirements.txt` 从 `==` 钉死补丁号改为 `jsonschema>=4.23,<5`、`PyYAML>=6.0.2,<7`。理由是实测出来的：`PyYAML==6.0.2` 在 3.14 上没有预编译包，装不动；而钉死补丁号并不能带来可复现性——可复现性由反例集与判据回归保证。python 支持区间统一为 `>=3.11,<3.14`，`pyproject.toml` 为唯一声明处，README / QUICKSTART / CI 三处对齐。
+- **CI 跑 python 矩阵**（ACF-S-05）：契约闸门 job 改为 3.11 / 3.12 / 3.13 三档 `fail-fast: false`——一个版本红了不该掩盖另一个版本的结果。
+- **治理件补齐**：新增 `SECURITY.md`（安全面、报障路径、**故意的**安全取舍：报告不签名、Actions 仍用 tag、单人维护）、`CONTRIBUTING.md`（先反例后条款、改真相源再重生成、本地验收四命令、不要做的事）、`CODEOWNERS`（见第三批）、`.github/dependabot.yml`（actions 与 pip 每周检查）、`.editorconfig`（与 `.gitattributes` 同口径，Windows 脚本留 CRLF）、`pyproject.toml`（支持区间与 lint 口径）。
+- **台账口径诚实化**（ACF-S-12）：`docs/compliance-ledger.md` §8 明写「台账当前只有一个接入方（框架自己）」——在第二个仓登记之前，「看板全绿」只代表框架自己绿了；登记一个没跑绿的仓等于把「缺报」加工成「绿」。
+
 ### 已知取舍
+
+- **不采纳「CHANGELOG 加 `Unreleased` 段」**（ACF-S-20）：本仓单人维护、每次提交即上线，`Unreleased` 只是把同一段文字上移一个标题，不增加任何证据，反而让「哪一版在线上」多一个需要人工对的答案。
+- **Actions 未固定到 40 位 SHA**（ACF-S-08）：固定 SHA 必须在联网环境逐条核实；凭记忆写一个 40 位串比不写更坏（写错指向未知提交，且看起来像是核过了）。当前以 `dependabot` 承接升级提醒，核验后再固定。
+- **`roleBindings` + 适配层 A9 暂缓**（ACF-S-03 的口径部分已落地）：把「验收角色 ≠ 执行角色」变成机读落点需要 `adapter-manifest` 升版 + 新子码 + 反例集；2.6.1 刚用真实接入仓证明「同一版里既改口径又改词表」会让接入方分不清被哪条判红。当前只在 `docs/roles.md` 与 review 里承担，落点排进 2.8.0（登记于 `NON-GOALS.md` #12）。
+- **`adapter-manifest` / `agent-card` / `task-state-index` 的身份字段未统一**：它们的 `$id` 内嵌版本号，改字段即升版，必须配迁移窗口（`NON-GOALS.md` #13）。
+- **V21 只覆盖登记过的句子**：没登记的数字它看不见，改写措辞到无法命中也会绕过它。这是「可判」与「全覆盖」之间的取舍——全覆盖需要把每个数字都变成生成物，而那会让正文变成模板。
 
 ---
 
 ## [2.6.1] - 2026-12-14
 
-**收紧词表却没留迁移窗口，等于把历史记录一次性判死。** 这一版不是设计出来的，是被真实接入仓跑出来的：用 2.6.0 对第一个真实接入仓跑适配层，31 个阻断里 30 个是同一句话——`gateProfile: 'light' is not one of ['fast','standard','full']`。这些单据写在 2.5.0 之前，当时 `light` / `strict` 完全合法。规则变更那一刻，它们集体变成违约，而执行者什么都没做错。**判死历史不会让人更守规矩，只会让人去删记录或改档位。**
+**收紧词表却没留迁移窗口，等于把历史记录一次性判死。** 这一版不是设计出来的，是被真实接入仓跑出来的：用 2.6.0 对第一个真实接入仓跑适配层，31 个阻断里 29 个是同一句话——`gateProfile: 'light' is not one of ['fast','standard','full']`（余下 2 个不是档位问题：1 张任务单 `scope.amendments` 缺 `by`，1 项是接入仓 CI 未挂 `run_adapter`）。这些单据写在 2.5.0 之前，当时 `light` / `strict` 完全合法。规则变更那一刻，它们集体变成违约，而执行者什么都没做错。**判死历史不会让人更守规矩，只会让人去删记录或改档位。**
 
 ### 新增
 

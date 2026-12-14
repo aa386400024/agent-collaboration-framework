@@ -20,6 +20,8 @@
 | 9 | 依赖解锁的**自动执行** | 上游失败后自动取消下游 | 自动取消是破坏性动作，是否连坐应由项目策略决定 | 规则已定（`docs/state-machine.md` §5 规则 3、13）：默认自动 `canceled`，可配置转人工；执行归适配层 |
 | 10 | 语义正确性判定 | "这个改动是否真的对" | 不是形式化问题，脚本判定只会给出假确定性 | 由 reviewer 判定（`docs/acceptance.md` §5）；校验器只查结构与不变量 |
 | 11 | 文本式交叉引用的链接检查 | `docs/x.md` §3 这类**非超链接**引用 | 全仓引用以文本形式书写，改成超链接会改动每一处引用，收益低于成本 | V4 只覆盖真正的 Markdown 超链接；文本引用的人工复核列入验收清单（`docs/acceptance.md` §2.4） |
+| 12 | 通用层里的「角色分离」机读落点（`roleBindings` + 适配层 A9） | `adapter-manifest` 里声明「验收角色 ≠ 执行角色」并转为可判 | 这一项在 2.7.0 评估后**暂缓**：它要求 `adapter-manifest` 升版（1.1.0 → 1.2.0）、新增适配层子码与反例集，而 2.6.1 刚刚用一次真实接入仓证明了「收紧词表不留迁移窗口」的代价。同一版里既改口径又改词表，接入方会分不清是哪一条把他判红的 | 当前用 `docs/roles.md` 的角色边界 + review 承担；落点排进 2.8.0，与下一次适配层升版一起做 |
+| 13 | 契约身份字段的版本统一（`schemaRef` / `schemaVersion` → `contractRef`） | 一次性把三形态收成一种 | `review-handover` 与 `receipt` 已同时接受 `contractRef`（本版已把样例与模板切过去）；但 `agent-card` 与 `task-state-index` 的 `$id` 内嵌版本号，改字段等于升版，必须配迁移窗口 | 已接受 `contractRef` 的契约按 `contractRef` 写；其余等下一次升版一并迁，`docs/receipt-contract.md` 已声明 `schemaVersion` 弃用 |
 
 ---
 
@@ -31,8 +33,8 @@
 | --- | --- | --- |
 | 死信隔离 | 概念位 | `deadLetter` / `deadLetterReason` 字段 + INV-08 + 反例 |
 | 状态平面并发 | 未定义 | 单写者 + append-only 日志 + INV-15/16 + 重建 CLI |
-| 契约校验 | "可脚本化"口号 | `conformance/` + V1–V20 + CI |
-| 审批记录 | 无载体 | `approval.schema.json` + 6 节点 / 3 决策 |
+| 契约校验 | "可脚本化"口号 | `conformance/` + V1–V21 + CI |
+| 审批记录 | 无载体 | `approval.schema.json` + 7 节点 / 3 决策 |
 | 升级消息 | 只有模板文本 | `escalation.schema.json`（≥2 方案强制） |
 | 夜间交付包 | 只有字段组表格 | `delivery-package.schema.json` |
 

@@ -1,6 +1,6 @@
 import json, re, pathlib
 
-ROOT = pathlib.Path(r"D:\work\Project\agent-collaboration-framework")
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # reviews/evidence/<file>.py → 仓根
 out = []
 def p(*a): out.append(" ".join(str(x) for x in a))
 

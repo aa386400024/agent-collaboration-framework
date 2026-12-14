@@ -13,7 +13,7 @@
 
 多 agent 协作里真正会失控的通常不是代码，而是**契约**：谁做什么、做到什么程度算完、凭什么说做完了、卡住了找谁拍板。本框架把这四件事定义成可机读、可核对、可追溯的契约，其余全部交给接入项目。
 
-框架回答八个问题：
+框架回答九个问题：
 
 | # | 问题 | 规范 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
 
-**v2.6.1 的关键变化**：给一次**真实破坏性变更**补上迁移窗口。2.5.0 把 `gateProfile` 从自由文本收紧为受控词表，第一次拿真实接入仓（一个 NestJS 后端仓）跑适配层，30 个阻断里 29 张是写在 2.5.0 之前的 `gateProfile: light`——当初合法，升级那刻集体违约。修法不是去改写历史单据，而是 `contract-enums.gateProfileAliases` 的**读时别名**（`light`→`fast`、`strict`→`full`）：schema 接受、判定按映射后的档位比较、接入层计数告警。边界是硬的——别名只迁词表不迁下限，R2 写 `light` 映射成 `fast` 照样低于 `full` 下限，反例 `alias-below-floor.md` 钉住这件事。同一版还修了 `contract_of_ref`：一次 `$id` 升版曾让 33 处历史引用变成「无法推断契约类型」，现在精确匹配失败会退到同一契约族，校验仍用当前 schema——放宽的是「这是哪种契约」，不是合规判定。
+**v2.6.1 的关键变化**：给一次**真实破坏性变更**补上迁移窗口。2.5.0 把 `gateProfile` 从自由文本收紧为受控词表，第一次拿真实接入仓（一个 NestJS 后端仓）跑适配层，31 个阻断里 29 张是写在 2.5.0 之前的 `gateProfile: light`、1 张是 `scope.amendments` 缺 `by`、1 项是 CI 未挂 `run_adapter`——当初合法，升级那刻集体违约。修法不是去改写历史单据，而是 `contract-enums.gateProfileAliases` 的**读时别名**（`light`→`fast`、`strict`→`full`）：schema 接受、判定按映射后的档位比较、接入层计数告警。边界是硬的——别名只迁词表不迁下限，R2 写 `light` 映射成 `fast` 照样低于 `full` 下限，反例 `alias-below-floor.md` 钉住这件事。同一版还修了 `contract_of_ref`：一次 `$id` 升版曾让 33 处历史引用变成「无法推断契约类型」，现在精确匹配失败会退到同一契约族，校验仍用当前 schema——放宽的是「这是哪种契约」，不是合规判定。
 
 **v2.6.0 的关键变化**：让终审在**一人开发**下也能用，而不是一句「必须有人复核」把人卡死在门口。`approval` 1.2.0 新增 `reviewIndependence`（independent / self）与 `soloAttestation`，INV-29 随之从「一律禁止自签」改成「自签可以，但必须显式降级并带可判的补偿控制」：冷却期不得低于 `soloReviewFloor[riskClass]`（R1 4h / R2 24h）且**结论事件到签署的实际间隔不得小于声明值**、签后必须重跑门禁、R2 自签还必须写回滚方案；声明 `independent` 却实际自签，按谎报拒绝。这样改的理由很直接：**不可满足的约束不会被遵守，只会被绕过**——一律禁止自签，结果是把该标 R2 的标成 R1，或者干脆不写终审记录。自签不是「通过」，它是较低保证等级的一种合法状态，照实写下来比假装独立更有用。新增 `docs/solo-review.md` 把边界逐条写清。
 
@@ -70,7 +70,7 @@
 
 **硬不变量**：通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/` 与根治理件）不出现任何项目特定取值。项目标识、目录布局、工具链命令、锁文件名、本机绝对路径一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
 >
-> 这条规则自 v2.2.2 起由 **V16（通用层中性占位）** 机检兜底，判据是形态而非黑名单；`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录不参与扫描——把真实数字与接入方名称从证据里抹掉，等于销毁证据。
+> 这条规则自 v2.2.2 起由 **V16（通用层中性占位）** 机检兜底：判据以**形态**为主（具体项目目录布局、工具链命令、本机绝对路径、`<owner>__<repo>@<commit>` 形式的真实回传实例），另保留一份**已知标识的兜底名单**（N-01）——名单只能拦住已经泄漏过一次的名字，它不是判据，`limit` 写在 `conformance/neutrality-rules.json` 里；`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录不参与扫描——把真实数字与接入方名称从证据里抹掉，等于销毁证据。
 
 ---
 
@@ -84,14 +84,19 @@ agent-collaboration-framework/
 ├── GLOSSARY.md                # 术语表：任务单/回执/交付记录/投影/死信/不变量…
 ├── QUICKSTART.md              # 10 分钟接入路径
 ├── NON-GOALS.md               # 非目标清单：明确不做的事与替代路径
-├── CODEOWNERS                 # 契约与校验器的责任人
+├── CODEOWNERS                 # 契约、校验器、台账与证据的责任人（单人 owner 的现实写在文件头）
+├── CONTRIBUTING.md            # 参与方式：先反例后条款、改真相源再重生成、本地验收命令
+├── SECURITY.md                # 安全面与报障路径：契约被绕过、门禁被静默关掉、供应链
+├── requirements.txt           # 校验器依赖的兼容区间（不钉补丁号，理由写在文件里）
+├── pyproject.toml            # python 支持区间与 lint 口径的唯一真相源（不发布到 PyPI）
+├── .editorconfig              # 换行/编码口径，与 .gitattributes 一致
 ├── LICENSE                    # MIT License（版权人 Zoran, 2026）
 ├── AGENTS.md                  # 接入 Agent 的唯一入口（真相源优先级 / 接入步骤 / 禁止项 / 验收命令）
 ├── CONFORMANCE.md             # 条款 → 执行点 → 反例的机检映射表（生成物，勿手改）
 ├── llms.txt                   # 一页索引：读什么、按什么顺序、哪些话是命令（生成物）
 ├── llms-full.txt              # 规范合订本：各篇章节骨架 + 可判定条款（生成物）
 ├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
-├── docs/                      # 规范正文（16 篇 + RFC）
+├── docs/                      # 规范正文（18 篇 + RFC）
 │   ├── roles.md               # 角色模型、隔离规则与能力声明
 │   ├── task-contract.md       # 任务单字段组、工件模型、单载体原则
 │   ├── state-machine.md       # 状态枚举、迁移表、事件溯源与投影
@@ -101,7 +106,7 @@ agent-collaboration-framework/
 │   ├── context-and-memory.md  # 上下文隔离与记忆分层
 │   ├── security-and-policy.md # 权限、策略与审计链
 │   ├── human-in-the-loop.md   # 人在环模式、升级消息与审批节点
-│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V20 护栏
+│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V21 护栏
 │   ├── autonomous-loop.md     # 环上循环、返修限次、死信、夜间交付包
 │   ├── evolution.md           # 四级演进路线与仓库边界
 │   └── rfc/
@@ -167,14 +172,14 @@ agent-collaboration-framework/
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
     ├── gen_docs.py            # 从真相源渲染 AGENTS 之外的入口件（CONFORMANCE / llms / llms-full）
-    ├── checks.py              # V1–V14 / V16–V20 检查实现与 32 条不变量求值
+    ├── checks.py              # V1–V21 检查实现（V15 在适配层）与 32 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
     ├── ledger.py              # 台账口径的唯一实现：收件箱 → 台账 → 看板（CLI 与 V19 共用）
     ├── collect_reports.py     # 台账入口：收报告 / 重算 / --check 防漂移 / --strict 周检
-    ├── expected.json          # 36 个反例的预期错误码
-    ├── guard-registry.json    # 护栏编号真相源（V1–V20），V17 逐值比对文档与代码
+    ├── expected.json          # 48 个反例的预期错误码
+    ├── guard-registry.json    # 护栏编号真相源（V1–V21），V17 逐值比对文档与代码
     ├── neutrality-rules.json  # V16 的判据数据：项目标识 / 目录布局 / 工具链命令 / 绝对路径
     ├── adapter/               # 适配层合规入口：A 码分级（must / should）、JUnit / HTML 报告、CI 挂载取证
     ├── tests/                 # 单测 + 变异测试：锁定易回归判定，并验证「挖掉某条判定会被抓到」
@@ -211,7 +216,7 @@ python conformance/collect_reports.py --strict  # 周检：陈旧 / 缺报 / 非
 
 分档只决定**跑哪些阶段**，不改变判定强度：每一档内部都是全量判定、失败即阻断，跳过的阶段在输出与报告里显式标注 `SKIP` 与 `skippedStages`——「没跑」必须看得见，不能等于「通过了」。档位表在 `conformance/tiers.json`，完备性由 V20 守着。
 
-依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`，版本钉在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
+依赖只有 python（支持区间 `>=3.11, <3.14`，CI 跑 3.11/3.12/3.13 矩阵）与 `jsonschema`、`pyyaml`，区间写在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。**区间不钉补丁号**：钉死补丁会在本地与 CI 之间制造假红（某个补丁没有新 python 的预编译包时，装不上的是环境，不是契约）。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
 
 ### 4.2 接入一个项目
 
@@ -279,7 +284,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 ## 6. 护栏与不变量
 
-20 类机读护栏（V1–V20，逐条说明见 `docs/tools.md` §8，编号真相源是 `conformance/guard-registry.json`）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步与顺序、版本三轴、事件日志重放幂等、枚举镜像、适配层合规、通用层中性占位、护栏编号自洽、对外入口自洽、合规台账自洽、门禁分档完备。
+21 类机读护栏（V1–V21，逐条说明见 `docs/tools.md` §8，编号真相源是 `conformance/guard-registry.json`）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步与顺序、版本三轴、事件日志重放幂等、枚举镜像、适配层合规、通用层中性占位、护栏编号自洽、对外入口自洽、合规台账自洽、门禁分档完备。
 
 **每条护栏都在注册表里写了 `limit`（它拦不住什么）**，`CONFORMANCE.md` 第 2 节会把这张表原样列出来。只写拦得住什么，读者就会以为覆盖面比实际更大——这是护栏类文档最常见的失真方式，比写漏更糟。
 
@@ -328,7 +333,7 @@ V19 刻意**不判「必须全员绿」**：台账记录的是真实状态，红
 | `docs/compliance-ledger.md` | 回传契约、台账口径、状态判定与健康度分档（含它证明不了什么） |
 | `docs/model-identity.md` | 模型身份与产物溯源：为什么 R2 回执必须引用它，以及它证明不了什么 |
 | `docs/solo-review.md` | 一人开发下的终审：自签的声明、补偿控制、判定顺序与它证明不了什么 |
-| `conformance/README.md` | 校验器用法、V1–V20 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
+| `conformance/README.md` | 校验器用法、V1–V21 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
 | `NON-GOALS.md` | 非目标清单：11 项明确不做的事、边界与替代路径 |
 | `reviews/2026-11-16-缺陷闭环台账.md` | 审查 26 条缺陷的逐条闭环证据与残留归属 |
 | `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |

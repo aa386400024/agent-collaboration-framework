@@ -1,8 +1,7 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.2.0",
-  "note": "中性占位样例，非任何真实任务：reviewId、taskId、contextId 与提交方均为演示值。字段可扩展、不删除既有字段。",
+  "contractRef": "urn:agent-collaboration-framework:schema:review-handover:1.2.0",
+  "note": "示例占位；真实裁决口径由适配层声明。",
   "handoverKind": "review",
-  "schemaVersion": "1.1.0",
   "reviewId": "REVIEW-001",
   "taskId": "EX-001",
   "contextId": "demo-context",
@@ -28,6 +27,5 @@
     "resolvedAt": "2026-11-16T09:30:00Z"
   },
   "producedBy": "AGENT-EX-002",
-  "producedAt": "2026-11-16T09:00:00Z",
-  "note": "示例占位；真实裁决口径由适配层声明。"
+  "producedAt": "2026-11-16T09:00:00Z"
 }

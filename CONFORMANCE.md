@@ -2,7 +2,7 @@
 
 # CONFORMANCE：条款 → 执行点 → 钉住它的用例
 
-> framework 2.7.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 20 条 ｜ 登记反例 48 条
+> framework 2.7.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 21 条 ｜ 登记反例 48 条
 >
 > 这张表的用途有两个，缺一不可：
 > 1. **对内**：证明每条规范条款都由某段代码强制、并被某个反例钉住，而不是只写在文档里；
@@ -56,7 +56,7 @@
 | INV-31 | 未消解分歧不得收尾 | review-handover, receipt, task-state-index | `checks.py` | `invalid/bundle-open-dispute/` | ENFORCED |
 | INV-32 | 显式门禁档不得低于风险档 | task-sheet | `checks.py` | `invalid/task-sheet/alias-below-floor.md` 等 2 条 | ENFORCED |
 
-## 2. 护栏（20 条）
+## 2. 护栏（21 条）
 
 | 编号 | 名称 | 实现 | 它拦不住什么 |
 | --- | --- | --- | --- |
@@ -80,6 +80,7 @@
 | V18 | 对外入口与生成物自洽 | `conformance/checks.py` | 只比对生成物与真相源是否一致、入口件声明的文件与命令是否真实存在；入口件写得够不够清楚、够不够短，仍靠评审。 |
 | V19 | 合规台账自洽 | `conformance/checks.py` | 只证明台账与看板等于由收件箱重算的结果、未登记回传为零；不证明报告本身未被伪造（自报属性），不证明接入方运行时行为合规，也不判「必须全员绿」——健康度由 collect_reports.py --strict 在周检里判。 |
 | V20 | 门禁分档完备 | `conformance/checks.py` | 只证明每个检查阶段都被分进了某一档、档位词表与 gateProfileFloor 同源且随风险单调不降；不证明档位分得合不合理（R1 该不该跑 fixtures 是判断，不是校验），也不证明有人真的在高风险任务上用 full 档——那要靠回执里的 gateProfile 与门禁结果对齐。 |
+| V21 | 文档条数口径 | `conformance/checks.py` | 只覆盖 DOC_NUMBER_CLAIMS 里登记过的句子：登记之外的数字（散落在正文、CHANGELOG、示例注释里的条数）它看不见；也不判断措辞是否仍然准确，只判断「这条断言还在、且数值等于真相源」——把一句话改写得看不出是断言，就能绕过它。 |
 
 ## 3. 接入方验收清单（祈使句，照着做）
 

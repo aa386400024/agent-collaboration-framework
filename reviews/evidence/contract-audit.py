@@ -1,7 +1,9 @@
 import json, os, re, sys, pathlib
 from jsonschema import Draft202012Validator
 
-ROOT = pathlib.Path(r"D:\work\Project\agent-collaboration-framework")
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # reviews/evidence/<file>.py → 仓根
+# 快照说明：本脚本是某次人工审计的复现件，随真相源演进可能需要小改；它不是门禁，
+# 也不构成「当前合规」的证据——当前状态以 `python conformance/run.py` 的输出为准。
 out = []
 def p(*a):
     line = " ".join(str(x) for x in a)
@@ -53,6 +55,10 @@ probe = {
     "examples/example-protocol-view.json": "urn:agent-collaboration-framework:schema:task-state-index:1.0.0",
 }
 for k, ref in probe.items():
+    if ref not in validators:
+        # 探针引用的是历史 $id：仓库里已升版，探针本身过期。显式报过期，不静默跳过。
+        p(k, "按", ref, "校验 => STALE_PROBE（仓库内无此 $id，探针已过期）")
+        continue
     errs = sorted(validators[ref].iter_errors(docs[k]), key=lambda e: list(e.path))
     p(k, "按", ref, "校验 =>", "PASS" if not errs else f"FAIL({len(errs)})")
     for e in errs[:4]:
@@ -84,10 +90,18 @@ cmp("reviewVerdicts", enums["reviewVerdicts"], si["$defs"]["taskRecord"]["proper
 p("\n--- 3b. 终态集合一致性 ---")
 terminals_doc = ["completed", "failed", "canceled", "rejected"]
 p("docs/state-machine.md §3 终态（人工摘录）:", terminals_doc)
-p("contract-enums.finalStatuses      :", enums["finalStatuses"])
-p("=> 缺口:", [x for x in terminals_doc if x not in enums["finalStatuses"]])
+p("contract-enums.terminalStatuses   :", enums["terminalStatuses"])  # v2.4 起 finalStatuses 更名为 terminalStatuses
+p("=> 缺口:", [x for x in terminals_doc if x not in enums["terminalStatuses"]])
 
 p("\n--- 3c. 角色枚举三处镜像 ---")
+if "enum" not in ts.get("properties", {}).get("agentRole", {}):
+    # 本脚本是 2026-11 的审计快照，写死了当时的 schema 形状（agentRole 内联 enum）。
+    # 真相源演进后它跑不完，这是预期行为——快照不该为了"还能跑"而改写判据。
+    out.append("\n[快照到期] agentRole 已从内联 enum 改为 $defs 引用，本脚本固定于旧形状，到此为止。")
+    out.append("它不是门禁：当前合规状态以 `python conformance/run.py` 与 `run_adapter` 的输出为准。")
+    pathlib.Path(sys.argv[1]).write_text("\n".join(out), encoding="utf-8")
+    print("\n".join(out))
+    raise SystemExit(2)
 cmp("role(task-sheet agentRole)", ts["properties"]["agentRole"]["enum"], ts["properties"]["agentRole"]["enum"], "task-sheet")
 cmp("role(tool-contract)", ts["properties"]["agentRole"]["enum"], tc["$defs"]["role"]["enum"], "tool-contract/$defs/role")
 cmp("role(agent-card)", ts["properties"]["agentRole"]["enum"], ac["$defs"]["role"]["enum"], "agent-card/$defs/role")

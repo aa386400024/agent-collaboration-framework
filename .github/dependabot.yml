@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # Actions 用版本 tag（@v4 / @v5）是浮动引用：上游被改写就等于本仓被改写。
+  # 固定到 40 位 SHA 需要在联网环境逐条核实（凭记忆写 SHA 比不写更坏），
+  # 所以当前用 dependabot 承接：升级以 PR 形式出现，评审时能看到 diff 再决定。
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+
+  # python 依赖声明的是兼容区间而不是钉死补丁号（见 requirements.txt 的说明）。
+  # dependabot 只在区间被顶破时才有意义，因此按周检查、限制同时打开的 PR 数。
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"

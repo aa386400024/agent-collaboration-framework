@@ -24,7 +24,7 @@
 1. `schemas/versions.json` —— 三轴版本（framework / enums / contracts）与兼容区间
 2. `schemas/contract-enums.json` —— 枚举、状态迁移表、标识模式的唯一真相源
 3. `schemas/invariants.yaml` —— 32 条不变量的规范目录（每条带实现指针与反例）
-4. `conformance/guard-registry.json` —— 护栏编号（V1–V20）与每条护栏「拦不住什么」
+4. `conformance/guard-registry.json` —— 护栏编号（V1–V21）与每条护栏「拦不住什么」
 5. `CONFORMANCE.md` —— 条款 → 执行点 → 反例的映射表（**生成物**，用于核对，不作真相源）
 6. `compliance/registry.json` —— 台账准入清单（哪些仓的回传被承认）；`compliance/ledger.json` 与 `DASHBOARD.md` 是它的派生视图，只用于看状态
 7. `docs/` 正文 —— 语义解释与取舍理由

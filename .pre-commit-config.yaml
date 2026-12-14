@@ -1,0 +1,29 @@
+# 本地提交前的"最便宜的那一层"。
+#
+# 刻意不把 full 档放进 pre-commit：全量闸门要几十秒，放进提交钩子只会让人用 --no-verify 绕过。
+# 这里的定位是"别把明显坏掉的东西提交上去"，完整证据仍由 CI 与发版前的 full 档产出。
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+        exclude: ^llms(-full)?\.txt$      # 生成物由 gen_docs.py 负责，不在这里改
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: no-commit-to-branch
+        args: [--branch, main]            # 改动走分支 + PR，不直推 main
+
+  - repo: local
+    hooks:
+      - id: acf-fast
+        name: ACF 快档闸门（文档/注释改动的下限）
+        entry: python conformance/run.py --profile fast
+        language: system
+        pass_filenames: false
+        files: \.(py|json|ya?ml|md|txt)$

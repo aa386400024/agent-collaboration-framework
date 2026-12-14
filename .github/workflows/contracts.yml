@@ -18,8 +18,12 @@ permissions:
 
 jobs:
   conformance:
-    name: 契约与不变量闸门
+    name: 契约与不变量闸门（py${{ matrix.python }}）
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false          # 一个版本红了不要掩盖另一个版本的结果
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
     # 没有超时，挂死的作业会默认占满 runner 6 小时；没有并发组，连推同一分支会并发跑多份全量。
     timeout-minutes: 15
     concurrency:
@@ -32,10 +36,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false   # 门禁不需要写凭据，检出后顺手把 token 从 .git/config 里摘掉
 
-      - name: 安装 python
+      - name: 安装 python（按支持区间矩阵）
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
           cache: "pip"
 
       - name: 安装校验依赖（与本地同一份钉版本清单）
