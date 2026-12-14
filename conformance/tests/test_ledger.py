@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from conformance import ledger as L
@@ -81,7 +81,7 @@ class LedgerTest(unittest.TestCase):
     # ---------------------------------------------------------------- 状态口径
 
     def test_empty_inbox_is_missing_not_green(self):
-        built = self.build(now=datetime(2026, 12, 14, tzinfo=timezone.utc))
+        built = self.build(now=datetime(2026, 12, 14, tzinfo=UTC))
         self.assertEqual(built["totals"]["missing"], 1)
         self.assertEqual(built["totals"]["green"], 0)
         self.assertEqual(built["asOf"], "2026-12-14T00:00:00+00:00")
@@ -104,7 +104,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_stale_needs_strict_to_fail(self):
         self.drop("r.json", report(generated_at="2026-12-01T00:00:00+00:00"))
-        built = self.build(now=datetime(2026, 12, 14, tzinfo=timezone.utc))
+        built = self.build(now=datetime(2026, 12, 14, tzinfo=UTC))
         self.assertEqual(built["repos"][0]["status"], "stale")
         self.assertEqual(L.exit_code(built), 0)
         self.assertEqual(L.exit_code(built, strict=True), 1)
@@ -138,9 +138,9 @@ class LedgerTest(unittest.TestCase):
 
     def test_future_clock_does_not_shift_staleness(self):
         """报告时间在未来时，龄期为负——只影响显示，不应把状态判成陈旧。"""
-        future = (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat(timespec="seconds")
+        future = (datetime.now(UTC) + timedelta(hours=5)).isoformat(timespec="seconds")
         self.drop("future.json", report(generated_at=future))
-        built = self.build(now=datetime.now(timezone.utc))
+        built = self.build(now=datetime.now(UTC))
         self.assertEqual(built["repos"][0]["status"], "green")
         self.assertLess(built["repos"][0]["lastReport"]["ageHours"], 0)
 
@@ -195,7 +195,7 @@ class DashboardTest(unittest.TestCase):
         built = L.collect(
             inbox=Path(tempfile.mkdtemp()),
             registry=registry(),
-            now=datetime(2026, 12, 14, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 14, tzinfo=UTC),
         )
         text = L.render_dashboard(built)
         self.assertIn("勿手改", text)
@@ -206,7 +206,7 @@ class DashboardTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             inbox = Path(tmp)
             (inbox / "bad.json").write_text("{not json", encoding="utf-8")
-            built = L.collect(inbox=inbox, registry=registry(), now=datetime(2026, 12, 14, tzinfo=timezone.utc))
+            built = L.collect(inbox=inbox, registry=registry(), now=datetime(2026, 12, 14, tzinfo=UTC))
             text = L.render_dashboard(built)
             self.assertIn("被拒报告", text)
             self.assertIn("bad.json", text)

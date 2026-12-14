@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +58,7 @@ def _parse_dt(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def validate_report(data: Any) -> list[str]:
@@ -188,7 +188,7 @@ def collect(
     for key in sorted(set(entries) | set(by_repo)):
         entry = entries.get(key)
         items = by_repo.get(key, [])
-        items.sort(key=lambda it: (_parse_dt(it["data"]["generatedAt"]) or datetime.min.replace(tzinfo=timezone.utc), it["data"]["provenance"]["commit"]))
+        items.sort(key=lambda it: (_parse_dt(it["data"]["generatedAt"]) or datetime.min.replace(tzinfo=UTC), it["data"]["provenance"]["commit"]))
         latest = items[-1]["data"] if items else None
         cadence = _entry_cadence(registry, entry) if entry else horizon
         row: dict[str, Any] = {

@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from conformance import checks, state_projection  # noqa: E402
-from conformance.acf_core import ROOT as ACF_ROOT, Facts, Registry, load_journal  # noqa: E402
+from conformance.acf_core import ROOT as ACF_ROOT  # noqa: E402
+from conformance.acf_core import Facts, Registry, load_journal  # noqa: E402
 from conformance.adapter import run_adapter  # noqa: E402
 
 
@@ -82,7 +83,7 @@ class TestEnumMirrors(RegistryCase):
 
     def test_mirror_paths_are_real(self) -> None:
         missing: list[str] = []
-        for key, targets in checks.MIRRORS:
+        for _key, targets in checks.MIRRORS:
             for contract, path in targets:
                 value = checks._get(self.registry.schemas[contract], path)
                 if value is None:
@@ -839,7 +840,7 @@ class TestCounterexampleAttribution(RegistryCase):
     """
 
     def test_invariant_codes_disappear_without_invariants(self) -> None:
-        from conformance.acf_core import FIXTURE_SCHEMA_BY_DIR, facts_from_dir
+        from conformance.acf_core import facts_from_dir
 
         expected = json.loads((ROOT / "conformance/expected.json").read_text(encoding="utf-8"))["fixtures"]
         fixtures = ROOT / "conformance/fixtures"

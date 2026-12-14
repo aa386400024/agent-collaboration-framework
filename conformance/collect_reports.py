@@ -17,9 +17,8 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 FRAMEWORK_ROOT = Path(__file__).resolve().parents[1]
@@ -47,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.now:
         now = datetime.fromisoformat(args.now.replace("Z", "+00:00"))
         if now.tzinfo is None:
-            now = now.replace(tzinfo=timezone.utc)
+            now = now.replace(tzinfo=UTC)
     built = L.collect(inbox=Path(args.inbox), registry=registry, now=now, max_age_hours=args.max_age_hours)
 
     if args.check:

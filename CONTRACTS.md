@@ -97,12 +97,14 @@
 
 顺序固定为：**先写反例 → 再写判定 → 最后改文档**。任何一环缺失都视为未落地：
 
-1. `conformance/fixtures/invalid/<族>/` 加一个反例，并在 `conformance/expected.json` 登记 `codes` 与 `why`；
+1. **按护栏类型选证据载体**（这一步选错，后面的功夫全是白做）：
+   - **对象级护栏**（V1 至 V9、V14、V16：校验「一份契约实例对不对」）→ `conformance/fixtures/invalid/<族>/` 加一个反例，并在 `conformance/expected.json` 登记 `codes` 与 `why`；
+   - **仓库级护栏**（V10、V11、V12、V17–V21：校验「这个仓自身自洽」）→ 以 `conformance/tests/` 的单测为落地证据。它们没有「一份坏契约」可造：反例是网关的坏输入，而仓库级护栏的输入是整仓，造一个「坏仓库」去当 fixture 只会把反例集变成第二套测试框架。
 2. `schemas/invariants.yaml` 登记不变量，`conformance/checks.py` 写求值，`run.py` 的「不变量落地覆盖」必须 N/N（目录条数 = 实现条数 = 覆盖条数）；
 3. 新增护栏编号先登记 `conformance/guard-registry.json`，再写实现，最后同步 `docs/tools.md` §8 与 `conformance/README.md` 的编号表——V17 会逐值比对这四处，顺序颠倒当场失败；
 4. 判据本身容易被重构改坏时（条件分支、路径解析、排序、CLI 参数），在 `conformance/tests/` 补一条单测。
 
-**为什么反例优先**：反例是唯一能证明"这条护栏真的在拦"的东西。先写判定再补反例，很容易写出一个永远为真的判定——它和"没有护栏"在效果上没有区别，但看起来是绿的。`TestCounterexampleAttribution` 会在摘掉不变量求值后逐个核对反例是否随之失效，专门抓这种"绿得不明不白"。
+**为什么反例优先（以及仓库级为什么改用单测）**：反例是唯一能证明"这条护栏真的在拦"的东西——它是一份**看起来合法、实际违约**的输入，护栏没响就是它失效。仓库级护栏的对应物是「故意把仓改成不自洽」的测试：`TestDocNumberGuard` 注入一个错数字、`test_mutation` 挖掉一条判定，断言闸门必须随之变红。两者证明的是同一件事，只是「坏输入」的形状不同。先写判定再补反例，很容易写出一个永远为真的判定——它和"没有护栏"在效果上没有区别，但看起来是绿的。`TestCounterexampleAttribution` 会在摘掉不变量求值后逐个核对反例是否随之失效，专门抓这种"绿得不明不白"。
 
 ### 3.4 改不变量
 
@@ -117,7 +119,7 @@
 
 - 契约与 schema 的改动必须由契约责任人评审（见 `CODEOWNERS`）；
 - 校验器改动必须同时改文档中的 V 编号说明（`docs/tools.md` §8），否则视为未落地；
-- 准入标准只有一条：`python conformance/run.py --changelog-base origin/main` 全绿（或本地提交前用 `--changelog-gate`）+ 反例确实触发预期错误码。
+- 准入标准只有一条：`python conformance/run.py --changelog-base origin/<base>`（本地 `HEAD~1`）全绿（或本地提交前用 `--changelog-gate`）+ 反例确实触发预期错误码。
 
 ---
 

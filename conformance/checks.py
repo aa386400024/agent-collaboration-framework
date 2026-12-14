@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from . import state_projection
 from .acf_core import (
@@ -51,7 +53,7 @@ class Report:
         self.code_counts[code] = self.code_counts.get(code, 0) + 1
         self.failures.append((code, message))
 
-    def absorb(self, other: "Report") -> None:
+    def absorb(self, other: Report) -> None:
         """把子报告的计数与失败并入本报告（分段统计不丢）。"""
         self.checks += other.checks
         for code, count in other.code_counts.items():
@@ -392,10 +394,16 @@ LINK_RE = re.compile(r"\]\((?!http|https|mailto|#)([^)\s]+)")
 
 
 def check_links(reg: Registry, rep: Report) -> None:
-    for path in sorted(ROOT.rglob("*.md")):
-        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+    # 扫描集与 V5 同源：仓库认得的 .md 文件。两套扫描集会出现「同一份文件，一条查一条不查」——
+    # 接入方在仓里放一个被 .gitignore 排除的草稿，V4 会因它的断链报红，V5 却看不见它。
+    # 解码失败不在这里判：交给 V5（编码一致性）给出可读结论，别让检查器自己抛异常变成 V0。
+    for path in _scannable_text_files():
+        if path.suffix.lower() != ".md":
             continue
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
         for raw in LINK_RE.findall(text):
             target = raw.split("#")[0].strip()
             if not target or target.startswith("<"):
@@ -543,6 +551,24 @@ def check_versions(reg: Registry, rep: Report) -> None:
     compat = versions.get("compatibility", [])
     rep.check("V12", len(compat) >= 1 and all({"range", "meaning"} <= set(item) for item in compat), "versions.json 的 compatibility 每条必须含 range 与 meaning")
 
+    # 2. README 目录树里逐个标注的契约版本号必须等于真相源。
+    # 只校验 versions.json ↔ schema $id 是不够的：读者看的是 README 的目录树，
+    # 那里把 task-sheet 写成 1.3.0（真值 1.4.1）时，没有任何一道闸门会响。
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    labelled = re.findall(r"^\s*[│├└─\s]*([a-z0-9-]+\.schema\.json)\s*#\s*([0-9]+\.[0-9]+\.[0-9]+)", readme, flags=re.M)
+    rep.check("V12", bool(labelled), "README 目录树里没有识别到任何「<schema>.json # x.y.z」标注：标注格式被改形或删掉了")
+    for filename, label in labelled:
+        stem = filename[: -len(".schema.json")]
+        entry = declared.get(stem)
+        if not entry:
+            rep.check("V12", False, f"README 目录树标注了 {filename}，但 versions.json 里没有这份契约")
+            continue
+        rep.check(
+            "V12",
+            label == entry.get("version"),
+            f"README 目录树把 {filename} 标为 {label}，真相源是 {entry.get('version')}",
+        )
+
 
 # ---------------------------------------------------------------- CHANGELOG 闸门
 
@@ -554,6 +580,14 @@ def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None 
       - 默认：读工作区 `git status --porcelain`（本地提交前用）；工作区干净时**判失败**——
         干净 checkout 下这个集合必然为空，「无违规」会退化成恒真，护栏变成绿灯装饰。
       - base：读 `git diff --name-only <base>...HEAD`（CI 里对基线比对）
+
+    base 模式下必须区分三种情形，否则两种完全不同的失败会被合成一个：
+      1. 有改动 → 正常判定；
+      2. **基线解析出来就是 HEAD** → 判「基线无效」：此时 diff 恒空，闸门等于没跑。
+         这不是「无法判定」，而是「传错了基线」，处置方式是把基线换成 `HEAD~1` 或
+         `${{ github.event.before }}`——错误信息必须说这一句，否则排查会绕到别处去；
+      3. **真的零改动提交**（基线是 HEAD 的祖先且中间无改动）→ 通过：没有变更就不需要 CHANGELOG。
+         第 2 种与第 3 种在 diff 输出上完全一样，只能靠 `rev-parse` 比较基线与 HEAD 来分辨。
     """
     if not enabled:
         return
@@ -566,6 +600,27 @@ def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None 
             rep.fail("V11", f"git diff 基线 {base} 不可用：{proc.stderr.strip()}")
             return
         changed = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+        if not changed:
+            head = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8"
+            )
+            base_rev = subprocess.run(
+                ["git", "rev-parse", "--verify", f"{base}^{{commit}}"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            if head.returncode == 0 and base_rev.returncode == 0 and head.stdout.strip() == base_rev.stdout.strip():
+                rep.fail(
+                    "V11",
+                    f"基线无效：{base} 就是 HEAD（{head.stdout.strip()[:7]}），diff 恒为空，闸门等于没跑。"
+                    "请换一个确实早于本次改动的基线：CI 用 ${{ github.event.before }}，本地用 HEAD~1",
+                )
+                return
+            # 基线是 HEAD 的祖先且中间无改动：真的没有变更要同步，判通过并说明原因
+            rep.check("V11", True, f"{base} 与 HEAD 之间没有改动，无需 CHANGELOG 条目")
+            return
     else:
         cmd = ["git", "status", "--porcelain"]
         proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
@@ -656,7 +711,6 @@ def neutrality_scan(path: Path, rules: dict[str, Any]) -> list[tuple[str, str]]:
         match = re.search(rule["pattern"], text, flags=re.M)
         if not match:
             continue
-        line = text.count("\n", 0, match.start()) + 1
         out.append((rule["id"], f"命中「{rule.get('name') or rule['id']}」：{match.group(0)!r}"))
     return out
 
@@ -685,7 +739,7 @@ def check_neutrality(reg: Registry, rep: Report) -> None:
             if not hits:
                 rep.check("V16", True, f"{rel(path)} 无项目特定取值")
                 continue
-            for rule_id, message in hits:
+            for _rule_id, message in hits:
                 rep.fail("V16", f"{rel(path)} {message}")
 
 
@@ -719,7 +773,7 @@ def check_doc_numbers(reg: Registry, rep: Report) -> None:
         for found in matches:
             groups = found if isinstance(found, tuple) else (found,)
             keys = [claim.key] + [claim.second_key or claim.key] * (len(groups) - 1)
-            for raw, key in zip(groups, keys):
+            for raw, key in zip(groups, keys, strict=True):
                 actual = doc_number(key)
                 rep.check(
                     "V21",
@@ -760,6 +814,9 @@ def doc_number(key: str) -> int:
         return len(load_json(ROOT / "schemas/versions.json").get("contracts", {}))
     if key == "docs_pages":
         return _count_docs_pages()
+    if key == "quickstart_checks":
+        text = (ROOT / "QUICKSTART.md").read_text(encoding="utf-8")
+        return len(re.findall(r"^\s*- \[ \]", text, flags=re.M))
     if key == "approval_nodes":
         return len(load_json(ROOT / "schemas/contract-enums.json").get("approvalNodes", []))
     raise KeyError(f"未定义的文档数字口径：{key}")
@@ -773,6 +830,7 @@ DOC_NUMBER_CLAIMS: list[DocNumberClaim] = [
     DocNumberClaim("README.md", re.compile(r"规范正文（(\d+) 篇 \+ RFC）"), "docs_pages", "docs/*.md", "规范正文档数"),
     DocNumberClaim("conformance/README.md", re.compile(r"expected\.json` \| (\d+) 个反例"), "fixtures_invalid", "conformance/expected.json", "反例条数"),
     DocNumberClaim("GLOSSARY.md", re.compile(r"(\d+) 个必须人批的时刻"), "approval_nodes", "schemas/contract-enums.json:approvalNodes", "审批节点个数"),
+    DocNumberClaim("QUICKSTART.md", re.compile(r"^## 7\. (\d+) 项自查", re.M), "quickstart_checks", "QUICKSTART.md §7 勾选项", "交付前自查项数"),
     DocNumberClaim("README.md", re.compile(r"^\s*(\d+) 类机读护栏（V1–V(\d+)", re.M), "guards", "conformance/guard-registry.json", "护栏条数与末位编号", "guards"),
     DocNumberClaim("README.md", re.compile(r"有（(\d+) 份契约 schema"), "contracts", "schemas/versions.json:contracts", "契约份数"),
 ]
@@ -923,7 +981,7 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
 
         # INV-09 依赖无环
         graph = {t.get("taskId"): list(t.get("dependsOn") or []) for t in index.get("tasks", [])}
-        for tid, deps in graph.items():
+        for tid in graph:
             if _reaches(graph, tid, tid):
                 out.append(("INV-09", f"{tid} 的 dependsOn 成环"))
 
@@ -1479,11 +1537,10 @@ def _parse_dt(value: str):
 
 def _strip_tz(value):
     """把时间统一成 naive UTC，用于跨时区比较（历史日志里既有 +08:00 也有 Z）。"""
-    from datetime import timezone
 
     if getattr(value, "tzinfo", None) is None:
         return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(UTC).replace(tzinfo=None)
 
 
 def _is_backwards(earlier: str, later: str) -> bool:

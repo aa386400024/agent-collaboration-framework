@@ -348,7 +348,7 @@ def render_llms_index() -> str:
     out.append("# 框架仓自身全量闸门（PASS 才算改动合法）")
     out.append("python conformance/run.py")
     out.append("python conformance/run.py --changelog-gate          # 本地提交前：改动是否带 CHANGELOG（读工作区）")
-    out.append("python conformance/run.py --changelog-base origin/main  # CI：与基线比对改动集（干净 checkout 必须用这个）")
+    out.append("python conformance/run.py --changelog-base origin/<base>  # CI：与基线比对改动集（本地复现用 HEAD~1；基线==HEAD 判「基线无效」）")
     out.append("python conformance/run.py --report-json acf.json     # 机读报告（CI 归档 / 回传同一形状）")
     out.append("")
     out.append("# 单测（判据回归）")

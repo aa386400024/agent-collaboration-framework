@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from conformance import checks  # noqa: E402
-from conformance.acf_core import Registry, load_json  # noqa: E402
 from conformance import run as runner  # noqa: E402
+from conformance.acf_core import Registry, load_json  # noqa: E402
 
 EXPECTED = ROOT / "conformance/expected.json"
 
@@ -73,8 +73,10 @@ class TestMutation(unittest.TestCase):
             self.assertTrue(targets, f"{invariant_id} 没有登记任何反例，无法做变异")
             original = checks.invariants
 
-            def drop(reg, facts, _skip=invariant_id):
-                return [(code, message) for code, message in original(reg, facts) if code != _skip]
+            # 默认参数把循环变量绑进闭包：否则 patch 生效期间 invariant_id 已推进到下一轮，
+            # 「挖掉哪一条」与「断言哪一条」会错位——测试仍然绿，但测的不是同一件事。
+            def drop(reg, facts, _skip=invariant_id, _original=original):
+                return [(code, message) for code, message in _original(reg, facts) if code != _skip]
 
             with mock.patch.object(checks, "invariants", drop):
                 problems = run_fixtures()

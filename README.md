@@ -112,13 +112,13 @@ agent-collaboration-framework/
 │   └── rfc/
 │       └── RFC-0001-event-sourced-state.md  # 为什么改用事件溯源
 ├── schemas/                   # JSON Schema（Draft 2020-12）与真相源
-│   ├── task-sheet.schema.json          # 1.3.0 任务单（frontmatter 即实例）
+│   ├── task-sheet.schema.json          # 1.4.1 任务单（frontmatter 即实例）
 │   ├── task-state-index.schema.json    # 1.3.0 状态索引（日志的投影）
 │   ├── executor-session.schema.json    # 1.0.0 执行器会话心跳
 │   ├── state-event.schema.json         # 1.1.0 状态事件（唯一写面）
 │   ├── receipt.schema.json             # 1.1.0 机读回执（含 modelIdentityRef）
 │   ├── escalation.schema.json          # 1.0.0 升级消息
-│   ├── approval.schema.json            # 1.1.0 审批记录（含 final-review 终审）
+│   ├── approval.schema.json            # 1.2.0 审批记录（含 final-review 终审）
 │   ├── delivery-package.schema.json    # 1.1.0 夜间交付包
 │   ├── tool-contract.schema.json       # 1.1.0 工具声明（8 类）
 │   ├── tool-audit-event.schema.json    # 1.0.0 工具调用审计事件
@@ -202,7 +202,7 @@ python conformance/run.py --profile standard  # 中风险档（R1：普通实现
 python conformance/run.py --with-adapter      # 追加适配层校验：A 码纳入同一份计数与退出码
 python conformance/run.py --verbose  # 打印每一项，含通过项
 python conformance/run.py --changelog-gate  # 本地提交前：读工作区改动，改规范面必须同带 CHANGELOG
-python conformance/run.py --changelog-base origin/main  # CI 用：与基线比对改动集（干净 checkout 下 --changelog-gate 会判「无法判定」）
+python conformance/run.py --changelog-base origin/<base>  # CI 用：与基线比对改动集（本地复现用 HEAD~1；基线==HEAD 会被判「基线无效」）
 python conformance/run.py --report-json out.json      # 结构化结果：CI 归档 / 趋势对比 / 回传（含 profile 与 skippedStages）
 python -m unittest discover -s conformance/tests -v  # 校验器单测
 python conformance/gen_docs.py       # 改完真相源后重生成入口件（不改就漂移，V18 会拦）
@@ -216,7 +216,7 @@ python conformance/collect_reports.py --strict  # 周检：陈旧 / 缺报 / 非
 
 分档只决定**跑哪些阶段**，不改变判定强度：每一档内部都是全量判定、失败即阻断，跳过的阶段在输出与报告里显式标注 `SKIP` 与 `skippedStages`——「没跑」必须看得见，不能等于「通过了」。档位表在 `conformance/tiers.json`，完备性由 V20 守着。
 
-依赖只有 python（支持区间 `>=3.11, <3.14`，CI 跑 3.11/3.12/3.13 矩阵）与 `jsonschema`、`pyyaml`，区间写在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。**区间不钉补丁号**：钉死补丁会在本地与 CI 之间制造假红（某个补丁没有新 python 的预编译包时，装不上的是环境，不是契约）。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
+依赖只有 python（支持区间 `>=3.11, <3.14`，CI 跑 3.11/3.12/3.13 矩阵）与 `jsonschema`、`pyyaml`，区间写在 `requirements.txt`：`pip install -r requirements.txt` 装得上的是**区间内最新**的一组版本，不是某一次的历史版本——所以「装完就复现同一组数字」只在同一份锁文件下成立：CI 每次运行都把实际装到的版本归档为 `deps.lock.txt`（artifact，随 run 保留），要复现某次结论就按那份锁文件装。**区间不钉补丁号**：钉死补丁会在本地与 CI 之间制造假红（某个补丁没有新 python 的预编译包时，装不上的是环境，不是契约）。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
 
 ### 4.2 接入一个项目
 

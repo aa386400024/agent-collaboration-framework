@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"投影失败：{exc}", file=sys.stderr)
         return 2
     if args.stamp:
-        index["projection"]["rebuiltAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        index["projection"]["rebuiltAt"] = datetime.now(UTC).isoformat(timespec="seconds")
     out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(index, ensure_ascii=False, indent=2) + "\n"
     out.write_text(text, encoding="utf-8", newline="\n")

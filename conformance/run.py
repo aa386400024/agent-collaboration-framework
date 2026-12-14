@@ -6,7 +6,7 @@
     python conformance/run.py --profile standard         # 中风险档（R1 普通实现/修复）
     python conformance/run.py --with-adapter             # 追加适配层校验（把 A 码纳入统一计数）
     python conformance/run.py --changelog-gate           # 追加「改动是否更新 CHANGELOG」（读工作区）
-    python conformance/run.py --changelog-base origin/main  # CI：与基线比对改动集
+    python conformance/run.py --changelog-base origin/<base>  # CI：与基线比对改动集（本地 HEAD~1）
     python conformance/run.py --verbose                  # 打印每条失败消息
     python conformance/run.py --report-json out.json     # 结构化结果（CI 归档 / 趋势对比 / 回传）
 
@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -32,7 +32,6 @@ if __package__ in (None, ""):
         FIXTURE_SCHEMA_BY_DIR,
         ROOT,
         SCHEMA_FILES,
-        Facts,
         Registry,
         facts_from_dir,
         fixture_cases,
@@ -47,7 +46,6 @@ else:  # pragma: no cover - 作为包导入时
         FIXTURE_SCHEMA_BY_DIR,
         ROOT,
         SCHEMA_FILES,
-        Facts,
         Registry,
         facts_from_dir,
         fixture_cases,
@@ -157,7 +155,7 @@ def _run_fixtures(registry: Registry, verbose: bool) -> tuple[int, checks.Report
             local.fail(code, message)
         # 反例目录也走中性占位判定：坏样本可以脏，但"脏"必须是它登记的那一个维度
         for path in files:
-            for rule_id, message in checks.neutrality_scan(path, neutrality_rules):
+            for _rule_id, message in checks.neutrality_scan(path, neutrality_rules):
                 local.fail("V16", f"{rel(path)} {message}")
 
         is_invalid = "invalid" in root.parts
@@ -236,7 +234,7 @@ def _build_report(
     return {
         "tool": "acf-conformance",
         "reportVersion": "1.1.0",
-        "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generatedAt": datetime.now(UTC).isoformat(timespec="seconds"),
         "frameworkVersion": (versions.get("framework") or {}).get("version"),
         "enumsVersion": (versions.get("enums") or {}).get("version"),
         "contracts": len(SCHEMA_FILES),
@@ -272,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=tiers.profiles(), default="full", help="门禁档位：fast / standard / full（默认 full；只决定跑哪些阶段，不改变判定强度）")
     parser.add_argument("--with-adapter", action="store_true", help="追加适配层校验：把 run_adapter 的 A 码纳入本次统一计数（归 full 档）")
     parser.add_argument("--changelog-gate", action="store_true", help="启用 CHANGELOG 同步闸门（本地/CI 均可用）")
-    parser.add_argument("--changelog-base", default=None, metavar="REF", help="CI 用：与该基线比对改动集（如 origin/main），避免干净 checkout 下恒真")
+    parser.add_argument("--changelog-base", default=None, metavar="REF", help="CI 用：与该基线比对改动集（如 origin/main 或 HEAD~1）；基线等于 HEAD 会判「基线无效」——diff 恒空不等于没有改动")
     parser.add_argument("--fixtures-only", action="store_true", help="只跑 fixtures")
     parser.add_argument("--report-json", default=None, metavar="PATH", help="把结构化结果写到该路径（支持仓外绝对路径）")
     args = parser.parse_args(argv)

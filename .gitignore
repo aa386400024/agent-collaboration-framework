@@ -8,6 +8,10 @@ acf.json
 acf-report.json
 acf-report.*
 *.report.json
+# 取证脚本的输出：同样是「某一次运行的快照」，重跑会覆盖，不该进版本库。
+# 脚本已改成默认按 LF 写，但历史文件与手动指定路径仍可能带 CRLF，一并挡掉。
+reviews/evidence/*.txt
+deps.lock.txt
 
 # 环境与编辑器
 .venv/

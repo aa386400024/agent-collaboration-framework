@@ -116,7 +116,7 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root . --level m
 python conformance/gen_docs.py            # 改了真相源就先重生成入口件，否则 V18 失败
 python conformance/collect_reports.py     # 动了收件箱或准入清单就重算台账，否则 V19 失败
 python conformance/run.py --changelog-gate     # 工作区有未提交改动时用这个
-python conformance/run.py --changelog-base origin/main  # 已经提交了，就与基线比
+python conformance/run.py --changelog-base HEAD~1  # 已经提交了，就与上一个提交比（基线别用 HEAD：diff 恒空会判「基线无效」）
 ```
 
 干净 checkout（CI、或你刚提交完）下 `--changelog-gate` 读到的是空改动集，V11 会直接判「无法判定」而不是放行——恒真的护栏不是护栏。
@@ -125,7 +125,7 @@ python conformance/run.py --changelog-base origin/main  # 已经提交了，就�
 
 ---
 
-## 7. 十项自查（交付前逐条打勾）
+## 7. 13 项自查（交付前逐条打勾）
 
 - [ ] 任务单 `frontmatter` 字段齐全，`successCriteria` 至少一条；
 - [ ] `createdAt` 是带时区的 `date-time`；

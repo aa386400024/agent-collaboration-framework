@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.7.0 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 48 条
+> 版本：framework 2.7.1 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 48 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -46,7 +46,7 @@
 # 框架仓自身全量闸门（PASS 才算改动合法）
 python conformance/run.py
 python conformance/run.py --changelog-gate          # 本地提交前：改动是否带 CHANGELOG（读工作区）
-python conformance/run.py --changelog-base origin/main  # CI：与基线比对改动集（干净 checkout 必须用这个）
+python conformance/run.py --changelog-base origin/<base>  # CI：与基线比对改动集（本地复现用 HEAD~1；基线==HEAD 判「基线无效」）
 python conformance/run.py --report-json acf.json     # 机读报告（CI 归档 / 回传同一形状）
 
 # 单测（判据回归）

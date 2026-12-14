@@ -1,4 +1,4 @@
-import json, re, pathlib
+import json, re, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # reviews/evidence/<file>.py → 仓根
 out = []
@@ -79,5 +79,9 @@ for g, fs in groups.items():
     mentioned = sum(1 for f in fs if f in acc_sec)
     p(f"  {g}: 字段 {len(fs)} 个，在 acceptance §2 出现 {mentioned} 个")
 
-pathlib.Path(r"C:\Users\Admin\AppData\Local\Doubao\User Data\Default\.doubao\agent_mode\workspace\.sessions\38454151796718850\agents\m_0cweONI4z1N\audit2-result.txt").write_text("\n".join(out), encoding="utf-8")
+# 输出落在证据目录里，默认值不指向任何一台机器的会话路径——写死本机绝对路径的脚本，
+# 换个人跑就静默写到不存在的目录（或别人的会话目录），取证结果随之消失。
+_out_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "reviews" / "evidence" / "template-schema-drift.txt"
+_out_path.parent.mkdir(parents=True, exist_ok=True)
+_out_path.write_text("\n".join(out), encoding="utf-8", newline="\n")
 print("\n".join(out))

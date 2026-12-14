@@ -26,10 +26,11 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 FRAMEWORK_ROOT = Path(__file__).resolve().parents[2]
 if str(FRAMEWORK_ROOT) not in sys.path:  # 作为脚本直跑时补路径
@@ -154,8 +155,8 @@ def parse_dt(value: Any) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 # ---------------------------------------------------------------- 事实装载
@@ -398,7 +399,7 @@ def check_sheets(
         sheet = by_id.get(task.get("taskId"))
         if not sheet:
             continue
-        actual = len(((sheet.get("scope") or {}).get("amendments") or []))
+        actual = len((sheet.get("scope") or {}).get("amendments") or [])
         if task.get("scopeAmendmentCount") != actual:
             report.error(
                 "INV-28",
@@ -840,7 +841,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "tool": "acf-adapter-conformance",
             "reportVersion": "1.2.0",
-            "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "generatedAt": datetime.now(UTC).isoformat(timespec="seconds"),
             "manifest": str(manifest_path),
             "root": str(root),
             "level": args.level,

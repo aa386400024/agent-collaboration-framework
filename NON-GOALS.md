@@ -22,6 +22,7 @@
 | 11 | 文本式交叉引用的链接检查 | `docs/x.md` §3 这类**非超链接**引用 | 全仓引用以文本形式书写，改成超链接会改动每一处引用，收益低于成本 | V4 只覆盖真正的 Markdown 超链接；文本引用的人工复核列入验收清单（`docs/acceptance.md` §2.4） |
 | 12 | 通用层里的「角色分离」机读落点（`roleBindings` + 适配层 A9） | `adapter-manifest` 里声明「验收角色 ≠ 执行角色」并转为可判 | 这一项在 2.7.0 评估后**暂缓**：它要求 `adapter-manifest` 升版（1.1.0 → 1.2.0）、新增适配层子码与反例集，而 2.6.1 刚刚用一次真实接入仓证明了「收紧词表不留迁移窗口」的代价。同一版里既改口径又改词表，接入方会分不清是哪一条把他判红的 | 当前用 `docs/roles.md` 的角色边界 + review 承担；落点排进 2.8.0，与下一次适配层升版一起做 |
 | 13 | 契约身份字段的版本统一（`schemaRef` / `schemaVersion` → `contractRef`） | 一次性把三形态收成一种 | `review-handover` 与 `receipt` 已同时接受 `contractRef`（本版已把样例与模板切过去）；但 `agent-card` 与 `task-state-index` 的 `$id` 内嵌版本号，改字段等于升版，必须配迁移窗口 | 已接受 `contractRef` 的契约按 `contractRef` 写；其余等下一次升版一并迁，`docs/receipt-contract.md` 已声明 `schemaVersion` 弃用 |
+| 14 | 策略锚点的机读落点（`policyAnchors`） | 把「任务单引用的规则锚点」变成可判：锚点指向的规则文件存在、锚点标识在文件里真实出现 | `adapter-manifest` 顶层至今没有 `policyAnchors` 字段，`run_adapter.py` 也不读它——因为 `additionalProperties: true`，写了会被静默接受，**这是「写了不生效」里最坏的一种**：接入方以为自己声明了，闸门什么也没查 | 当前由 `policies[]`（指向策略包文件）+ 策略包自身断言承担；锚点级校验与 `roleBindings` 一起排进 2.8.0 的适配层升版 |
 
 ---
 

@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.7.0**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.7.1**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。
@@ -77,8 +77,8 @@ Core 四篇，接入前必须读：
 
 - **不要把项目特定取值写进通用层。** 目录名、命令、包管理器、业务实体、真实任务标识只允许出现在接入仓的适配层清单里。`examples/`、`templates/`、`docs/`、`schemas/` 属于通用层，由 V16 扫描。
 - **不要自称接好了。** 「Agents can work. They cannot declare success.」——对应本仓 INV-22（门禁不可绕过）与 INV-12（证据无占位）。唯一凭证是 `run_adapter` 的报告。
-- **不要在没写反例的情况下新增条款或护栏。** 顺序是：注册表登记 → 反例 + `expected.json` 登记 → 实现 → 文档表格。反例不触发 = 护栏失效，`run.py` 会判它失效。
-- **不要跳过 CHANGELOG 闸门。** 改了契约面或规范面就必须带 CHANGELOG 条目。本地提交前用 `--changelog-gate`（读工作区）；CI 与已提交的改动用 `--changelog-base <ref>`。**干净 checkout 下 `--changelog-gate` 会判「无法判定」**——这是刻意的：拿不到改动集时放行，等于把护栏改成绿灯装饰。
+- **不要在没写证据的情况下新增条款或护栏。** 顺序是：注册表登记 → 证据 → 实现 → 文档表格。证据按类型选：**对象级**护栏（V1 至 V9、V14、V16）用 `conformance/fixtures/invalid/` 的反例 + `expected.json` 登记；**仓库级**护栏（V10 至 V12、V17 至 V21）用 `conformance/tests/` 的单测——它们校验的是整仓自洽，没有「一份坏契约」可造。反例不触发 = 护栏失效，`run.py` 会判它失效。
+- **不要跳过 CHANGELOG 闸门。** 改了契约面或规范面就必须带 CHANGELOG 条目。本地提交前用 `--changelog-gate`（读工作区）；CI 与已提交的改动用 `--changelog-base <ref>`。**干净 checkout 下 `--changelog-gate` 会判「无法判定」**——这是刻意的：拿不到改动集时放行，等于把护栏改成绿灯装饰。同理，`<ref>` 解析出来就是 HEAD 时判「**基线无效**」而不是通过：diff 恒空与真·零改动在输出上一样，只有 `rev-parse` 能分辨。
 - **不要手改生成物与数字。** 检查项总数、反例条数、单测条数这类数字，以 `run.py --report-json` 的输出为准。
 
 ---

@@ -46,6 +46,22 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
 
+      # lint 从 2.7.1 起真的在 CI 里跑。此前 `.pre-commit-config.yaml` 与 `pyproject.toml`
+      # 都配了 ruff，但 CI 一条不跑：配置存在 ≠ 有人在用，这类「配好了」最容易骗过自己。
+      # 版本钉住范围而不是 latest：ruff 的默认规则集会随 minor 变化，未钉版本会让 lint 结论随时间漂。
+      - name: 静态检查（ruff，配置见 pyproject.toml）
+        run: |
+          python -m pip install "ruff>=0.6,<1"
+          python -m ruff check .
+          # 只跑 check，不跑 format --check：本仓从未整体格式化过，
+          # 把「没跑过格式化」当失败会让第一次上线就红一片，红一片的 lint 等于没有 lint。
+          # 要进 format 闸门，先单独提一次「只做格式化、不改语义」的提交。
+
+      # 归档「这次实际装到了什么版本」：requirements 写的是区间，区间内解释器/依赖漂移
+      # 会让同一份代码在不同日子给出不同数字。要复现某次结论，按这份锁文件装。
+      - name: 归档依赖锁文件（复现某次结论的依据）
+        run: python -m pip freeze > deps.lock.txt
+
       - name: 校验器单测（判据回归）
         run: python -m unittest discover -s conformance/tests -v
 
@@ -74,16 +90,24 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "origin/${{ github.base_ref }}"
 
-      # push 与强推/首推走同一条：基线拿不到就退到 origin/main。
-      # 这里的旧写法是在「无基线」时直接不带闸门跑——那等于给能推 main 的人开了一个后门：
-      # 改契约不留痕，闸门一次都不跑，而 CI 仍然绿。
+      # push 与强推/首推走同一条：事件没给出可用基线时退到 HEAD~1。
+      #
+      # 为什么不能退到 origin/main：push 之后 origin/main 就是 HEAD，`git diff origin/main...HEAD`
+      # 恒为空，V11 会判「基线无效」——把「传错基线」误报成「改动集为空」，排查会绕远路。
+      # 也不能「无基线就不带闸门跑」：那等于给能推 main 的人开后门（改契约不留痕、CI 仍绿）。
+      # 首推（无父提交）退到空树：此时「本次提交引入了全部文件」是事实，要求 CHANGELOG 条目也合理。
       - name: 契约闸门（push：对基线比对改动集，含强推与首推）
         if: github.event_name != 'pull_request'
         run: |
           BASE="${{ github.event.before }}"
-          if [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
-            BASE="$(git rev-parse origin/main 2>/dev/null || echo HEAD~1)"
-            echo "事件未给出可用基线，退化到 $BASE"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+            if git rev-parse --verify --quiet HEAD~1 >/dev/null; then
+              BASE="$(git rev-parse HEAD~1)"
+              echo "事件未给出可用基线（强推/首推/旧提交已被回收），退化到 HEAD~1 = $BASE"
+            else
+              BASE="4b825dc642cb6eb9a060e54bf8d69288fbee4904"   # 空树：首推时与全部文件比对
+              echo "本次是首推（无父提交），基线取空树"
+            fi
           fi
           python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "$BASE"
 
@@ -97,6 +121,7 @@ jobs:
             ${{ runner.temp }}/adapter-report.json
             ${{ runner.temp }}/adapter-report.xml
             ${{ runner.temp }}/adapter-report.html
+            deps.lock.txt
           if-no-files-found: warn
 
       - name: 事件日志重建幂等（独立取证）

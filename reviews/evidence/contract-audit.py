@@ -99,7 +99,6 @@ if "enum" not in ts.get("properties", {}).get("agentRole", {}):
     # 真相源演进后它跑不完，这是预期行为——快照不该为了"还能跑"而改写判据。
     out.append("\n[快照到期] agentRole 已从内联 enum 改为 $defs 引用，本脚本固定于旧形状，到此为止。")
     out.append("它不是门禁：当前合规状态以 `python conformance/run.py` 与 `run_adapter` 的输出为准。")
-    pathlib.Path(sys.argv[1]).write_text("\n".join(out), encoding="utf-8")
     print("\n".join(out))
     raise SystemExit(2)
 cmp("role(task-sheet agentRole)", ts["properties"]["agentRole"]["enum"], ts["properties"]["agentRole"]["enum"], "task-sheet")
@@ -173,9 +172,30 @@ p("BOM 文件:", bom or "无", "| CRLF 文件:", crlf or "无")
 
 # ---------- 6. 通用层零业务耦合（泄漏扫描） ==-
 p("\n=== [6] 零业务耦合泄漏扫描 ===")
-tokens = ["mofang", "心塑", "xinsu", "xin_su", "psyguard", "pnpm", "npm run", "D:\\", "C:\\",
-          "github.com", "localhost", "MCP-", "npm", "yarn", "flutter", "nestjs", "TypeScript",
-          "roleBindings", "projectId"]
+# 接入方标识取单一真相源：conformance/neutrality-rules.json 的 N-01 兜底名单。
+# 这里再抄一份真实接入方名字，等于把「谁是接入方」变成两处维护的事实——改一处漏一处，
+# 而且这份脚本是审计证据，硬编码的人名会让取证脚本本身成为泄漏点。
+_rules = json.loads((ROOT / "conformance" / "neutrality-rules.json").read_text(encoding="utf-8"))
+# N-01 的形态是「字面量之间用 | 分隔」的正则；只取纯字面量分支，含元字符的分支跳过并计数。
+_vendor = []
+_skipped = 0
+for _rule in _rules.get("rules", []):
+    if _rule.get("id") != "N-01":
+        continue
+    for _alt in str(_rule.get("pattern", "")).split("|"):
+        _alt = _alt.strip()
+        if not _alt:
+            continue
+        if not re.search(r"[\\^$*+?()\[\]{}]", _alt):
+            _vendor.append(_alt)
+        else:
+            _skipped += 1
+if _skipped:
+    print(f"!! N-01 有 {_skipped} 个分支含正则元字符，未作为字面量扫描（该分支由 V16 直接评估）")
+if not _vendor:
+    print("!! N-01 兜底名单为空或结构已变，泄漏扫描失去输入（快照到期，需重读 neutrality-rules.json）")
+    raise SystemExit(2)
+tokens = _vendor + ["D:\\", "C:\\", "localhost", "MCP-", "roleBindings", "projectId"]
 hits = {}
 for f in sorted(ROOT.rglob("*")):
     if ".git" in f.parts or not f.is_file() or f.suffix.lower() not in {".md", ".json", ".gitattributes"}:
@@ -208,5 +228,7 @@ for f in sorted(ROOT.glob("docs/*.md")):
     name = "docs/" + f.name
     p(f"{name:38s} README 提及: {readme.count(name)}  全仓入链: {sum(1 for g in mds if name in g.read_text(encoding='utf-8'))}")
 
-pathlib.Path(sys.argv[1]).write_text("\n".join(out), encoding="utf-8")
+_out_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "reviews" / "evidence" / "contract-audit.txt"
+_out_path.parent.mkdir(parents=True, exist_ok=True)
+_out_path.write_text("\n".join(out), encoding="utf-8", newline="\n")
 print("\n".join(out))

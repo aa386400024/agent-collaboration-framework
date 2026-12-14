@@ -133,7 +133,7 @@ class Registry:
     versions: dict[str, Any]
 
     @classmethod
-    def load(cls) -> "Registry":
+    def load(cls) -> Registry:
         schemas: dict[str, dict[str, Any]] = {}
         validators: dict[str, Draft202012Validator] = {}
         by_id: dict[str, str] = {}
@@ -195,7 +195,7 @@ class Facts:
     handovers: list[dict[str, Any]] = field(default_factory=list)
     model_identities: list[dict[str, Any]] = field(default_factory=list)
 
-    def merge(self, other: "Facts") -> "Facts":
+    def merge(self, other: Facts) -> Facts:
         return Facts(
             sheets=self.sheets + other.sheets,
             receipts=self.receipts + other.receipts,
