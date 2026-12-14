@@ -1341,6 +1341,84 @@ def check_entrypoints(reg: Registry, rep: Report) -> None:
         rep.check("V18", flag in source, f"AGENTS.md 提到 {flag}，但 {name} 没有这个开关（文档比代码超前）")
 
 
+# ---------------------------------------------------------------- 合规台账自洽（V19）
+
+COMPLIANCE_LEDGER = ROOT / "compliance/ledger.json"
+COMPLIANCE_DASHBOARD = ROOT / "compliance/DASHBOARD.md"
+COMPLIANCE_REGISTRY = ROOT / "compliance/registry.json"
+
+
+def check_compliance_ledger(reg: Registry, rep: Report) -> None:
+    """V19：跨项目台账与看板必须等于由收件箱重算的结果。
+
+    这一条拦的是**最容易被相信的东西**：看板。它长得像事实，实际是派生视图。
+    手改一行状态、补一个仓、改一个时间，都不会有任何东西报错，但之后所有决策都
+    建立在那行字上。所以这里重算一遍，逐字段比对。
+
+    刻意不判「必须全员绿」：台账记录的是真实状态，红/陈旧是合法状态（要修的是接入方，
+    不是把台账改绿）。健康度由 `collect_reports.py --strict` 在周检里判，判定权留在 CI。
+    """
+    from . import ledger as ledger_mod
+
+    if not COMPLIANCE_REGISTRY.is_file():
+        rep.fail("V19", "缺 compliance/registry.json：回传没有准入清单，任何仓都能往榜里塞数据")
+        return
+    try:
+        registry = ledger_mod.load_registry(COMPLIANCE_REGISTRY)
+    except (OSError, ValueError) as exc:
+        rep.fail("V19", f"接入仓清单不合法：{exc}")
+        return
+
+    if not COMPLIANCE_LEDGER.is_file():
+        rep.fail("V19", "缺 compliance/ledger.json（跑 python conformance/collect_reports.py）")
+        return
+    if not COMPLIANCE_DASHBOARD.is_file():
+        rep.fail("V19", "缺 compliance/DASHBOARD.md（跑 python conformance/collect_reports.py）")
+        return
+
+    try:
+        committed = load_json(COMPLIANCE_LEDGER)
+    except (OSError, ValueError) as exc:
+        rep.fail("V19", f"台账不是合法 JSON：{exc}")
+        return
+
+    try:
+        rebuilt = ledger_mod.recompute(
+            as_of=committed.get("asOf"),
+            max_age_hours=committed.get("maxAgeHours"),
+            inbox=ledger_mod.INBOX_PATH,
+        )
+    except Exception as exc:  # 收集器坏掉要显式失败，不能静默放过
+        rep.fail("V19", f"台账重算失败：{type(exc).__name__}: {exc}")
+        return
+
+    rep.check(
+        "V19",
+        ledger_mod.canonical(committed) == ledger_mod.canonical(rebuilt),
+        "compliance/ledger.json 与收件箱重算结果不一致——勿手改台账，改完报告或清单后重跑 collect_reports.py",
+    )
+
+    actual_dashboard = COMPLIANCE_DASHBOARD.read_text(encoding="utf-8")
+    rep.check(
+        "V19",
+        actual_dashboard == ledger_mod.render_dashboard(rebuilt),
+        "compliance/DASHBOARD.md 与台账渲染结果不一致——看板是派生视图，手改即失真",
+    )
+
+    # 未登记回传必须清零：它可以出现在收件箱里被拒，但不能静默进榜。
+    unknown = [row["repo"] for row in (rebuilt.get("repos") or []) if row.get("status") == "unknown"]
+    rep.check("V19", not unknown, f"存在未登记回传：{unknown}——先登记到 compliance/registry.json，或删除对应报告")
+
+    # 台账必须覆盖清单里的每一个仓（缺报也要有一行，否则「谁没报」这件事会消失）。
+    listed = {str(e["repo"]).lower() for e in registry["entries"]}
+    recorded = {str(row["repo"]).lower() for row in (rebuilt.get("repos") or [])}
+    missing = sorted(listed - recorded)
+    rep.check("V19", not missing, f"清单里的仓没有出现在台账里：{missing}——缺报也必须占一行")
+
+    for row in rebuilt.get("repos") or []:
+        rep.check("V19", True, f"{row['repo']} 状态 {row['status']}")
+
+
 STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("契约 $id 与声明一致", check_schemas),
     ("样例契约校验", check_examples),
@@ -1357,6 +1435,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("通用层中性占位", check_neutrality),
     ("护栏编号自洽", check_guard_registry),
     ("对外入口自洽", check_entrypoints),
+    ("合规台账自洽", check_compliance_ledger),
 ]
 
 

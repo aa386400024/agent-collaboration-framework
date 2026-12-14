@@ -1,0 +1,19 @@
+{
+  "fileKind": "compliance-registry",
+  "schemaVersion": "1.0.0",
+  "description": "跨项目合规台账的准入清单：只有登记在这里的仓，回传的报告才会被计入看板；不在清单里的回传会被标为「未登记」而不静默忽略——静默忽略等于允许有人往榜里灌数据却不用解释自己是谁。新增接入方必须同时写清 role（它在体系里承担什么）与 cadenceHours（多久没回传就算陈旧）。",
+  "defaults": {
+    "cadenceHours": 168,
+    "level": "must",
+    "reason": "一周一次与框架发版节奏一致；更频繁的回传只会制造噪声，更稀疏则无法在问题扩散前发现。"
+  },
+  "entries": [
+    {
+      "repo": "aa386400024/agent-collaboration-framework",
+      "role": "框架自身（种子接入）",
+      "note": "先把自己按接入方标准跑一遍：如果连框架自己都拿不到「绿」，那这套账就只是给别人看的。",
+      "cadenceHours": 168,
+      "level": "must"
+    }
+  ]
+}

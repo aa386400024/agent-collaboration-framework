@@ -24,6 +24,7 @@
 | 意见交接件 | `schemas/review-handover.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 协商轮参与方 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 1.0.0 | JSON | 外部协议适配 |
 | 适配层清单 | `schemas/adapter-manifest.schema.json` | 1.1.0 | JSON | 接入项目、框架升级评估 |
+| 适配层报告 | `schemas/adapter-report.schema.json` | 1.0.0 | JSON | 框架侧台账（`compliance/`）、接入方 CI |
 | 策略包 | `schemas/policy-pack.schema.json` | 1.0.0 | JSON | 适配层（项目级断言） |
 
 契约 `$id` 统一形如 `urn:agent-collaboration-framework:schema:<name>:<version>`；版本号必须与 `schemas/versions.json` 的 `contracts.<name>.version` 一致（V12）。
@@ -44,6 +45,7 @@
 | 运行态（当前状态、领取、依赖） | 状态索引（由事件日志投影） | INV-15 重建一致 |
 | 交付结论 | 回执 | INV-11 / INV-12 / INV-13 / INV-14 |
 | 项目取值（目录、命令、工具、策略锚点） | 适配层声明 | 本仓不得出现（见 `adapters/README.md`） |
+| 跨项目合规状态 | `compliance/registry.json`（准入）+ `compliance/reports/`（证据） | `compliance/ledger.json` 与 `DASHBOARD.md` 为派生视图，V19 校验其等于重算结果 |
 
 > 记忆口诀：**枚举在 enums、版本在 versions、不变量在 yaml、状态在日志、结论在回执、取值在适配层。**
 
@@ -51,12 +53,12 @@
 
 ### Core 与按需（profile）分层
 
-一次吞 12 篇正文，抓错重点的概率不低。所以：**Core 是接入前必读，其余按需**。
+一次吞全部正文，抓错重点的概率不低。所以：**Core 是接入前必读，其余按需**。
 
 | 层 | 内容 | 读它的判据 |
 | --- | --- | --- |
 | **Core** | `task-contract` / `state-machine` / `receipt-contract` / `acceptance` 四篇 + 本文件 | 只要接入就必须读：这四篇定义「做什么、做到哪、凭什么算完」 |
-| 按需 | `human-in-the-loop`（升级 / 审批）、`policy-packs`（项目级断言）、`reliability`（死信 / 重试）、`context-and-memory`（隔离与记忆）、`security-and-policy`（权限与审计）、`autonomous-loop`（自治循环）、`adapter-conformance`（接入时读）、`private-repo-branch-guard`（接入时读） | 用了对应机制才读；没用到的机制不必提前适配 |
+| 按需 | `human-in-the-loop`（升级 / 审批）、`policy-packs`（项目级断言）、`reliability`（死信 / 重试）、`context-and-memory`（隔离与记忆）、`security-and-policy`（权限与审计）、`autonomous-loop`（自治循环）、`adapter-conformance`（接入时读）、`compliance-ledger`（回传与台账，接入后读）、`private-repo-branch-guard`（接入时读） | 用了对应机制才读；没用到的机制不必提前适配 |
 | 查阅 | `tools`（护栏编号表）、`roles`（角色模型）、`evolution`（演进）、`GLOSSARY` | 需要时查，不通读 |
 
 分层不等于「按需的部分可以不遵守」：只要你的接入声明了某项能力（`adapter-manifest.capabilities`），对应规范即转为强制。

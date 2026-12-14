@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:adapter-report:1.0.0",
+  "title": "适配层合规报告（回传契约）",
+  "description": "接入仓在 CI 内执行 run_adapter 产出的机读报告。框架侧只认这份形状：它是跨项目合规看板的唯一输入，也是「这次到底跑没跑、跑在哪个提交上」的唯一凭证。报告可自报，因此本契约能证明的是「某提交上确实有一个形状合法的通过结论」，不能证明该结论未被伪造——所以报告必须由 CI 在仓库内生成并随流水线归档，人工核验项（manualChecks）单列不并入自动结论。",
+  "type": "object",
+  "required": ["tool", "reportVersion", "generatedAt", "level", "provenance", "checks", "blocking", "advisory", "result"],
+  "additionalProperties": true,
+  "properties": {
+    "tool": {
+      "type": "string",
+      "enum": ["acf-adapter-conformance"],
+      "description": "产出方工具标识；换工具即换契约，不得沿用本形状冒充。"
+    },
+    "reportVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "报告自身版本。台账按 major 拒绝不认识的形状，minor/patch 只增字段。"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "报告生成时间，ISO 8601 带时区。台账用它算新鲜度。"
+    },
+    "manifest": {
+      "type": "string",
+      "description": "本次校验使用的适配层清单路径（接入仓内相对路径优先）。"
+    },
+    "root": {
+      "type": "string",
+      "description": "被校验的接入仓根目录。"
+    },
+    "level": {
+      "type": "string",
+      "enum": ["must", "all"],
+      "description": "判级：must 只让 must 级错误阻断；all 全部阻断。台账要求接入仓用 must，与合并门禁口径一致。"
+    },
+    "provenance": {
+      "type": "object",
+      "description": "出生证明：报告属于哪个仓、哪个提交、按哪个框架版本判定。缺这一块的报告无法进台账——否则不同仓、不同版本、不同时间的结论会被混成一句话。",
+      "required": ["repo", "commit", "frameworkVersion"],
+      "additionalProperties": true,
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "description": "owner/name 形式，大小写不敏感比对。"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "被校验的提交 SHA。回溯与去重都靠它。"
+        },
+        "frameworkVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "判定所依据的框架版本。"
+        },
+        "contractRef": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "清单声明的适配层契约版本（可选）。"
+        }
+      }
+    },
+    "checks": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "本次执行的检查项总数。"
+    },
+    "blocking": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "must 级（或 all 档下全部）阻断项数量。"
+    },
+    "advisory": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "should 级建议项数量；不阻断合并，但进台账观察趋势。"
+    },
+    "warnings": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "warn 计数（口径可疑但不构成阻断）。"
+    },
+    "result": {
+      "type": "string",
+      "enum": ["PASS", "FAIL"],
+      "description": "结论。台账只把 PASS 且未过期的仓算绿。"
+    },
+    "exitCode": {
+      "type": "integer",
+      "description": "进程退出码，便于 CI 归档后照样机读。"
+    },
+    "blocking_detail": {
+      "type": "array",
+      "description": "阻断项明细（code + message）。",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": true,
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "advisory_detail": {
+      "type": "array",
+      "description": "建议项明细。",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": true,
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "warnings_detail": {
+      "type": "array",
+      "description": "warn 明细。",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": true,
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "manualChecks": {
+      "type": "array",
+      "description": "需人工核验项（M1–M4）。台账只计数、只展示，绝不把它们算成自动通过。",
+      "items": {
+        "type": "object",
+        "required": ["id", "question"],
+        "additionalProperties": true,
+        "properties": {
+          "id": { "type": "string" },
+          "question": { "type": "string" }
+        }
+      }
+    },
+    "note": {
+      "type": "string",
+      "description": "报告用途的一句话声明（通常是「全自动通过不等于完全合规」）。"
+    }
+  }
+}

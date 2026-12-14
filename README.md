@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 2.3.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + 生成物 + CI
+> 版本 2.4.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + 生成物 + CI
 >
 > **只读一份的话读 `AGENTS.md`**：它是接入 Agent 的唯一入口（真相源优先级、接入步骤、不许做的事）。本文件是给人看的总览。
 > 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
@@ -39,7 +39,7 @@
 
 | 项目 / 标准 | 规范层 | 契约层（机读） | 一致性套件 | 编排运行时 | 与本仓的关系 |
 | --- | --- | --- | --- | --- | --- |
-| **本仓（ACF）** | 有（12 篇 + 28 条不变量） | 有（17 份 schema + 枚举真相源） | 有（`run.py` + `run_adapter` + 反例登记表） | **不做**（`NON-GOALS.md`） | — |
+| **本仓（ACF）** | 有（16 篇 + 28 条不变量） | 有（18 份 schema + 枚举真相源） | 有（`run.py` + `run_adapter` + `collect_reports` + 反例登记表） | **不做**（`NON-GOALS.md`） | — |
 | A2A Protocol / A2A TCK | 有（协议规范） | 有（agent card） | 有（TCK，按 MUST / SHOULD / MAY 分级） | 不做 | 互操作标准；本仓 A 码分级借鉴其 `--level must` 的判级方式 |
 | OpenWOP | 有 | 有（工作流契约） | 有 | 不做 | 其 `llms.txt` / `llms-full.txt` 是「规范即指令」的落法，本仓按同样思路生成入口件 |
 | Agent Orchestra Protocol | 有（8 契约，每条带 honest limit） | 部分 | 有（CONFORMANCE 映射表 + 故障注入 gate） | 部分 | 与本仓最像；本仓的「每条护栏写 limit」与「变异测试」参考其做法 |
@@ -85,7 +85,7 @@ agent-collaboration-framework/
 ├── llms.txt                   # 一页索引：读什么、按什么顺序、哪些话是命令（生成物）
 ├── llms-full.txt              # 规范合订本：各篇章节骨架 + 可判定条款（生成物）
 ├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
-├── docs/                      # 规范正文（12 篇 + RFC）
+├── docs/                      # 规范正文（16 篇 + RFC）
 │   ├── roles.md               # 角色模型、隔离规则与能力声明
 │   ├── task-contract.md       # 任务单字段组、工件模型、单载体原则
 │   ├── state-machine.md       # 状态枚举、迁移表、事件溯源与投影
@@ -95,7 +95,7 @@ agent-collaboration-framework/
 │   ├── context-and-memory.md  # 上下文隔离与记忆分层
 │   ├── security-and-policy.md # 权限、策略与审计链
 │   ├── human-in-the-loop.md   # 人在环模式、升级消息与审批节点
-│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V18 护栏
+│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V19 护栏
 │   ├── autonomous-loop.md     # 环上循环、返修限次、死信、夜间交付包
 │   ├── evolution.md           # 四级演进路线与仓库边界
 │   └── rfc/
@@ -115,6 +115,7 @@ agent-collaboration-framework/
 │   ├── review-handover.schema.json     # 1.1.0 意见交接件
 │   ├── protocol-view.schema.json       # 1.0.0 协议视图
 │   ├── adapter-manifest.schema.json    # 1.1.0 适配层清单（含 conformance.ci 门禁取证）
+│   ├── adapter-report.schema.json      # 1.0.0 适配层报告（回传契约：出生证明 + 结论 + 人工项）
 │   ├── policy-pack.schema.json         # 1.0.0 策略包（可执行项目级断言）
 │   ├── contract-enums.json             # 枚举与标识模式真相源（非 Schema）
 │   ├── invariants.yaml                 # 28 条不变量的规范目录
@@ -147,6 +148,11 @@ agent-collaboration-framework/
 │   ├── example-delivery-package.json
 │   ├── example-adapter-manifest.json
 │   └── example-policy-pack.json
+├── compliance/                # 跨项目合规台账（回传的落点，非通用层）
+│   ├── registry.json          # 准入清单：只有登记在这里的仓才进榜
+│   ├── reports/               # 报告收件箱：接入仓 CI 回传的 adapter-report.json
+│   ├── ledger.json            # 生成物：由收件箱重算的台账（V19 校验，勿手改）
+│   └── DASHBOARD.md           # 生成物：人读看板（V19 校验，勿手改）
 ├── reviews/                   # 架构审查报告与机械核对证据（非规范正文，不计入 docs 篇数）
 │   ├── 2026-11-16-架构审查与企业级优化方案.md
 │   ├── 2026-11-16-缺陷闭环台账.md   # 26 条缺陷逐条证据与归属
@@ -154,12 +160,14 @@ agent-collaboration-framework/
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
     ├── gen_docs.py            # 从真相源渲染 AGENTS 之外的入口件（CONFORMANCE / llms / llms-full）
-    ├── checks.py              # V1–V14 / V16–V18 检查实现与 28 条不变量求值
+    ├── checks.py              # V1–V14 / V16–V19 检查实现与 28 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
+    ├── ledger.py              # 台账口径的唯一实现：收件箱 → 台账 → 看板（CLI 与 V19 共用）
+    ├── collect_reports.py     # 台账入口：收报告 / 重算 / --check 防漂移 / --strict 周检
     ├── expected.json          # 36 个反例的预期错误码
-    ├── guard-registry.json    # 护栏编号真相源（V1–V18），V17 逐值比对文档与代码
+    ├── guard-registry.json    # 护栏编号真相源（V1–V19），V17 逐值比对文档与代码
     ├── neutrality-rules.json  # V16 的判据数据：项目标识 / 目录布局 / 工具链命令 / 绝对路径
     ├── adapter/               # 适配层合规入口：A 码分级（must / should）、JUnit / HTML 报告、CI 挂载取证
     ├── tests/                 # 单测 + 变异测试：锁定易回归判定，并验证「挖掉某条判定会被抓到」
@@ -185,6 +193,9 @@ python conformance/gen_docs.py       # 改完真相源后重生成入口件（�
 python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .  # 适配层合规（仓内可直接跑通）
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --level must \
   --report-json r.json --report-junit r.xml --report-html r.html   # 接入验收：报告即凭证
+python conformance/collect_reports.py         # 跨项目台账：收件箱 → ledger.json + DASHBOARD.md
+python conformance/collect_reports.py --check # 防漂移：仓内台账/看板必须等于收件箱重算结果（V19 同口径）
+python conformance/collect_reports.py --strict  # 周检：陈旧 / 缺报 / 非法 / 未登记一并算失败
 ```
 
 依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`，版本钉在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
@@ -199,6 +210,7 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>
 5. 每次状态变化向 `state/journal.jsonl` 追加一条事件，用 `python conformance/rebuild_index.py` 重建索引；
 6. 按 `docs/acceptance.md` 五类核对验收，按 `docs/receipt-contract.md` 七组字段回收；
 7. 把 `python conformance/run.py --changelog-gate` 与 `run_adapter --level must` 都挂进 CI，并在清单的 `conformance.ci` 里声明 workflow 路径——**声明「已挂 CI」不算数，A8 只认文件**。
+8. **把报告回传**：CI 里把 `--report-json` 的产物放进框架仓的 `compliance/reports/`，并确认 `compliance/registry.json` 有你这一行。一次性接入不等于持续合规：没有回传，看板上就是「缺报」，而不是「绿」。细则见 `docs/compliance-ledger.md`。
 
 ### 4.3 单个任务的最小闭环
 
@@ -238,6 +250,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 意见交接件 | `schemas/review-handover.schema.json` | 协商轮意见与裁决 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 状态映射与任务视图 |
 | 适配层清单 | `schemas/adapter-manifest.schema.json` | 目录映射、状态面、工具与角色、门禁、策略包、能力支持度 |
+| 适配层报告 | `schemas/adapter-report.schema.json` | 回传契约：出生证明（repo / commit / frameworkVersion）+ 结论与计数 + 人工核验项 |
 | 策略包 | `schemas/policy-pack.schema.json` | 项目级可执行断言（范围完整性、门禁完整性、字段存在性、风险下限） |
 
 `schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 28 条实现一一对应。
@@ -252,11 +265,13 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 ## 6. 护栏与不变量
 
-18 类机读护栏（V1–V18，逐条说明见 `docs/tools.md` §8，编号真相源是 `conformance/guard-registry.json`）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步与顺序、版本三轴、事件日志重放幂等、枚举镜像、适配层合规、通用层中性占位、护栏编号自洽、对外入口自洽。
+19 类机读护栏（V1–V19，逐条说明见 `docs/tools.md` §8，编号真相源是 `conformance/guard-registry.json`）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步与顺序、版本三轴、事件日志重放幂等、枚举镜像、适配层合规、通用层中性占位、护栏编号自洽、对外入口自洽、合规台账自洽。
 
 **每条护栏都在注册表里写了 `limit`（它拦不住什么）**，`CONFORMANCE.md` 第 2 节会把这张表原样列出来。只写拦得住什么，读者就会以为覆盖面比实际更大——这是护栏类文档最常见的失真方式，比写漏更糟。
 
-最后三条是**护栏自身的护栏**：V16 管「通用层有没有悄悄混进某个项目的取值」，V17 管「编号口径有没有再次分裂成三套」，V18 管「对外入口件有没有与真相源脱钩」（`CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 由 `gen_docs.py` 渲染，手改即失败；`AGENTS.md` 的版本、路径、命令必须真实存在）。判据写进代码而不是写进 README 的原因很朴素——规则自己不被闸门覆盖，是最容易被第一个读者指出的自相矛盾。
+最后四条是**护栏自身的护栏**：V16 管「通用层有没有悄悄混进某个项目的取值」，V17 管「编号口径有没有再次分裂成三套」，V18 管「对外入口件有没有与真相源脱钩」（`CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 由 `gen_docs.py` 渲染，手改即失败；`AGENTS.md` 的版本、路径、命令必须真实存在），V19 管「跨项目台账与看板有没有与收件箱脱钩」（`compliance/ledger.json` 与 `DASHBOARD.md` 必须等于重算结果，未登记回传必须为零）。判据写进代码而不是写进 README 的原因很朴素——规则自己不被闸门覆盖，是最容易被第一个读者指出的自相矛盾。
+
+V19 刻意**不判「必须全员绿」**：台账记录的是真实状态，红与陈旧是合法状态（要修的是接入方，不是把台账改绿）。健康度由 `collect_reports.py --strict` 在周检里判，判定权留在 CI——这样框架仓的日常闸门不会被别人的红拖死，而周检又不会对「没人回传」失明。
 
 28 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；v2.1.0 未发版批次再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）；v2.2.0 新增 5 条：scope 原地追加只增不减（INV-24）、重签发必须声明范围关系（INV-25）、scope 匹配语义与条目形式一致（INV-26）、验收与驳回事件必须携带机读结论（INV-27）、索引追加次数与任务单一致（INV-28）。
 
@@ -287,14 +302,17 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 | 文件 | 作用 |
 | --- | --- |
-| `AGENTS.md` | 接入 Agent 的唯一入口：真相源优先级、接入六步、禁止项、验收命令、常见误读 |
+| `AGENTS.md` | 接入 Agent 的唯一入口：真相源优先级、接入七步、禁止项、验收命令、常见误读 |
 | `CONTRACTS.md` | 契约清单、真相源表、版本与变更流程、Core / 按需分层、新增护栏与反例的硬规定 |
-| `GLOSSARY.md` | 术语定义（任务单、回执、交付记录、投影、死信、不变量…） |
+| `GLOSSARY.md` | 术语定义（任务单、回执、交付记录、投影、死信、不变量、出生证明、台账…） |
 | `QUICKSTART.md` | 10 分钟接入路径与最小闭环 |
 | `CODEOWNERS` | 契约、校验器、治理件的责任人 |
 | `CONFORMANCE.md` | 28 条不变量 → 执行点 → 反例的映射表（生成物，同时充当接入验收清单） |
 | `llms.txt` / `llms-full.txt` | 给 Agent 的一页索引与合规合订本（生成物） |
-| `conformance/README.md` | 校验器用法、V1–V18 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
+| `compliance/registry.json` | 台账准入清单：哪些仓的回传被承认、多久算陈旧 |
+| `compliance/DASHBOARD.md` | 跨项目合规看板（生成物，V19 校验），一眼看出「谁上周是绿的」 |
+| `docs/compliance-ledger.md` | 回传契约、台账口径、状态判定与健康度分档（含它证明不了什么） |
+| `conformance/README.md` | 校验器用法、V1–V19 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
 | `NON-GOALS.md` | 非目标清单：11 项明确不做的事、边界与替代路径 |
 | `reviews/2026-11-16-缺陷闭环台账.md` | 审查 26 条缺陷的逐条闭环证据与残留归属 |
 | `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |

@@ -108,10 +108,13 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root . --level m
   --report-json acf-report.json --report-junit acf-report.xml
 ```
 
+**接完之后还有一步，别漏**：把 `acf-report.json` 回传到 `compliance/reports/`，并在 `compliance/registry.json` 里登记你这个仓，然后跑 `python conformance/collect_reports.py`。一次性接入不等于持续合规——回传断了，看板上不是「绿」，而是「缺报」或「陈旧」。口径见 `docs/compliance-ledger.md`。
+
 本地提交前的最小动作：
 
 ```bash
 python conformance/gen_docs.py            # 改了真相源就先重生成入口件，否则 V18 失败
+python conformance/collect_reports.py     # 动了收件箱或准入清单就重算台账，否则 V19 失败
 python conformance/run.py --changelog-gate
 ```
 
@@ -132,7 +135,8 @@ python conformance/run.py --changelog-gate
 - [ ] 反例 fixture 确实触发了预期错误码（看 `--verbose` 输出）；
 - [ ] `python conformance/gen_docs.py` 无差异，`python conformance/run.py` 全绿，数字已记进交付记录；
 - [ ] 接入仓：`run_adapter --level must` 报告为绿，且 `A8` 通过（workflow 文件真的在调校验命令）；
-- [ ] 报告里的 `M1`–`M4`（人工核验项）有人看过并留了结论。
+- [ ] 报告里的 `M1`–`M4`（人工核验项）有人看过并留了结论；
+- [ ] 报告已回传（`compliance/reports/` 有你这个仓的文件），`collect_reports.py` 里你是「绿」而不是「缺报」。
 
 ---
 

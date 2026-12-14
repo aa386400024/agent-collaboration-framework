@@ -1,9 +1,9 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.3.0",
+    "version": "2.4.0",
     "releasedAt": "2026-12-14",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.3.0 把「规范即指令」这一实际用法补成机制：新增 V18 对外入口自洽（CONFORMANCE.md / llms.txt / llms-full.txt 由真相源渲染并与仓内文件逐字节比对）、AGENTS.md 唯一入口、适配层 A 码分级（must / should）与 JUnit / HTML 报告、A8 的 CI 挂载取证；契约面只做一处向后兼容的加法：adapter-manifest 1.1.0 新增可选 conformance.ci"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.3.0 把「规范即指令」这一实际用法补成机制：新增 V18 对外入口自洽（CONFORMANCE.md / llms.txt / llms-full.txt 由真相源渲染并与仓内文件逐字节比对）、AGENTS.md 唯一入口、适配层 A 码分级（must / should）与 JUnit / HTML 报告、A8 的 CI 挂载取证；契约面只做一处向后兼容的加法：adapter-manifest 1.1.0 新增可选 conformance.ci；2.4.0 把一次性接入补成持续取证：新增 adapter-report 回传契约（报告必须带 repo / commit / frameworkVersion 出生证明）、conformance/collect_reports.py 跨项目台账与看板、V19（台账与看板必须等于由收件箱重算的结果）"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
@@ -87,6 +87,11 @@
       "version": "1.1.0",
       "notes": "适配层清单：目录映射 / 状态面存储 / 工具与角色 / 门禁 / 策略包 / 契约支持度 / 历史债务容忍；v1.1.0 新增可选 conformance.ci（workflowPath + command），把「已挂 CI」从自述变成可取证的文件事实（A8，must 级）"
     },
+    "adapter-report": {
+      "path": "schemas/adapter-report.schema.json",
+      "version": "1.0.0",
+      "notes": "适配层合规报告的回传契约：tool / reportVersion / generatedAt / level / provenance（repo + commit + frameworkVersion）/ checks / blocking / advisory / result / manualChecks。跨项目看板只认这一形状；缺出生证明的报告不得进榜"
+    },
     "policy-pack": {
       "path": "schemas/policy-pack.schema.json",
       "version": "1.0.0",
@@ -94,6 +99,10 @@
     }
   },
   "compatibility": [
+    {
+      "range": ">=2.4.0 <3.0.0",
+      "meaning": "新增 adapter-report 回传契约与跨项目合规台账（collect_reports）；报告必须携带 provenance（repo / commit / frameworkVersion），旧版报告的结论不进入看板但不影响接入仓自身判定。adapter-manifest 与其余契约零变更。"
+    },
     {
       "range": ">=2.3.0 <3.0.0",
       "meaning": "新增 V18（对外入口自洽）与 A8（CI 挂载取证）；adapter-manifest 新增可选 conformance.ci，缺省视为未声明，接入方升级后需补齐才可拿到 A8 通过。其余契约与枚举零变更。"

@@ -5,7 +5,7 @@
 这三份文件都是「从真相源派生出来的」，不是新的真相源：
   - CONFORMANCE.md：不变量 → 执行点 → 钉住它的反例，三列必须能与代码对齐；
   - llms.txt：给接入 Agent 的一页索引（读什么、按什么顺序、哪些话是命令）；
-  - llms-full.txt：12 篇规范正文的「合规摘编」（章节骨架 + 可判定条款），
+  - llms-full.txt：全部规范正文（篇数由阅读清单算出）的「合规摘编」（章节骨架 + 可判定条款），
     让 Agent 一次吞下也不会抓错重点。
 
 手写它们必然会漂移——本项目已经因为「文档写 V15、代码写 V14」翻过一次车。因此：
@@ -72,10 +72,15 @@ OPTIONAL_READING = [
     ("docs/evolution.md", "演进与版本策略（按需）"),
     ("docs/tools.md", "工具类别、护栏编号表（查阅）"),
     ("docs/adapter-conformance.md", "适配层合规校验怎么用（接入时读）"),
+    ("docs/compliance-ledger.md", "回传、台账与看板：谁在什么时候是绿的（接入后读）"),
     ("docs/private-repo-branch-guard.md", "私有仓分支门禁的两层落地（接入时读）"),
     ("docs/roles.md", "角色模型（查阅）"),
     ("docs/rfc/", "RFC 提案模板与已接受提案（改动规范前读）"),
 ]
+
+# 正文篇数一律由阅读清单算出：写死的数字迟早与目录对不上，而「篇数」正是
+# 读者用来自查「我是不是漏读了」的锚点，错了比不写更糟。
+DOC_COUNT = len([path for path, _ in CORE_READING + OPTIONAL_READING if path.startswith("docs/") and path.endswith(".md")])
 
 MANDATORY_MARKERS = ("必须", "不得", "禁止", "视为", "一律", "只能", "不可")
 
@@ -179,7 +184,7 @@ def render_conformance() -> str:
     out.append(">")
     out.append("> 这张表的用途有两个，缺一不可：")
     out.append("> 1. **对内**：证明每条规范条款都由某段代码强制、并被某个反例钉住，而不是只写在文档里；")
-    out.append("> 2. **对外**：它是接入 Agent 的验收清单——能照着它逐条自查，而不是靠通读 12 篇正文自己总结。")
+    out.append("> 2. **对外**：它是接入 Agent 的验收清单——能照着它逐条自查，而不是靠通读全部正文自己总结。")
     out.append("")
     out.append("## 0. 怎么读")
     out.append("")
@@ -325,7 +330,7 @@ def render_llms_index() -> str:
     out.append("")
     out.append("## 2. 阅读顺序（最小必读集 → 按需）")
     out.append("")
-    out.append("必读（Core，4 篇规范 + 2 份治理件）：")
+    out.append(f"必读（Core，{len([p for p, _ in CORE_READING if p.startswith('docs/')])} 篇规范 + {len([p for p, _ in CORE_READING if not p.startswith('docs/')])} 份治理件）：")
     out.append("")
     for path, note in CORE_READING:
         out.append(f"- `{path}` — {note}")
@@ -354,7 +359,7 @@ def render_llms_index() -> str:
     out.append("python conformance/gen_docs.py")
     out.append("```")
     out.append("")
-    out.append("## 4. 文件地图")
+    out.append(f"## 4. 文件地图（规范正文 {DOC_COUNT} 篇，篇数由阅读清单算出）")
     out.append("")
     out.append("| 路径 | 一句话 |")
     out.append("| --- | --- |")
@@ -369,7 +374,7 @@ def render_llms_index() -> str:
     out.append("")
     out.append("## 6. 合订本")
     out.append("")
-    out.append("`llms-full.txt` 是 12 篇规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；")
+    out.append("`llms-full.txt` 是规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；")
     out.append("它由 `conformance/gen_docs.py` 从 `docs/` 生成，与正文不会漂移。")
     out.append("")
     return "\n".join(out)

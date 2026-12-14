@@ -122,6 +122,7 @@
 | V16 | 通用层中性占位 | 通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/` 与根治理件）不得出现项目标识、项目目录布局、项目工具链命令与本机绝对路径（`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录，不参与扫描） | `checks.check_neutrality` + `conformance/neutrality-rules.json` |
 | V17 | 护栏编号自洽 | `conformance/guard-registry.json` 的编号必须连续；实现侧产出的错误码不得超出注册表；`docs/tools.md` 与 `conformance/README.md` 的编号表、以及全仓「V1–Vn」范围声明必须与注册表逐值一致 | `checks.check_guard_registry` |
 | V18 | 对外入口自洽 | ① `CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 与真相源渲染结果逐字节一致（手改即失败）；② 每条不变量必须有实现与反例，或显式 `documented-only`；③ 每条护栏必须写 `limit`（拦不住什么）；④ `AGENTS.md` 声明的版本、真相源、入口件与命令必须真实存在 | `checks.check_entrypoints` + `conformance/gen_docs.py` |
+| V19 | 合规台账自洽 | ① `compliance/ledger.json` 与 `compliance/DASHBOARD.md` 必须逐字段等于由收件箱重算的结果（手改即失败）；② 未登记回传必须为零；③ `registry.json` 里的每个仓必须在台账里占一行（缺报也要出现） | `checks.check_compliance_ledger` + `conformance/ledger.py` + `conformance/collect_reports.py` |
 
 > 新增护栏的完整流程：先在 `conformance/guard-registry.json` 登记编号 → 再写反例并登记 `expected.json` → 再写检查实现 → 最后同步本表与 `conformance/README.md` 的编号表（V17 会逐值比对，顺序颠倒当场失败）。缺任一步视为未落地。
 

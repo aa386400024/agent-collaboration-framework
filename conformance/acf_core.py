@@ -34,6 +34,7 @@ SCHEMA_FILES: dict[str, str] = {
     "review-handover": "schemas/review-handover.schema.json",
     "protocol-view": "schemas/protocol-view.schema.json",
     "adapter-manifest": "schemas/adapter-manifest.schema.json",
+    "adapter-report": "schemas/adapter-report.schema.json",
     "policy-pack": "schemas/policy-pack.schema.json",
 }
 

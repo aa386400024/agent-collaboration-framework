@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.3.0 ｜ enums 2.2.0 ｜ 护栏 18 条 ｜ 不变量 28 条 ｜ 登记反例 36 条
+> 版本：framework 2.4.0 ｜ enums 2.2.0 ｜ 护栏 19 条 ｜ 不变量 28 条 ｜ 登记反例 36 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -11,7 +11,7 @@
 
 ## 2. 阅读顺序（最小必读集 → 按需）
 
-必读（Core，4 篇规范 + 2 份治理件）：
+必读（Core，4 篇规范 + 4 份治理件）：
 
 - `AGENTS.md` — 先读这一份：真相源优先级、接入步骤、不许做的事
 - `CONTRACTS.md` — 契约怎么改、新护栏怎么加、为什么反例优先
@@ -33,6 +33,7 @@
 - `docs/evolution.md` — 演进与版本策略（按需）
 - `docs/tools.md` — 工具类别、护栏编号表（查阅）
 - `docs/adapter-conformance.md` — 适配层合规校验怎么用（接入时读）
+- `docs/compliance-ledger.md` — 回传、台账与看板：谁在什么时候是绿的（接入后读）
 - `docs/private-repo-branch-guard.md` — 私有仓分支门禁的两层落地（接入时读）
 - `docs/roles.md` — 角色模型（查阅）
 - `docs/rfc/` — RFC 提案模板与已接受提案（改动规范前读）
@@ -56,7 +57,7 @@ python -m conformance.adapter.run_adapter \
 python conformance/gen_docs.py
 ```
 
-## 4. 文件地图
+## 4. 文件地图（规范正文 16 篇，篇数由阅读清单算出）
 
 | 路径 | 一句话 |
 | --- | --- |
@@ -76,6 +77,7 @@ python conformance/gen_docs.py
 | `docs/evolution.md` | 演进与版本策略（按需） |
 | `docs/tools.md` | 工具类别、护栏编号表（查阅） |
 | `docs/adapter-conformance.md` | 适配层合规校验怎么用（接入时读） |
+| `docs/compliance-ledger.md` | 回传、台账与看板：谁在什么时候是绿的（接入后读） |
 | `docs/private-repo-branch-guard.md` | 私有仓分支门禁的两层落地（接入时读） |
 | `docs/roles.md` | 角色模型（查阅） |
 | `docs/rfc/` | RFC 提案模板与已接受提案（改动规范前读） |
@@ -92,5 +94,5 @@ python conformance/gen_docs.py
 
 ## 6. 合订本
 
-`llms-full.txt` 是 12 篇规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；
+`llms-full.txt` 是规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；
 它由 `conformance/gen_docs.py` 从 `docs/` 生成，与正文不会漂移。

@@ -1,0 +1,45 @@
+{
+  "asOf": "2026-12-14T03:18:35+00:00",
+  "fileKind": "compliance-ledger",
+  "generatedBy": "conformance/collect_reports.py",
+  "maxAgeHours": 168,
+  "rejected": [],
+  "reports": {
+    "accepted": 1,
+    "rejected": 0,
+    "superseded": 0
+  },
+  "repos": [
+    {
+      "cadenceHours": 168,
+      "issues": [],
+      "lastReport": {
+        "advisory": 0,
+        "ageHours": 0.0,
+        "blocking": 0,
+        "checks": 10,
+        "commit": "c260c29c021874a35219e09e9bf314e680f8a0f7",
+        "frameworkVersion": "2.4.0",
+        "generatedAt": "2026-12-14T03:18:35+00:00",
+        "level": "must",
+        "manualChecks": 4,
+        "result": "PASS",
+        "warnings": 0
+      },
+      "registered": true,
+      "repo": "aa386400024/agent-collaboration-framework",
+      "reports": 1,
+      "role": "框架自身（种子接入）",
+      "status": "green"
+    }
+  ],
+  "schemaVersion": "1.0.0",
+  "totals": {
+    "green": 1,
+    "invalid": 0,
+    "missing": 0,
+    "red": 0,
+    "stale": 0,
+    "unknown": 0
+  }
+}

@@ -24,6 +24,7 @@ import argparse
 import fnmatch
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -646,7 +647,7 @@ def write_junit(path: Path, report: AdapterReport, blocking: list[tuple[str, str
         "",
     ]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(xml), encoding="utf-8")
+    path.write_text("\n".join(xml), encoding="utf-8", newline="\n")
 
 
 def write_html(path: Path, report: AdapterReport, blocking: list[tuple[str, str]], advisory: list[tuple[str, str]], manifest_path: Path, root: Path) -> None:
@@ -686,7 +687,7 @@ ul{{margin:0;padding-left:1.1rem}} small{{color:#666}}
 </body></html>
 """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(html, encoding="utf-8")
+    path.write_text(html, encoding="utf-8", newline="\n")
 
 
 def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, level: str = "must") -> AdapterReport:
@@ -737,6 +738,69 @@ def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, lev
     return report
 
 
+def _git(root: Path, *args: str) -> str | None:
+    """在 root 内跑一条 git 命令，失败一律返回 None。
+
+    失败是正常情形（导出目录、CI 浅克隆、无 git 环境），不能因此打断校验；
+    但它必须体现为「出生证明缺失」，由台账侧拒绝进榜，而不是被默认值蒙混过去。
+    """
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip() or None
+
+
+def _repo_from_remote(url: str | None) -> str | None:
+    """把常见远端写法归一成 owner/name。
+
+    支持 `https://host/owner/name(.git)`、`git@host:owner/name(.git)`、
+    `ssh://git@host/owner/name(.git)`；多级路径（自建 GitLab 子组）取最后两段。
+    """
+    if not url:
+        return None
+    tail = url.rstrip("/")
+    if tail.endswith(".git"):
+        tail = tail[:-4]
+    tail = tail.split("://", 1)[-1]
+    tail = tail.split(":", 1)[-1] if "@" in tail else tail
+    tail = tail.replace("\\", "/").strip("/")
+    parts = [p for p in tail.split("/") if p and p not in ("scm",)]
+    if len(parts) < 3:
+        return None
+    return f"{parts[-2]}/{parts[-1]}"
+
+
+def provenance(root: Path, repo: str | None = None, commit: str | None = None) -> dict[str, str]:
+    """报告出生证明：谁、在哪个提交、按哪个框架版本判的。
+
+    台账靠这三项去重与定位；缺任何一项的报告会被 collect_reports 拒绝进榜——
+    没有出生证明的「通过」无法区分是哪个仓、哪个版本、哪次提交，混进看板就是噪声。
+    """
+    repo = repo or _repo_from_remote(_git(root, "remote", "get-url", "origin"))
+    commit = commit or _git(root, "rev-parse", "HEAD")
+    data: dict[str, str] = {}
+    if repo:
+        data["repo"] = repo
+    if commit and re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
+        data["commit"] = commit.lower()
+    try:
+        versions = json.loads((FRAMEWORK_ROOT / "schemas/versions.json").read_text(encoding="utf-8"))
+        framework = ((versions.get("framework") or {}).get("version") or "").strip()
+        if framework:
+            data["frameworkVersion"] = framework
+    except (OSError, ValueError):
+        pass
+    return data
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ACF 适配层合规校验")
     parser.add_argument("--manifest", required=True, help="adapter-manifest 清单路径")
@@ -747,6 +811,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report-json", default=None, metavar="PATH", help="机读报告（CI 归档 / 回传同一形状）")
     parser.add_argument("--report-junit", default=None, metavar="PATH", help="JUnit XML（供 CI 界面直接展示）")
     parser.add_argument("--report-html", default=None, metavar="PATH", help="人读 HTML 报告")
+    parser.add_argument("--repo", default=None, metavar="OWNER/NAME", help="报告归属仓（默认从 root 的 git origin 推断）")
+    parser.add_argument("--commit", default=None, metavar="SHA", help="被校验的提交（默认取 root 的 git HEAD）")
     args = parser.parse_args(argv)
     since = parse_dt(args.since) if args.since else None
     manifest_path = Path(args.manifest)
@@ -758,11 +824,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.report_json:
         payload = {
             "tool": "acf-adapter-conformance",
-            "reportVersion": "1.1.0",
+            "reportVersion": "1.2.0",
             "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "manifest": str(manifest_path),
             "root": str(root),
             "level": args.level,
+            "provenance": provenance(root, args.repo, args.commit),
             "checks": report.checks,
             "blocking": len(blocking),
             "advisory": len(advisory),
@@ -777,7 +844,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         out = Path(args.report_json)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"结构化报告：{out}")
     if args.report_junit:
         out = Path(args.report_junit)

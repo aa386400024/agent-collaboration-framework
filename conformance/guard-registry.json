@@ -140,7 +140,20 @@
         "llms-full.txt"
       ],
       "limit": "只比对生成物与真相源是否一致、入口件声明的文件与命令是否真实存在；入口件写得够不够清楚、够不够短，仍靠评审。"
+    },
+    {
+      "id": "V19",
+      "title": "合规台账自洽",
+      "impl": ["conformance/checks.py"],
+      "data": [
+        "conformance/ledger.py",
+        "conformance/collect_reports.py",
+        "compliance/registry.json",
+        "compliance/ledger.json",
+        "compliance/DASHBOARD.md"
+      ],
+      "limit": "只证明台账与看板等于由收件箱重算的结果、未登记回传为零；不证明报告本身未被伪造（自报属性），不证明接入方运行时行为合规，也不判「必须全员绿」——健康度由 collect_reports.py --strict 在周检里判。"
     }
   ],
-  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩。"
+  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18/V19 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩、跨项目台账与看板有没有与收件箱脱钩。"
 }

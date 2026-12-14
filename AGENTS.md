@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.3.0**（enums 2.2.0）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.4.0**（enums 2.2.0）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。
@@ -24,16 +24,17 @@
 1. `schemas/versions.json` —— 三轴版本（framework / enums / contracts）与兼容区间
 2. `schemas/contract-enums.json` —— 枚举、状态迁移表、标识模式的唯一真相源
 3. `schemas/invariants.yaml` —— 28 条不变量的规范目录（每条带实现指针与反例）
-4. `conformance/guard-registry.json` —— 护栏编号（V1–V18）与每条护栏「拦不住什么」
+4. `conformance/guard-registry.json` —— 护栏编号（V1–V19）与每条护栏「拦不住什么」
 5. `CONFORMANCE.md` —— 条款 → 执行点 → 反例的映射表（**生成物**，用于核对，不作真相源）
-6. `docs/` 正文 —— 语义解释与取舍理由
-7. `README.md` 概述 —— 只用于建立印象，**不得**作为取值的依据
-8. 旧会话、旧文档副本、已生成的 bundle、别人的转述 —— **不作为依据**
+6. `compliance/registry.json` —— 台账准入清单（哪些仓的回传被承认）；`compliance/ledger.json` 与 `DASHBOARD.md` 是它的派生视图，只用于看状态
+7. `docs/` 正文 —— 语义解释与取舍理由
+8. `README.md` 概述 —— 只用于建立印象，**不得**作为取值的依据
+9. 旧会话、旧文档副本、已生成的 bundle、别人的转述 —— **不作为依据**
 
 两条由此推出的硬规矩：
 
 - **不得从旧会话、旧文档副本或已生成的产物推断当前协议。** 版本号、枚举值、护栏编号、目录约定，一律回上面的 1–4 取。
-- **生成物不许手改。** `CONFORMANCE.md`、`llms.txt`、`llms-full.txt` 由 `python conformance/gen_docs.py` 从真相源渲染；手改会被 V18 判为漂移。
+- **生成物不许手改。** `CONFORMANCE.md`、`llms.txt`、`llms-full.txt` 由 `python conformance/gen_docs.py` 从真相源渲染；`compliance/ledger.json` 与 `DASHBOARD.md` 由 `python conformance/collect_reports.py` 从收件箱重算。手改前者被 V18 抓，手改后者被 V19 抓。
 
 ---
 
@@ -51,7 +52,7 @@ Core 四篇，接入前必须读：
 - `CONTRACTS.md` —— 契约怎么改、新护栏怎么加（**反例优先**，见 §3）
 - `conformance/README.md` —— 校验器怎么跑、错误码怎么读
 
-按需（用到哪条读哪条，不要一次全读）：`docs/human-in-the-loop.md`、`docs/policy-packs.md`、`docs/reliability.md`、`docs/context-and-memory.md`、`docs/security-and-policy.md`、`docs/autonomous-loop.md`、`docs/evolution.md`、`docs/tools.md`、`docs/adapter-conformance.md`、`docs/private-repo-branch-guard.md`、`docs/roles.md`。
+按需（用到哪条读哪条，不要一次全读）：`docs/human-in-the-loop.md`、`docs/policy-packs.md`、`docs/reliability.md`、`docs/context-and-memory.md`、`docs/security-and-policy.md`、`docs/autonomous-loop.md`、`docs/evolution.md`、`docs/tools.md`、`docs/adapter-conformance.md`、`docs/compliance-ledger.md`、`docs/private-repo-branch-guard.md`、`docs/roles.md`。
 
 一次吞全文的场合：直接读 `llms-full.txt`（合规摘编：每篇的章节骨架 + 可判定条款），读完再回原文档确认上下文。
 
@@ -68,6 +69,7 @@ Core 四篇，接入前必须读：
    `python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --level must --report-json acf-report.json`
 5. **挂进 CI**：把同一条命令写进接入仓的 workflow，用 `--level must` 卡合并。声明「已挂 CI」不算数，报告里必须有 `A8` 通过。
 6. **交付凭证**：`acf-report.json`（需要人读时加 `--report-junit` / `--report-html`）+ 逐条核对的 `CONFORMANCE.md` 第 1 节。
+7. **回传（别漏这一步）**：把报告放进框架仓的 `compliance/reports/`，并在 `compliance/registry.json` 里确认有你这一行，然后跑 `python conformance/collect_reports.py`。**一次性接入不等于持续合规**：不回传，看板上不是「绿」，而是「缺报」；一周没新报告，就是「陈旧」。口径见 `docs/compliance-ledger.md`。
 
 ---
 
@@ -81,7 +83,7 @@ Core 四篇，接入前必须读：
 
 ---
 
-## 5. 验收（三条命令，缺一不可）
+## 5. 验收（四条命令，缺一不可）
 
 ```bash
 # 1. 框架仓自身：契约面自洽 + 正例全绿 + 反例全部被拦
@@ -93,9 +95,12 @@ python -m unittest discover -s conformance/tests
 # 3. 接入仓：报告为绿才算接好
 python -m conformance.adapter.run_adapter \
   --manifest <接入仓清单> --root <接入仓> --level must --report-json acf-report.json
+
+# 4. 跨项目台账：仓内台账/看板必须等于收件箱重算结果（V19 同口径）
+python conformance/collect_reports.py --check
 ```
 
-三类退出码含义：`0` 通过；`1` 存在 error（阻断）；适配层 `--report-only` 下恒为 0，仅供取报告。
+三类退出码含义：`0` 通过；`1` 存在 error（阻断）；适配层 `--report-only` 下恒为 0，仅供取报告。台账的 `--strict` 只在周检用（把陈旧与缺报也算失败）。
 
 ---
 
@@ -109,12 +114,15 @@ python -m conformance.adapter.run_adapter \
 | 「本地绿了 CI 就绿」 | 两者的改动集来源不同：CI 用 `--changelog-base` 比对基线，本地默认读工作区 |
 | 「examples 是给人看的」 | 它是接入 Agent 抄的模板，所以必须可运行——这正是 2.2.2 修过的 P0 |
 | 「护栏越多越安全」 | 每条护栏都写了它拦不住什么（`conformance/guard-registry.json` 的 `limit`）；不看 limit 会高估覆盖面 |
+| 「接完就完事了」 | 接入结论是快照。不往 `compliance/reports/` 回传，看板上就是「缺报」；一周无新报告即「陈旧」——门禁停了不会自己报错 |
+| 「看板上写绿就是绿」 | 台账是派生视图，`V19` 要求它逐字段等于收件箱重算结果；且它只证明「某提交上有一份形状合法的通过结论」，不证明报告未被伪造 |
+| 「缺报大概是没配好吧」 | 缺报是这一层最重的信号：清单里登记了却没有任何合法报告，等于「这个仓最近没自证过」 |
 
 ---
 
 ## 7. 改了东西之后
 
-改真相源（契约、枚举、不变量、护栏）→ 跑 `python conformance/gen_docs.py` 重新生成入口件 → 跑 §5 的三条命令 → 带 CHANGELOG 提交。顺序颠倒会被闸门拦下：`V11`（CHANGELOG 同步）、`V17`（编号口径）、`V18`（入口件与真相源）。
+改真相源（契约、枚举、不变量、护栏）→ 跑 `python conformance/gen_docs.py` 重新生成入口件 → 改了收件箱或 `compliance/registry.json` 就跑 `python conformance/collect_reports.py` 重算台账与看板 → 跑 §5 的四条命令 → 带 CHANGELOG 提交。顺序颠倒会被闸门拦下：`V11`（CHANGELOG 同步）、`V17`（编号口径）、`V18`（入口件与真相源）、`V19`（台账与收件箱）。
 
 ---
 

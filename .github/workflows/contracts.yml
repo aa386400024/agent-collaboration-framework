@@ -48,6 +48,9 @@ jobs:
           git diff --exit-code -- CONFORMANCE.md llms.txt llms-full.txt \
             || { echo "生成物与真相源不一致：请在本机跑 python conformance/gen_docs.py 并提交"; exit 1; }
 
+      - name: 台账不漂移（compliance 的台账与看板必须等于收件箱重算结果）
+        run: python conformance/collect_reports.py --check
+
       - name: 适配层入口自检（示例清单必须跑通，否则接入方第一步就红）
         run: |
           python -m conformance.adapter.run_adapter \

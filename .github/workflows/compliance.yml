@@ -1,0 +1,72 @@
+name: compliance
+
+# 跨项目合规周检：把「没人回传」变成通知，而不是继续沉默。
+#
+# 与 contracts.yml 的分工：
+#   - contracts.yml 每次 push 校验**框架仓自身**的契约面，红线即阻断合并；
+#   - 本工作流每周检查**接入方**的回传健康度，失败只发通知，不阻断任何人的合并。
+#
+# 为什么周检要自己生成框架报告：框架自身也登记在 compliance/registry.json 里，
+# 用上一周提交的报告会让自己的那一行在 168 小时后必然转「陈旧」——那是噪声，不是信号。
+# 所以先就地跑一次 run_adapter，把它放进临时收件箱副本，再重算。
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"   # 每周一 09:00（UTC+8）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ledger:
+    name: 跨项目合规台账
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: 安装 python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: 生成框架自身的当日报告（放进收件箱副本）
+        run: |
+          mkdir -p "$RUNNER_TEMP/inbox"
+          cp compliance/reports/*.json "$RUNNER_TEMP/inbox/" 2>/dev/null || true
+          python -m conformance.adapter.run_adapter \
+            --manifest examples/example-adapter-manifest.json --root . --level must \
+            --report-json "$RUNNER_TEMP/inbox/framework@${GITHUB_SHA:0:7}.json"
+
+      - name: 重算台账（陈旧 / 缺报 / 非法 / 未登记 一并算失败）
+        run: |
+          python conformance/collect_reports.py \
+            --inbox "$RUNNER_TEMP/inbox" \
+            --ledger "$RUNNER_TEMP/ledger.json" \
+            --dashboard "$RUNNER_TEMP/DASHBOARD.md" \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
+            --strict
+
+      - name: 归档台账与看板
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-ledger
+          path: |
+            ${{ runner.temp }}/ledger.json
+            ${{ runner.temp }}/DASHBOARD.md
+          if-no-files-found: warn
+
+      - name: 失败时给出处置提示
+        if: failure()
+        run: |
+          echo "周检失败不等于代码坏了：先看 DASHBOARD.md 里哪些仓是「陈旧」或「缺报」。"
+          echo "陈旧 → 查该仓 CI 是否还在推报告（workflow 改名 / 被注释 / 权限收回）。"
+          echo "缺报 → 接入方还没有回传步骤，见 docs/compliance-ledger.md §7。"
+          echo "红   → 按该仓报告的 blocking_detail 修，修完重新回传。"
