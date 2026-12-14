@@ -1,0 +1,96 @@
+# agent-collaboration-framework (ACF)
+
+> 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
+> 版本：framework 2.3.0 ｜ enums 2.2.0 ｜ 护栏 18 条 ｜ 不变量 28 条 ｜ 登记反例 36 条
+
+## 1. 你是 Agent 时，先记这三条
+
+1. **真相源优先级**（冲突时左边赢）：`schemas/versions.json` > `schemas/contract-enums.json` > `schemas/invariants.yaml` > `conformance/guard-registry.json` > `CONFORMANCE.md`（生成物）> `docs/` 正文 > `README.md` 概述。
+2. **不得从旧会话、旧文档副本或已生成的产物推断当前协议**；README 与 docs 的概述只用于建立印象，取具体编号与版本一律回真相源。
+3. **「接好了」的凭证是报告，不是声明**：`run_adapter --report-json` 出绿才算接好；口头或自述完成不算（这条对应 INV-22 / INV-12 的同一精神）。
+
+## 2. 阅读顺序（最小必读集 → 按需）
+
+必读（Core，4 篇规范 + 2 份治理件）：
+
+- `AGENTS.md` — 先读这一份：真相源优先级、接入步骤、不许做的事
+- `CONTRACTS.md` — 契约怎么改、新护栏怎么加、为什么反例优先
+- `schemas/invariants.yaml` — 28 条不变量的规范目录（机检与反例的锚点）
+- `conformance/README.md` — 校验器怎么跑、错误码怎么读、检查怎么加
+- `docs/task-contract.md` — 任务单与工件契约（Core）
+- `docs/state-machine.md` — 状态机与事件溯源（Core）
+- `docs/receipt-contract.md` — 回执契约与验收结论（Core）
+- `docs/acceptance.md` — 验收口径与判定顺序（Core）
+
+按需（用到哪条读哪条）：
+
+- `docs/human-in-the-loop.md` — 升级、审批、拍板（按需）
+- `docs/policy-packs.md` — 项目级可执行断言（按需）
+- `docs/reliability.md` — 死信、重试、降级（按需）
+- `docs/context-and-memory.md` — 上下文隔离与记忆分层（按需）
+- `docs/security-and-policy.md` — 安全与策略（按需）
+- `docs/autonomous-loop.md` — 自治循环（按需）
+- `docs/evolution.md` — 演进与版本策略（按需）
+- `docs/tools.md` — 工具类别、护栏编号表（查阅）
+- `docs/adapter-conformance.md` — 适配层合规校验怎么用（接入时读）
+- `docs/private-repo-branch-guard.md` — 私有仓分支门禁的两层落地（接入时读）
+- `docs/roles.md` — 角色模型（查阅）
+- `docs/rfc/` — RFC 提案模板与已接受提案（改动规范前读）
+
+## 3. 命令（可以照抄）
+
+```bash
+# 框架仓自身全量闸门（PASS 才算改动合法）
+python conformance/run.py
+python conformance/run.py --changelog-gate          # 本地提交前：改动是否带 CHANGELOG
+python conformance/run.py --report-json acf.json     # 机读报告（CI 归档 / 回传同一形状）
+
+# 单测（判据回归）
+python -m unittest discover -s conformance/tests
+
+# 适配层：接入仓自检，报告为绿才算接好
+python -m conformance.adapter.run_adapter \
+  --manifest <接入仓清单> --root <接入仓> --level must --report-json acf-report.json
+
+# 对外入口件重新生成（改了真相源之后必须重跑）
+python conformance/gen_docs.py
+```
+
+## 4. 文件地图
+
+| 路径 | 一句话 |
+| --- | --- |
+| `README.md` | 仓的全貌、三层模型、护栏清单、口径数字 |
+| `QUICKSTART.md` | 从 clone 到第一条记录的最短路径（含最小可跑闭环） |
+| `CONTRACTS.md` | 契约变更流程、新增护栏的硬规定、反例优先 |
+| `GLOSSARY.md` | 术语的唯一解释处 |
+| `NON-GOALS.md` | 明确的边界声明：本仓不做什么 |
+| `AGENTS.md` | 接入 Agent 的唯一入口：真相源优先级、接入步骤、禁止项 |
+| `CONFORMANCE.md` | 条款 → 执行点 → 用例的机检映射表（生成物） |
+| `docs/human-in-the-loop.md` | 升级、审批、拍板（按需） |
+| `docs/policy-packs.md` | 项目级可执行断言（按需） |
+| `docs/reliability.md` | 死信、重试、降级（按需） |
+| `docs/context-and-memory.md` | 上下文隔离与记忆分层（按需） |
+| `docs/security-and-policy.md` | 安全与策略（按需） |
+| `docs/autonomous-loop.md` | 自治循环（按需） |
+| `docs/evolution.md` | 演进与版本策略（按需） |
+| `docs/tools.md` | 工具类别、护栏编号表（查阅） |
+| `docs/adapter-conformance.md` | 适配层合规校验怎么用（接入时读） |
+| `docs/private-repo-branch-guard.md` | 私有仓分支门禁的两层落地（接入时读） |
+| `docs/roles.md` | 角色模型（查阅） |
+| `docs/rfc/` | RFC 提案模板与已接受提案（改动规范前读） |
+| `docs/task-contract.md` | 任务单与工件契约（Core） |
+| `docs/state-machine.md` | 状态机与事件溯源（Core） |
+| `docs/receipt-contract.md` | 回执契约与验收结论（Core） |
+| `docs/acceptance.md` | 验收口径与判定顺序（Core） |
+
+## 5. 反例即覆盖率
+
+`conformance/expected.json` 登记了 36 条反例，每条带预期错误码与理由。
+反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：
+**新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。
+
+## 6. 合订本
+
+`llms-full.txt` 是 12 篇规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；
+它由 `conformance/gen_docs.py` 从 `docs/` 生成，与正文不会漂移。

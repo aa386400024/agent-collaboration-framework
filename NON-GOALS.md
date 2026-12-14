@@ -31,7 +31,7 @@
 | --- | --- | --- |
 | 死信隔离 | 概念位 | `deadLetter` / `deadLetterReason` 字段 + INV-08 + 反例 |
 | 状态平面并发 | 未定义 | 单写者 + append-only 日志 + INV-15/16 + 重建 CLI |
-| 契约校验 | "可脚本化"口号 | `conformance/` + V1–V17 + CI |
+| 契约校验 | "可脚本化"口号 | `conformance/` + V1–V18 + CI |
 | 审批记录 | 无载体 | `approval.schema.json` + 6 节点 / 3 决策 |
 | 升级消息 | 只有模板文本 | `escalation.schema.json`（≥2 方案强制） |
 | 夜间交付包 | 只有字段组表格 | `delivery-package.schema.json` |

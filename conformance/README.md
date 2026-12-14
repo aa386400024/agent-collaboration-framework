@@ -36,7 +36,9 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 文件 | 职责 |
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
-| `checks.py` | V1–V14、V16、V17 的实现与 `invariants()`（28 条不变量的函数注册表） |
+| `gen_docs.py` | 从真相源渲染 `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`；V18 用同一套渲染结果比对仓内文件 |
+| `checks.py` | V1–V14、V16–V18 的实现与 `invariants()`（28 条不变量的函数注册表） |
+| `guard-registry.json` | 护栏编号与每条护栏的 `limit`（拦不住什么），V17 / V18 的真相源 |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
@@ -51,7 +53,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 3. V1–V17 错误码
+## 3. V1–V18 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -72,6 +74,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V15 | 适配层合规 | 接入仓清单、真实事件 `verdict`、范围语义、回执必备组、策略断言不合规（见 `docs/adapter-conformance.md`） |
 | V16 | 通用层中性占位 | 通用层契约面出现项目标识、项目目录布局、项目工具链命令或本机绝对路径（`reviews/` 与 `CHANGELOG.md` 例外） |
 | V17 | 护栏编号自洽 | 注册表编号不连续、实现产出注册表外的码、文档编号表或「V1–Vn」范围声明与注册表不一致 |
+| V18 | 对外入口自洽 | 生成物（`CONFORMANCE.md` / `llms.txt` / `llms-full.txt`）被手改或未随真相源重生成；不变量缺实现/缺反例且未降级；护栏没写 `limit`；`AGENTS.md` 的版本、路径、命令与真相源对不上 |
 
 ---
 

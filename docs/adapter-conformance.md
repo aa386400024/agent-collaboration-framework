@@ -1,4 +1,4 @@
-# 适配层清单与合规校验（v2.2.0）
+# 适配层清单与合规校验（v2.3.0）
 
 ## 0. 要解决的问题
 
@@ -37,7 +37,40 @@
 python -m conformance.adapter.run_adapter --manifest <适配层清单路径> --root <接入仓根>
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --since 2026-12-01
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --report-only
+python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --level must \
+  --report-json r.json --report-junit r.xml --report-html r.html
 ```
+
+### 2.1 判级：must 阻断、should 建议
+
+A 码不是平铺的一堆错误，每条都有级别，登记在 `conformance/guard-registry.json` 的 V15 `levels` 里：
+
+| 级别 | 含义 | 默认行为 |
+| --- | --- | --- |
+| `must` | 不做就不算接入（A1–A6、A8） | `--level must`（默认）下阻断合并 |
+| `should` | 该做但可解释（A7 策略断言） | 单列为「建议」，不阻断；`--level all` 下才阻断 |
+
+分级的理由：策略包是接入方自己写的项目级断言，它红不代表框架契约没落地，可能只是阈值还没谈拢。把「没谈拢」和「没接入」分成两级，报告才有可操作性。
+
+### 2.2 报告三件套
+
+| 输出 | 用途 |
+| --- | --- |
+| `--report-json` | 机读：`blocking` / `advisory` / `manualChecks` / 退出码。CI 归档、趋势对比、回传都读这一份 |
+| `--report-junit` | 让 CI 界面直接显示结论，不必自建解析 |
+| `--report-html` | 人读：结论在上、逐条证据在中、人工核验项在最后 |
+
+三份都从**同一次运行**生成，避免「报告说绿、退出码是红」。
+
+### 2.3 人工核验项（M1–M4）
+
+全自动化通过 ≠ 完全合规。报告固定单列四项：远端分支保护是否真开启（M1）、门禁失败是否真阻止合并（M2）、策略阈值是否仍与业务口径一致（M3）、`legacyTolerance` 是否只盖历史（M4）。这四项机器判不了，列出来比假装判过更诚实。
+
+### 2.4 A8：门禁挂载取证
+
+接入 Agent 最容易交付的一句话是「已挂 CI」。A8 把它变成文件判据：清单声明 `conformance.ci.workflowPath` → 文件存在 → 文件里真的调用了校验命令 → 没有 `continue-on-error: true` / `|| true` 这类吞失败的写法。四步任一不成立即 must 级 error。
+
+这不是苛求：一次性接入 ≠ 运行时合规（N3）。接入是启动时的指令，闸门是持续约束，二者不能互相替代。
 
 它做六件事：
 
@@ -70,6 +103,6 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>
 1. 先只跑 `--report-only`，把当前 error 与历史债务数量记进交付记录；
 2. 按 A1 → A3 → A5 → A6 → A7 的顺序收敛（清单形状最便宜，策略断言最贵）；
 3. 把 `capabilities` 写成诚实值：`unsupported` 不是丢人，假装 `supported` 才是；
-4. 挂进 CI 时只用 `--since <上次合并点>`，别让历史债务每天刷屏。
+4. 挂进 CI 时只用 `--since <上次合并点>`，别让历史债务每天刷屏；同时在清单里补 `conformance.ci`，让 A8 能证明「真的挂了」而不是「说了挂了」。
 
 > 命名与切点这两件事，第一次接真实仓库就会被教育。首个接入仓（一家私有业务仓，818 张任务单 / 3,931 条事件）跑出 522 个 error，其中 513 个是校验器自己的误判——这也解释了 2.2.1 为何只修工具、不动契约。项目名与路径属适配层取值，不在本仓登记。

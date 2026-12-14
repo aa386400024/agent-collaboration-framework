@@ -10,9 +10,9 @@
 
 | 契约 | Schema | 版本 | 载体 | 主要消费方 |
 | --- | --- | --- | --- | --- |
-| 任务单 | `schemas/task-sheet.schema.json` | 1.2.0 | Markdown frontmatter | 编排者、执行者、reviewer |
-| 状态索引 | `schemas/task-state-index.schema.json` | 1.2.0 | JSON（投影） | 全体、仪表盘 |
-| 状态事件 | `schemas/state-event.schema.json` | 1.0.0 | JSON Lines | 单写者、重建器 |
+| 任务单 | `schemas/task-sheet.schema.json` | 1.3.0 | Markdown frontmatter | 编排者、执行者、reviewer |
+| 状态索引 | `schemas/task-state-index.schema.json` | 1.3.0 | JSON（投影） | 全体、仪表盘 |
+| 状态事件 | `schemas/state-event.schema.json` | 1.1.0 | JSON Lines | 单写者、重建器 |
 | 执行器会话 | `schemas/executor-session.schema.json` | 1.0.0 | JSON（运行态观测） | 编排者、执行器、回收器 |
 | 回执 | `schemas/receipt.schema.json` | 1.0.0 | JSON | reviewer、审计 |
 | 升级消息 | `schemas/escalation.schema.json` | 1.0.0 | JSON | 编排者、人 |
@@ -20,9 +20,11 @@
 | 交付包 | `schemas/delivery-package.schema.json` | 1.0.0 | JSON | 人（晨间验收） |
 | 工具声明 | `schemas/tool-contract.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 工具层 |
 | 审计事件 | `schemas/tool-audit-event.schema.json` | 1.0.0 | JSON | 审计 |
-| 能力声明 | `schemas/agent-card.schema.json` | 1.1.0 | Markdown frontmatter | 编排者（路由） |
+| 能力声明 | `schemas/agent-card.schema.json` | 1.2.0 | Markdown frontmatter | 编排者（路由） |
 | 意见交接件 | `schemas/review-handover.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 协商轮参与方 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 1.0.0 | JSON | 外部协议适配 |
+| 适配层清单 | `schemas/adapter-manifest.schema.json` | 1.1.0 | JSON | 接入项目、框架升级评估 |
+| 策略包 | `schemas/policy-pack.schema.json` | 1.0.0 | JSON | 适配层（项目级断言） |
 
 契约 `$id` 统一形如 `urn:agent-collaboration-framework:schema:<name>:<version>`；版本号必须与 `schemas/versions.json` 的 `contracts.<name>.version` 一致（V12）。
 
@@ -44,6 +46,20 @@
 | 项目取值（目录、命令、工具、策略锚点） | 适配层声明 | 本仓不得出现（见 `adapters/README.md`） |
 
 > 记忆口诀：**枚举在 enums、版本在 versions、不变量在 yaml、状态在日志、结论在回执、取值在适配层。**
+
+---
+
+### Core 与按需（profile）分层
+
+一次吞 12 篇正文，抓错重点的概率不低。所以：**Core 是接入前必读，其余按需**。
+
+| 层 | 内容 | 读它的判据 |
+| --- | --- | --- |
+| **Core** | `task-contract` / `state-machine` / `receipt-contract` / `acceptance` 四篇 + 本文件 | 只要接入就必须读：这四篇定义「做什么、做到哪、凭什么算完」 |
+| 按需 | `human-in-the-loop`（升级 / 审批）、`policy-packs`（项目级断言）、`reliability`（死信 / 重试）、`context-and-memory`（隔离与记忆）、`security-and-policy`（权限与审计）、`autonomous-loop`（自治循环）、`adapter-conformance`（接入时读）、`private-repo-branch-guard`（接入时读） | 用了对应机制才读；没用到的机制不必提前适配 |
+| 查阅 | `tools`（护栏编号表）、`roles`（角色模型）、`evolution`（演进）、`GLOSSARY` | 需要时查，不通读 |
+
+分层不等于「按需的部分可以不遵守」：只要你的接入声明了某项能力（`adapter-manifest.capabilities`），对应规范即转为强制。
 
 ---
 
@@ -102,8 +118,15 @@
 
 ---
 
-## 5. 已知边界
+## 5. 已知边界（每条护栏拦不住什么）
+
+`NON-GOALS.md` 说的是「本仓不做什么」；这里说的是**本仓做了但做得不彻底的地方**。每条护栏的 `limit` 登记在 `conformance/guard-registry.json`，由 `CONFORMANCE.md` 第 2 节原样列出。
 
 - 校验器只做结构与不变量核查，**不判断语义正确性**（见 `docs/acceptance.md` §5 的机读兜底说明）；
 - 事件日志的单写者与锁由适配层声明（`adapters/README.md` §3.7），本仓只规定"必须单写者"；
-- 协议映射只表达本框架 → 标准协议方向，反向映射不在本仓范围内。
+- 协议映射只表达本框架 → 标准协议方向，反向映射不在本仓范围内；
+- **反例集就是真实覆盖率**：28 条不变量各有反例，但未知失效模式不会自己冒出来；`test_mutation.py` 只能证明「已写的判定被挖掉时会被发现」，不能证明「该写的判定都写了」；
+- **一致性不等于正确性**：V14 逐值比对让枚举镜像不漂移，但真相源本身写错时，镜像会忠实地一起错；
+- **静态检查看不到运行时**：A8 只能读到 workflow 文本，「门禁失败是否真的阻止合并」只有一次真实失败能证明（报告里的 `M1`/`M2`）；
+- **只判形态不判刻意规避**：V16 判的是取值的写法形态，换个别名即可绕过，它挡的是无心之失；
+- **外链与外部系统不在射程**：V4 只验仓内相对链接。

@@ -1,48 +1,146 @@
 {
   "fileKind": "guard-registry",
-  "schemaVersion": "1.0.0",
-  "description": "护栏编号的唯一注册表：文档表格、实现文件、范围声明（V1–Vn）三处口径的真相源，由 V17 逐值比对。新增护栏必须先在此登记，再写实现，最后补文档——顺序颠倒会被 V17 当场拦下。",
+  "schemaVersion": "1.1.0",
+  "description": "护栏编号的唯一注册表：文档表格、实现文件、范围声明（V1–Vn）三处口径的真相源，由 V17 逐值比对。新增护栏必须先在此登记，再写实现，最后补文档——顺序颠倒会被 V17 当场拦下。每条护栏必须写 limit：它拦不住什么。只写它拦得住什么，等于让读者以为闸门覆盖面比实际更大。",
   "reserved": [
     {
       "id": "V0",
       "title": "检查器自身异常",
       "impl": ["conformance/checks.py"],
-      "why": "检查器抛异常时不得静默跳过，一律按 V0 显式失败；它描述的是工具坏了，不是契约不合规，因此不占规范面编号。"
+      "why": "检查器抛异常时不得静默跳过，一律按 V0 显式失败；它描述的是工具坏了，不是契约不合规，因此不占规范面编号。",
+      "limit": "只能证明「这一次运行没崩」，不能证明检查逻辑写对了。"
     }
   ],
   "guards": [
-    { "id": "V1", "title": "任务单契约校验", "impl": ["conformance/checks.py"] },
-    { "id": "V2", "title": "状态平面契约校验", "impl": ["conformance/checks.py"] },
-    { "id": "V3", "title": "工件指针存在性", "impl": ["conformance/checks.py"] },
-    { "id": "V4", "title": "相对链接可达", "impl": ["conformance/checks.py"] },
-    { "id": "V5", "title": "编码一致性", "impl": ["conformance/checks.py"] },
-    { "id": "V6", "title": "工具契约校验", "impl": ["conformance/checks.py"] },
-    { "id": "V7", "title": "其余契约族校验", "impl": ["conformance/checks.py"] },
-    { "id": "V8", "title": "不变量校验", "impl": ["conformance/checks.py"] },
-    { "id": "V9", "title": "模板↔schema 漂移", "impl": ["conformance/checks.py"] },
-    { "id": "V10", "title": "README 索引覆盖", "impl": ["conformance/checks.py"] },
-    { "id": "V11", "title": "CHANGELOG 同步与顺序", "impl": ["conformance/checks.py"] },
-    { "id": "V12", "title": "版本三轴一致", "impl": ["conformance/checks.py"] },
-    { "id": "V13", "title": "事件日志重放幂等", "impl": ["conformance/checks.py"] },
-    { "id": "V14", "title": "枚举镜像一致", "impl": ["conformance/checks.py"] },
+    {
+      "id": "V1",
+      "title": "任务单契约校验",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验字段形态、必填与枚举；objective 写得对不对、successCriteria 是否可真验收，机器判不了，仍靠人评审。"
+    },
+    {
+      "id": "V2",
+      "title": "状态平面契约校验",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验索引的结构与内部自洽；索引是否与真实事件流一致要由 V13 重放和适配层 A3/A4 交叉验证，本条单独看等于信任被检对象。"
+    },
+    {
+      "id": "V3",
+      "title": "工件指针存在性",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验指针指向的文件在仓里；文件内容是否真能支撑结论（比如测试报告里到底跑没跑），本条不判。"
+    },
+    {
+      "id": "V4",
+      "title": "相对链接可达",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验仓内相对链接；外链过期、域名失效、需要鉴权才可访问的目标，一律不在覆盖内（离线环境也无法判定）。"
+    },
+    {
+      "id": "V5",
+      "title": "编码一致性",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验字节层面的编码、BOM 与行尾；编码正确但字写错（同音错字、术语混用）它看不出来。"
+    },
+    {
+      "id": "V6",
+      "title": "工具契约校验",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验工具声明的形态；声明与实际权限边界是否一致（声明只读、实际可写）属运行时审计，不在静态检查能力内。"
+    },
+    {
+      "id": "V7",
+      "title": "其余契约族校验",
+      "impl": ["conformance/checks.py"],
+      "limit": "覆盖审批、升级、交付包、审查交接、协议视图、适配层清单、策略包等契约的公共形态；每份契约的流程语义（审批是否真被使用、升级是否真被响应）不在其中。"
+    },
+    {
+      "id": "V8",
+      "title": "不变量校验",
+      "impl": ["conformance/checks.py"],
+      "limit": "只覆盖已登记且已有反例的失效形态；未知失效模式不会自己冒出来——反例集就是本项目的真实测试覆盖率，它比文档可信度更重要。"
+    },
+    {
+      "id": "V9",
+      "title": "模板↔schema 漂移",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验模板占位与 schema 字段集合对齐；模板里的说明文字是否误导读者，不判。"
+    },
+    {
+      "id": "V10",
+      "title": "README 索引覆盖",
+      "impl": ["conformance/checks.py"],
+      "limit": "只验 README 里出现了这些文件名；文件描述是否准确、分类是否合理，不判。"
+    },
+    {
+      "id": "V11",
+      "title": "CHANGELOG 同步与顺序",
+      "impl": ["conformance/checks.py"],
+      "limit": "只判「改了规范面有没有带 CHANGELOG 条目」以及条目顺序；条目内容是否如实描述改动，仍需评审。"
+    },
+    {
+      "id": "V12",
+      "title": "版本三轴一致",
+      "impl": ["conformance/checks.py"],
+      "limit": "只锁版本号在 versions.json、schema $id、CHANGELOG 三处一致；某次改动是否真属 breaking、compatibility 区间写得对不对，靠人判定。"
+    },
+    {
+      "id": "V13",
+      "title": "事件日志重放幂等",
+      "impl": ["conformance/checks.py"],
+      "limit": "只证明同一日志重放两次结果相同（确定性）；投影规则本身是否符合规范语义，本条不能替代 V2 与 INV 系列。"
+    },
+    {
+      "id": "V14",
+      "title": "枚举镜像一致",
+      "impl": ["conformance/checks.py"],
+      "limit": "逐值比对真相源与镜像；如果真相源本身写错，镜像会忠实地一起错——一致性不等于正确性。"
+    },
     {
       "id": "V15",
       "title": "适配层合规入口",
       "impl": ["conformance/adapter/run_adapter.py"],
-      "subcodes": ["A1", "A2", "A3", "A4", "A5", "A6", "A7"]
+      "subcodes": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"],
+      "levels": {
+        "A1": "must",
+        "A2": "must",
+        "A3": "must",
+        "A4": "must",
+        "A5": "must",
+        "A6": "must",
+        "A7": "should",
+        "A8": "must"
+      },
+      "limit": "只验接入仓里能读到的事实：清单、日志、索引、任务单、回执、策略包、workflow 文本。门禁在真实分支保护下是否真的拦住了一次越界提交，只有一次真实的越界尝试能证明。"
     },
     {
       "id": "V16",
       "title": "通用层中性占位",
       "impl": ["conformance/checks.py"],
-      "data": ["conformance/neutrality-rules.json"]
+      "data": ["conformance/neutrality-rules.json"],
+      "limit": "只判断形态（项目标识 / 项目目录 / 工具链命令 / 本机路径）；换一种写法（简称、别名、变量拼接）即可绕过，它挡的是无心之失，不是刻意规避。"
     },
     {
       "id": "V17",
       "title": "护栏编号自洽",
       "impl": ["conformance/checks.py"],
-      "data": ["conformance/guard-registry.json"]
+      "data": ["conformance/guard-registry.json"],
+      "limit": "只锁「编号在四处同一口径」；编号对应的语义是否依然成立、某条护栏是否已经名存实亡，本条不判。"
+    },
+    {
+      "id": "V18",
+      "title": "对外入口与生成物自洽",
+      "impl": ["conformance/checks.py"],
+      "data": [
+        "conformance/gen_docs.py",
+        "conformance/guard-registry.json",
+        "AGENTS.md",
+        "CONFORMANCE.md",
+        "llms.txt",
+        "llms-full.txt"
+      ],
+      "limit": "只比对生成物与真相源是否一致、入口件声明的文件与命令是否真实存在；入口件写得够不够清楚、够不够短，仍靠评审。"
     }
   ],
-  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17 是护栏自身的护栏——前者管通用层有没有混进项目取值，后者管编号口径有没有再漂移。"
+  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩。"
 }

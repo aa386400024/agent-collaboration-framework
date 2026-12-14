@@ -18,6 +18,7 @@ python -c "import jsonschema, yaml; print(jsonschema.__version__)"
 python conformance/run.py            # 先确认基线全绿
 python -m conformance.adapter.run_adapter \
   --manifest examples/example-adapter-manifest.json --root .   # 适配层入口：仓内示例应 0 error
+python conformance/gen_docs.py       # 入口件（CONFORMANCE / llms / llms-full）应与仓内一致
 ```
 
 ---
@@ -98,15 +99,23 @@ python conformance/run.py
 
 ## 6. 一分钟：接进 CI
 
-`.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → `python conformance/run.py --changelog-gate`。接入项目只需把仓路径与分支过滤改成自己的。
+`.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → 单测 → `run.py --changelog-gate` → 适配层入口自检 → 归档结构化报告。接入项目只需把仓路径与分支过滤改成自己的。
+
+**接入仓还要多挂一条**（A8 是 must 级）：在清单里声明 `conformance.ci.workflowPath`，并让该 workflow 真的调用 `run_adapter`、且没有 `continue-on-error` 之类的吞失败写法。声明「已挂 CI」不算数，A8 只认文件。
+
+```bash
+python -m conformance.adapter.run_adapter --manifest <清单> --root . --level must \
+  --report-json acf-report.json --report-junit acf-report.xml
+```
 
 本地提交前的最小动作：
 
 ```bash
+python conformance/gen_docs.py            # 改了真相源就先重生成入口件，否则 V18 失败
 python conformance/run.py --changelog-gate
 ```
 
-改了 `docs/`、`schemas/`、`templates/`、`examples/`、`adapters/`、`conformance/`、`CONTRACTS.md`、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS` 任一项，就必须同时改 `CHANGELOG.md`，否则 V11 直接失败。
+改了 `docs/`、`schemas/`、`templates/`、`examples/`、`adapters/`、`conformance/`、`CONTRACTS.md`、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS` 任一项，就必须同时改 `CHANGELOG.md`，否则 V11 直接失败。改了真相源（契约 / 枚举 / 不变量 / 护栏）还要重跑 `gen_docs.py`，否则 V18 失败——**这两条是「改了东西」与「改动被承认」的分界**。
 
 ---
 
@@ -121,7 +130,9 @@ python conformance/run.py --changelog-gate
 - [ ] 交付记录与回执同 `taskId`、指针互引；
 - [ ] 归档只留 `taskId` / `status` / `artifacts`；
 - [ ] 反例 fixture 确实触发了预期错误码（看 `--verbose` 输出）；
-- [ ] `python conformance/run.py` 全绿，数字已记进交付记录。
+- [ ] `python conformance/gen_docs.py` 无差异，`python conformance/run.py` 全绿，数字已记进交付记录；
+- [ ] 接入仓：`run_adapter --level must` 报告为绿，且 `A8` 通过（workflow 文件真的在调校验命令）；
+- [ ] 报告里的 `M1`–`M4`（人工核验项）有人看过并留了结论。
 
 ---
 

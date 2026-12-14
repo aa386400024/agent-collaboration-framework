@@ -1,9 +1,9 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.2.2",
+    "version": "2.3.0",
     "releasedAt": "2026-12-14",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.2.2 只加护栏与修文档：契约与枚举零变更，新增 V16 中性占位与 V17 护栏编号自洽两条机检，并把示例清单改造成仓内可直接跑通的闭环"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.3.0 把「规范即指令」这一实际用法补成机制：新增 V18 对外入口自洽（CONFORMANCE.md / llms.txt / llms-full.txt 由真相源渲染并与仓内文件逐字节比对）、AGENTS.md 唯一入口、适配层 A 码分级（must / should）与 JUnit / HTML 报告、A8 的 CI 挂载取证；契约面只做一处向后兼容的加法：adapter-manifest 1.1.0 新增可选 conformance.ci"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
@@ -84,8 +84,8 @@
     },
     "adapter-manifest": {
       "path": "schemas/adapter-manifest.schema.json",
-      "version": "1.0.0",
-      "notes": "适配层清单：目录映射 / 状态面存储 / 工具与角色 / 门禁 / 策略包 / 契约支持度 / 历史债务容忍；把 adapters/README 的散文映射变成可机检声明"
+      "version": "1.1.0",
+      "notes": "适配层清单：目录映射 / 状态面存储 / 工具与角色 / 门禁 / 策略包 / 契约支持度 / 历史债务容忍；v1.1.0 新增可选 conformance.ci（workflowPath + command），把「已挂 CI」从自述变成可取证的文件事实（A8，must 级）"
     },
     "policy-pack": {
       "path": "schemas/policy-pack.schema.json",
@@ -94,6 +94,10 @@
     }
   },
   "compatibility": [
+    {
+      "range": ">=2.3.0 <3.0.0",
+      "meaning": "新增 V18（对外入口自洽）与 A8（CI 挂载取证）；adapter-manifest 新增可选 conformance.ci，缺省视为未声明，接入方升级后需补齐才可拿到 A8 通过。其余契约与枚举零变更。"
+    },
     {
       "range": ">=2.2.0 <3.0.0",
       "meaning": "新增 scope.match / scope.amendments / supersedeScope / scope-amended 事件 / adapter-manifest / policy-pack；verified 与 rejected 事件必须携带 verdict，历史事件按适配层清单的 legacyTolerance.verdictBefore 划定容忍边界"

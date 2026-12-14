@@ -39,11 +39,23 @@ jobs:
       - name: 校验器单测（判据回归）
         run: python -m unittest discover -s conformance/tests -v
 
+      - name: 变异测试（挖掉一条判定，反例集必须失守）
+        run: python -m unittest conformance.tests.test_mutation -v
+
+      - name: 生成物不漂移（CONFORMANCE / llms / llms-full 必须与真相源一致）
+        run: |
+          python conformance/gen_docs.py
+          git diff --exit-code -- CONFORMANCE.md llms.txt llms-full.txt \
+            || { echo "生成物与真相源不一致：请在本机跑 python conformance/gen_docs.py 并提交"; exit 1; }
+
       - name: 适配层入口自检（示例清单必须跑通，否则接入方第一步就红）
         run: |
           python -m conformance.adapter.run_adapter \
             --manifest examples/example-adapter-manifest.json --root . \
-            --report-json "$RUNNER_TEMP/adapter-report.json"
+            --level must \
+            --report-json "$RUNNER_TEMP/adapter-report.json" \
+            --report-junit "$RUNNER_TEMP/adapter-report.xml" \
+            --report-html "$RUNNER_TEMP/adapter-report.html"
 
       - name: 契约闸门（PR：与目标分支比对改动集，检查 CHANGELOG 同步）
         if: github.event_name == 'pull_request'
@@ -65,6 +77,8 @@ jobs:
           path: |
             ${{ runner.temp }}/acf-report.json
             ${{ runner.temp }}/adapter-report.json
+            ${{ runner.temp }}/adapter-report.xml
+            ${{ runner.temp }}/adapter-report.html
           if-no-files-found: warn
 
       - name: 事件日志重建幂等（独立取证）

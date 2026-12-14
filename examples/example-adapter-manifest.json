@@ -1,7 +1,7 @@
 {
   "fileKind": "adapter-manifest",
   "schemaVersion": "1.0.0",
-  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.1.0",
   "projectId": "demo-service",
   "frameworkVersionRange": ">=2.2.0 <3.0.0",
   "vendoredContracts": "contracts/agent-collaboration-framework/2.2.2",
@@ -24,27 +24,44 @@
   "conformance": {
     "command": "python conformance/run.py",
     "ciHook": "conformance",
-    "unknownEnumPolicy": "tolerant"
+    "unknownEnumPolicy": "tolerant",
+    "ci": {
+      "workflowPath": ".github/workflows/contracts.yml",
+      "command": "run_adapter"
+    }
   },
   "tools": [
     {
       "category": "workspace-read",
-      "allowedRoles": ["orchestrator", "executor", "reviewer", "researcher", "critic"],
+      "allowedRoles": [
+        "orchestrator",
+        "executor",
+        "reviewer",
+        "researcher",
+        "critic"
+      ],
       "sideEffect": "read-only"
     },
     {
       "category": "workspace-write",
-      "allowedRoles": ["executor"],
+      "allowedRoles": [
+        "executor"
+      ],
       "sideEffect": "restricted-write"
     },
     {
       "category": "gate-execution",
-      "allowedRoles": ["executor", "reviewer"],
+      "allowedRoles": [
+        "executor",
+        "reviewer"
+      ],
       "sideEffect": "read-only"
     },
     {
       "category": "state-store",
-      "allowedRoles": ["orchestrator"],
+      "allowedRoles": [
+        "orchestrator"
+      ],
       "sideEffect": "sensitive"
     }
   ],

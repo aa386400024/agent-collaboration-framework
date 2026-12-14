@@ -42,7 +42,10 @@
 | --- | --- |
 | 不变量（invariant） | 必须恒成立的结构性条件，编号 INV-01…INV-16，目在 `schemas/invariants.yaml` |
 | 反例（counterexample fixture） | `conformance/fixtures/invalid/` 下的违规样例；必须触发登记的预期错误码才算通过 |
-| 护栏（guard） | V1–V17 十七类机读检查；编号真相源是 `conformance/guard-registry.json`，与 `docs/tools.md` §8 逐值对应（由 V17 校验） |
+| 入口件（entry doc） | `AGENTS.md` / `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`：给接入 Agent 读的最小集。后三者由 `gen_docs.py` 从真相源渲染，手改即被 V18 判为漂移 |
+| 护栏 limit | 每条护栏在注册表里登记的「它拦不住什么」。只写拦得住什么会让人高估覆盖面 |
+| 判级（level） | 适配层 A 码的强制级别：`must` 阻断合并，`should` 仅作建议（`--level all` 下才阻断） |
+| 护栏（guard） | V1–V18 十七类机读检查；编号真相源是 `conformance/guard-registry.json`，与 `docs/tools.md` §8 逐值对应（由 V17 校验） |
 | 闸门（gate） | 一次交付前必须跑通的检查集合；本仓的闸门是 `python conformance/run.py` |
 | 投影（projection） | 由事件日志重建索引的过程；`projection` 块记录 `journalPointer` / `lastEventSeq` / `rebuiltAt` |
 | 重建幂等 | 同一日志重建两次，除 `rebuiltAt` 外逐字节一致（INV-15 / INV-16） |

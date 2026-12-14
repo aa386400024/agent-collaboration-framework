@@ -451,8 +451,18 @@ def check_readme(reg: Registry, rep: Report) -> None:
             ROOT / "conformance/state_projection.py",
             ROOT / "conformance/rebuild_index.py",
             ROOT / "conformance/expected.json",
+            ROOT / "conformance/gen_docs.py",
         ],
-        "governance": [ROOT / "CONTRACTS.md", ROOT / "GLOSSARY.md", ROOT / "QUICKSTART.md", ROOT / "CODEOWNERS"],
+        "governance": [
+            ROOT / "AGENTS.md",
+            ROOT / "CONTRACTS.md",
+            ROOT / "GLOSSARY.md",
+            ROOT / "QUICKSTART.md",
+            ROOT / "CODEOWNERS",
+            ROOT / "CONFORMANCE.md",
+            ROOT / "llms.txt",
+            ROOT / "llms-full.txt",
+        ],
     }
     for group, paths in groups.items():
         for path in paths:
@@ -1215,6 +1225,122 @@ def check_normative_docs(reg: Registry, rep: Report) -> None:
             )
 
 
+# ---------------------------------------------------------------- 对外入口自洽（V18）
+
+ENTRY_DOCS = ("AGENTS.md", "CONFORMANCE.md", "llms.txt", "llms-full.txt")
+TRUTH_SOURCES = (
+    "schemas/versions.json",
+    "schemas/contract-enums.json",
+    "schemas/invariants.yaml",
+    "conformance/guard-registry.json",
+)
+
+
+def _rel_or_name(path: Path) -> str:
+    """仓内路径用相对路径，仓外路径（如测试临时目录）退回文件名。
+
+    `rel()` 在目标不在仓内时会抛 ValueError；报告里显示绝对路径既难读也泄露本机布局，
+    所以这里只用文件名标注，判定逻辑完全不受影响。
+    """
+    try:
+        return rel(path)
+    except ValueError:
+        return path.name
+
+
+def check_entrypoints(reg: Registry, rep: Report) -> None:
+    """V18：对外入口件与真相源不得脱钩。
+
+    三件事分开验，因为它们的失效方式不同：
+
+    1. **生成物漂移**：`CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 是从
+       不变量目录、护栏注册表、反例登记表渲染出来的。手改它们不会报错，只会让
+       「文档说 28 条、代码里 27 条」这种漂移重新长出来。这里直接重新渲染一遍比对字节。
+    2. **条款没落地**：不变量目录里每条都必须有实现与反例，或显式降级为
+       `documented-only` 并写明理由。缺实现又没降级就是「写了不算数」。
+    3. **入口件撒谎**：`AGENTS.md` 是接入 Agent 唯一必读的入口，它引用的路径必须真实存在、
+       它写的版本必须等于真相源、它给的命令必须在 CLI 里真的有。入口件写错，
+       Agent 会把错的东西当真执行，并随接入扩散。
+    """
+    from . import gen_docs
+
+    # 1. 生成物不漂移
+    try:
+        expected_files = gen_docs.targets()
+    except Exception as exc:  # 生成器坏掉本身就要显式失败，不能静默跳过
+        rep.fail("V18", f"生成器执行失败：{type(exc).__name__}: {exc}")
+        return
+    for path, content in expected_files.items():
+        name = _rel_or_name(path)
+        if not path.is_file():
+            rep.fail("V18", f"生成物缺失：{name}（跑 python conformance/gen_docs.py）")
+            continue
+        actual = path.read_text(encoding="utf-8")
+        rep.check(
+            "V18",
+            actual == content,
+            f"{name} 与真相源渲染结果不一致——勿手改生成物，改完真相源后重跑 conformance/gen_docs.py",
+        )
+
+    # 2. 条款必须落地，或显式降级
+    rows = gen_docs.invariant_rows()
+    rep.check("V18", bool(rows), "不变量目录为空：schemas/invariants.yaml 未登记任何条款")
+    for row in rows:
+        if row["status"] == "MISSING":
+            rep.fail(
+                "V18",
+                f"{row['id']} 有条款但未落地：实现 {len(row['emitters'])} 处、反例 {len(row['counterexamples'])} 条"
+                "——补实现与反例，或在 invariants.yaml 标注 status: documented-only 并写明理由",
+            )
+            continue
+        rep.check("V18", True, f"{row['id']} 状态 {row['status']}")
+        if row["status"] == "ENFORCED":
+            for key in row["counterexamples"]:
+                rep.check("V18", (gen_docs.EXPECTED.parent.parent / "conformance/fixtures" / key).exists(), f"{row['id']} 登记的反例不存在：{key}")
+
+    # 3. 护栏必须写明它拦不住什么
+    for guard in (load_json(GUARD_REGISTRY).get("guards") or []):
+        rep.check("V18", bool(str(guard.get("limit") or "").strip()), f"{guard.get('id')} 未写 limit：只说拦得住什么，等于夸大覆盖面")
+
+    # 4. 入口件自洽
+    agents = (ROOT / "AGENTS.md")
+    if not agents.is_file():
+        rep.fail("V18", "缺 AGENTS.md：接入 Agent 没有唯一入口，只能从 12 篇正文里自己猜顺序")
+        return
+    text = agents.read_text(encoding="utf-8")
+    framework = (reg.versions.get("framework") or {}).get("version") or ""
+    rep.check("V18", framework and framework in text, f"AGENTS.md 未声明当前 framework 版本 {framework}")
+    for path in TRUTH_SOURCES:
+        rep.check("V18", (ROOT / path).is_file(), f"AGENTS.md 引用的真相源不存在：{path}")
+        rep.check("V18", path in text, f"AGENTS.md 未在真相源优先级里列出 {path}")
+    for path in ENTRY_DOCS:
+        rep.check("V18", (ROOT / path).is_file(), f"对外入口件缺失：{path}")
+        rep.check("V18", path in text, f"AGENTS.md 未指向 {path}")
+    # 契约版本表（CONTRACTS.md §1）与 versions.json 必须一致：
+    # 这张表是接入方判断「我在用哪个版本」的第一入口，写错等于把版本协商变成猜谜。
+    contracts_doc = (ROOT / "CONTRACTS.md").read_text(encoding="utf-8")
+    for name, entry in (reg.versions.get("contracts") or {}).items():
+        path = str(entry.get("path") or "")
+        version = str(entry.get("version") or "")
+        match = re.search(rf"\|\s*`{re.escape(path)}`\s*\|\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\|", contracts_doc)
+        rep.check("V18", bool(match), f"CONTRACTS.md §1 未列出契约 {name}（{path}）")
+        if match:
+            rep.check("V18", match.group(1) == version, f"CONTRACTS.md §1 把 {name} 写成 {match.group(1)}，versions.json 是 {version}")
+
+    # 入口件给的命令必须真的存在：命令行开关写在文档里、代码里没有，是最典型的「文档撒谎」
+    run_py = (ROOT / "conformance/run.py").read_text(encoding="utf-8")
+    adapter_py = (ROOT / "conformance/adapter/run_adapter.py").read_text(encoding="utf-8")
+    for flag, source, name in (
+        ("--changelog-gate", run_py, "conformance/run.py"),
+        ("--report-json", run_py, "conformance/run.py"),
+        ("--level", adapter_py, "conformance/adapter/run_adapter.py"),
+        ("--report-json", adapter_py, "conformance/adapter/run_adapter.py"),
+        ("--report-junit", adapter_py, "conformance/adapter/run_adapter.py"),
+    ):
+        rep.check("V18", flag in text, f"AGENTS.md 未给出 {flag} 的用法")
+        rep.check("V18", flag in source, f"AGENTS.md 提到 {flag}，但 {name} 没有这个开关（文档比代码超前）")
+
+
 STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("契约 $id 与声明一致", check_schemas),
     ("样例契约校验", check_examples),
@@ -1230,6 +1356,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("规范正文条款锚点一致", check_normative_docs),
     ("通用层中性占位", check_neutrality),
     ("护栏编号自洽", check_guard_registry),
+    ("对外入口自洽", check_entrypoints),
 ]
 
 

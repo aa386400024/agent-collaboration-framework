@@ -14,6 +14,49 @@
 
 ---
 
+## [2.3.0] - 2026-12-14
+
+**契约面只做一处向后兼容的加法，其余全是「把规范即指令补成机制」。** 这一版的判断来自一个更准确的使用场景：真实接入方式不是「人读规范写清单」，而是「把整仓丢给接入 Agent，说一句在哪接入」。于是仓库同时是规范和 prompt——任何一句口径不一致都会被当真执行，并随接入扩散到每一个项目。相应地补三件事：给 Agent 一个唯一入口、给入口件一个不许漂移的机制、给「接好了」一个不由 Agent 自己宣布的裁决。
+
+### 新增
+
+- **V18 对外入口自洽**（护栏总数 18）。四个判据：① `CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 与真相源渲染结果逐字节一致；② 每条不变量必须有实现与反例，或显式 `status: documented-only` 并写理由；③ 每条护栏必须写 `limit`；④ `AGENTS.md` 声明的版本、真相源、入口件、命令行开关必须真实存在，`CONTRACTS.md` §1 的契约版本表必须等于 `versions.json`。**它拦的是「文档说 28 条、代码里 27 条」这类漂移，而这类漂移在 Agent 手里会变成执行错误。**
+- **`AGENTS.md` 唯一入口**。真相源优先级（`versions.json` > `contract-enums.json` > `invariants.yaml` > `guard-registry.json` > 生成物 > `docs/` > `README`，旧会话与旧产物不作依据）、Core 必读四篇、接入六步、五条禁止项、三条验收命令、六条常见误读。
+- **生成物三件套**：`python conformance/gen_docs.py` 从真相源渲染 `CONFORMANCE.md`（28 条不变量 → 执行点 → 反例 + 18 条护栏的 limit + 接入验收清单）、`llms.txt`（一页索引）、`llms-full.txt`（12 篇正文的合规摘编：章节骨架 + 可判定条款）。渲染是确定性的（不写生成时间、不受文件是否已存在影响），因此可以逐字节比对。
+- **适配层判级与报告**：A 码分级登记在注册表 V15 `levels`（A1–A6、A8 = `must`，A7 = `should`），`--level must|all` 决定阻断范围；新增 `--report-junit`（供 CI 界面直接显示）与 `--report-html`（人读）；`--report-json` 升到 1.1.0，新增 `blocking` / `advisory` / `manualChecks`。
+- **A8 门禁挂载取证**（must 级）：清单声明 `conformance.ci.workflowPath` → 文件存在 → 真的调用了校验命令 → 没有 `continue-on-error: true` / `|| true` 这类吞失败写法。「已挂 CI」从自述变成文件事实。
+- **人工核验项 M1–M4**：远端分支保护是否真开启、门禁失败是否真阻止合并、策略阈值是否仍对、`legacyTolerance` 是否只盖历史。报告里固定单列，不并入自动结论。
+- **变异测试** `conformance/tests/test_mutation.py`：分别挖掉 schema 校验、单条不变量求值、中性占位扫描，断言对应反例集必须随之失守。它回答的问题比行覆盖率更直接：**少了这条判定，有没有人发现。**
+- **`adapter-manifest` 1.1.0**：新增可选 `conformance.ci`（`workflowPath` + `command`），向后兼容。
+
+### 修复
+
+- **`CONTRACTS.md` §1 的契约版本表长期滞后**（任务单/索引写 1.2.0 实际 1.3.0、状态事件写 1.0.0 实际 1.1.0、能力声明写 1.1.0 实际 1.2.0，且缺适配层清单与策略包两行）。这类漂移原先没有任何闸门覆盖，现在由 V18 逐值比对。
+- **`docs/adapter-conformance.md` 的用法段**只列到 `--report-only`，与实现脱节；补上判级、报告三件套、A8、人工核验四节。
+- **`QUICKSTART.md` 的前置与自查**未提生成物与 A8，导致「改了真相源忘了重生成」和「声明天链接」两条都无从发现；已补。
+
+### 增强
+
+- **`CONFORMANCE.md` 兼作接入验收清单**：第 3 节用祈使句写成六步，Agent 可照着自查，不必通读 12 篇正文自己总结。
+- **每条护栏都写了 `limit`**（它拦不住什么），`CONTRACTS.md` §5 与 `CONFORMANCE.md` §2 同步展开。只写拦得住什么，是最常见的护栏文档失真方式。
+- **`CONTRACTS.md` 新增 Core / 按需分层**：Core 四篇 + 本文件为必读，其余按需；声明了 `capabilities` 的能力对应规范即转为强制。
+- **README 增「与同类项目的分工」对照表**（A2A / OpenWOP / Agent Orchestra / CHAP / 编排运行时），用定位差异替代 star 数说服。
+
+### 验证
+
+- 框架侧：`python conformance/run.py` → **948 项检查 / 0 失败**；fixtures 49/49（13 正例 + 36 反例 / 18 分组）；不变量 28/28，全部 ENFORCED。
+- 单测：`python -m unittest discover -s conformance/tests` → **70 项 OK**（原 49 + 入口件 16 + 变异 5）。
+- 适配层：示例清单 → **10 项检查 / 0 阻断 / 0 建议 / 0 warn**，A8 通过（`.github/workflows/contracts.yml` 调用 `run_adapter`），人工核验 4 项单列。
+- 生成物：`gen_docs.py` 连跑两次 0 差异；手改 `CONFORMANCE.md` 加一行 → V18 当场报漂移（`test_hand_edited_generated_file_is_rejected` 固化）。
+
+### 兼容性
+
+- **契约面只有一处加法**：`adapter-manifest` 1.0.0 → 1.1.0（可选 `conformance.ci`）。既有清单不改也能被解析，只是拿不到 A8 通过；其余 16 份 schema 的 `$id` 与 `contract-enums.json` 的 `schemaVersion` 均未动。
+- **行为变化**：适配层默认判级改为 `must` 阻断（原为所有 error 都阻断）。若接入仓已在 CI 里用 `--report-only` 或依赖 A7 阻断，需改用 `--level all` 保持原行为。
+- **`CONFORMANCE.md` / `llms.txt` / `llms-full.txt` 是生成物**：接入方若要引用条款，引用它们没问题；要改内容请改真相源。
+
+---
+
 ## [2.2.2] - 2026-12-14
 
 **契约零变更，补的是护栏自己的覆盖面。** 上一版把 V15 接到真实接入仓后留下的三处口径缺口，这次一次收掉：规则写在文档里但没进闸门、编号在三处文档里各说一套、示例清单在自己的仓库里跑不通。

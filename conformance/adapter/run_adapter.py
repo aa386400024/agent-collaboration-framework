@@ -522,7 +522,174 @@ def policy_violations(rule: dict[str, Any], sheet: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------- 入口
 
 
-def evaluate(manifest_path: Path, root: Path, since: datetime | None = None) -> AdapterReport:
+GUARD_REGISTRY = FRAMEWORK_ROOT / "conformance/guard-registry.json"
+
+
+def level_map() -> dict[str, str]:
+    """A 码的强制级别（must / should / may），真相源是护栏注册表里 V15 的 levels。
+
+    为什么级别要进注册表而不是写死在这里：级别决定「红了能不能合」——
+    它是接入方要不要改代码的依据，属于契约面，不属于实现细节。
+    """
+    try:
+        data = load_json(GUARD_REGISTRY)
+    except (OSError, ValueError):
+        return {}
+    entry = next((g for g in data.get("guards") or [] if g.get("id") == "V15"), None)
+    return dict((entry or {}).get("levels") or {})
+
+
+# 机器判不了、但结论离开它就是空头支票的几件事。报告里必须显式列出，不许假装全自动。
+MANUAL_CHECKS: list[dict[str, str]] = [
+    {
+        "id": "M1",
+        "question": "远端分支保护是否真的开启，且覆盖到本次改动的目标分支？",
+        "why": "A8 只能读到 workflow 文本；保护规则是否覆盖该分支、是否被临时关闭，只有平台侧能看到。",
+    },
+    {
+        "id": "M2",
+        "question": "门禁失败时是否真的阻止合并，而不是只发一条通知？",
+        "why": "required check 与「跑完挂着」在文本上几乎一样，只有一次真实失败能证明。",
+    },
+    {
+        "id": "M3",
+        "question": "策略包里的阈值（风险下限、范围完整性、字段存在性）是否仍与业务口径一致？",
+        "why": "策略包是接入方自己写的断言，机器只能执行它，不能判断它是不是还该这么写。",
+    },
+    {
+        "id": "M4",
+        "question": "legacyTolerance 是否仍只覆盖历史数据，没有被用来盖住新问题？",
+        "why": "容忍区间是时间切片，机器只能比对时间，不能判断「这条历史债该不该已经还完」。",
+    },
+]
+
+
+def check_ci(root: Path, manifest: dict[str, Any], report: AdapterReport) -> None:
+    """A8：门禁是否真的挂在 CI 上。
+
+    这条对应 N3——一次性接入不等于运行时合规。接入 Agent 最容易交付的一句话是
+    「已挂 CI」，而这句话在文本上看不出来真假。判据只能落到文件：
+    清单里声明 workflow 路径 -> 文件存在 -> 文件里真的调用了校验命令 -> 没有吞掉失败。
+    """
+    before = len(report.errors)
+    ci = (manifest.get("conformance") or {}).get("ci")
+    if not isinstance(ci, dict) or not ci.get("workflowPath"):
+        report.error(
+            "A8",
+            "清单未声明 conformance.ci.workflowPath：无法证明门禁常驻（一次性接入 ≠ 运行时合规）",
+        )
+        return
+    workflow = root / str(ci["workflowPath"])
+    if not workflow.is_file():
+        report.error("A8", f"清单声明的 workflow 不存在：{ci['workflowPath']}")
+        return
+    text = workflow.read_text(encoding="utf-8", errors="replace")
+    command = str(ci.get("command") or "run_adapter")
+    report.ok("A8", f"{ci['workflowPath']} 未调用 {command}：「已挂 CI」必须能被文件证明", command in text)
+    swallow = "continue-on-error: true" in text or "|| true" in text
+    report.ok("A8", f"{ci['workflowPath']} 存在吞掉失败的写法（continue-on-error / || true），门禁形同虚设", not swallow)
+    if report.section(before):
+        print(f"  PASS  CI 挂载（A8）                ({ci['workflowPath']} 调用 {command})")
+
+
+def partition(report: AdapterReport, level: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """按级别劈成「阻断」与「建议」两类。
+
+    level=must：只有 must 级错误阻断合并（TCK 的 --level must 语义）；
+    level=all ：所有级别都阻断（发布前的严格档）。
+    """
+    levels = level_map()
+    blocking: list[tuple[str, str]] = []
+    advisory: list[tuple[str, str]] = []
+    for code, message in report.errors:
+        if levels.get(code, "must") == "must" or level == "all":
+            blocking.append((code, message))
+        else:
+            advisory.append((code, message))
+    return blocking, advisory
+
+
+def _esc(text: str) -> str:
+    return (
+        str(text)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def write_junit(path: Path, report: AdapterReport, blocking: list[tuple[str, str]], advisory: list[tuple[str, str]], manifest_path: Path, root: Path) -> None:
+    """JUnit XML：让接入仓用现成的 CI 界面显示结论，不必自建解析。"""
+    levels = level_map()
+    cases: list[str] = []
+    total = 0
+    failures = 0
+    for code in sorted(levels, key=lambda c: (len(c), c)):
+        total += 1
+        errs = [m for c, m in blocking if c == code]
+        fails = [m for c, m in advisory if c == code]
+        body = ""
+        if errs:
+            failures += 1
+            body = f'<failure message="{_esc(errs[0])}">{_esc(chr(10).join(errs))}</failure>'
+        elif fails:
+            body = f'<system-out>SHOULD 级问题（不阻断）：{_esc(chr(10).join(fails))}</system-out>'
+        name = f"{code} [{levels[code]}]"
+        cases.append(f'    <testcase classname="acf.adapter" name="{_esc(name)}">{body}</testcase>')
+    xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<testsuite name="acf-adapter-conformance" tests="{total}" failures="{failures}">',
+        f'    <properties><property name="manifest" value="{_esc(manifest_path)}"/><property name="root" value="{_esc(root)}"/></properties>',
+        *cases,
+        "</testsuite>",
+        "",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(xml), encoding="utf-8")
+
+
+def write_html(path: Path, report: AdapterReport, blocking: list[tuple[str, str]], advisory: list[tuple[str, str]], manifest_path: Path, root: Path) -> None:
+    """人读报告：结论在上，逐条证据在中，机器判不了的部分在最后。"""
+    levels = level_map()
+    status = "PASS" if not blocking else "FAIL"
+    rows = []
+    for code in sorted(levels, key=lambda c: (len(c), c)):
+        errs = [m for c, m in blocking if c == code]
+        warns = [m for c, m in advisory if c == code]
+        state = "FAIL" if errs else ("WARN" if warns else "PASS")
+        detail = "".join(f"<li>{_esc(m)}</li>" for m in errs + warns) or "<li>—</li>"
+        rows.append(
+            f"<tr class='{state.lower()}'><td>{code}</td><td>{levels[code]}</td><td>{state}</td><td><ul>{detail}</ul></td></tr>"
+        )
+    manual = "".join(f"<li><b>{m['id']}</b> {_esc(m['question'])}<br><small>{_esc(m['why'])}</small></li>" for m in MANUAL_CHECKS)
+    html = f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>ACF 适配层合规报告</title>
+<style>
+body{{font:14px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;margin:2rem;color:#1a1a1a}}
+h1{{font-size:1.4rem;margin:0 0 .5rem}} .meta{{color:#666;font-size:.85rem}}
+.badge{{display:inline-block;padding:.15rem .6rem;border-radius:4px;color:#fff;font-weight:600}}
+.pass{{background:#1a7f37}} .fail{{background:#cf222e}} .warn{{background:#9a6700}}
+table{{border-collapse:collapse;width:100%;margin:1rem 0}} th,td{{border:1px solid #d0d7de;padding:.5rem;text-align:left;vertical-align:top}}
+th{{background:#f6f8fa}} tr.fail td{{background:#fff5f5}} tr.pass td{{background:#f6fff8}}
+ul{{margin:0;padding-left:1.1rem}} small{{color:#666}}
+</style></head><body>
+<h1>ACF 适配层合规报告</h1>
+<p><span class="badge {'pass' if status == 'PASS' else 'fail'}">{status}</span>
+<span class="meta">检查项 {report.checks} ｜ 阻断 {len(blocking)} ｜ 建议 {len(advisory)}</span></p>
+<p class="meta">清单：{_esc(manifest_path)}<br>仓库根：{_esc(root)}</p>
+<table><thead><tr><th>错误码</th><th>级别</th><th>结论</th><th>明细</th></tr></thead><tbody>
+{''.join(rows)}
+</tbody></table>
+<h2>需人工核验（全自动通过 ≠ 完全合规）</h2>
+<ul>{manual}</ul>
+</body></html>
+"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
+
+
+def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, level: str = "must") -> AdapterReport:
     registry = Registry.load()
     report = AdapterReport()
     manifest = load_json(manifest_path)
@@ -530,6 +697,7 @@ def evaluate(manifest_path: Path, root: Path, since: datetime | None = None) -> 
     print(f"清单：{manifest_path}")
     print(f"仓库：{root}")
     print(f"框架：{registry.versions.get('framework', {}).get('version')}")
+    print(f"级别：{level}（must 级错误才阻断合并；--level all 全阻断）")
     print()
 
     check_manifest_shape(registry, manifest, report)
@@ -542,23 +710,30 @@ def evaluate(manifest_path: Path, root: Path, since: datetime | None = None) -> 
     sheets = check_sheets(registry, root, manifest, report, index_data)
     check_receipts(root, manifest, report)
     check_policies(registry, root, manifest, report, sheets)
+    check_ci(root, manifest, report)
 
+    blocking, advisory = partition(report, level)
     print()
     print(f"事件/结论：{stats['events']} 条事件，严格校验结论 {stats['strict_verdict']} 条，历史容忍 {stats['legacy_verdict']} 条")
-    print(f"总计：检查项 {report.checks}，error {len(report.errors)}，warn {len(report.warnings)}")
-    if report.warnings:
-        for code, message in report.warnings[:10]:
-            print(f"  WARN [{code}] {message}")
-        if len(report.warnings) > 10:
-            print(f"  …… 其余 {len(report.warnings) - 10} 条 warn 略")
-    if report.errors:
-        for code, message in report.errors[:15]:
+    print(f"总计：检查项 {report.checks}，阻断 {len(blocking)}，建议 {len(advisory)}，warn {len(report.warnings)}")
+    for code, message in report.warnings[:10]:
+        print(f"  WARN [{code}] {message}")
+    for code, message in advisory[:10]:
+        print(f"  SHOULD [{code}] {message}")
+    if blocking:
+        for code, message in blocking[:15]:
             print(f"  ERROR [{code}] {message}")
-        if len(report.errors) > 15:
-            print(f"  …… 其余 {len(report.errors) - 15} 条 error 略")
-        print("结果：FAIL（新事实必须合规；历史债务按清单 legacyTolerance 单独计数）")
+        if len(blocking) > 15:
+            print(f"  …… 其余 {len(blocking) - 15} 条 error 略")
+        print("结果：FAIL（must 级事实必须合规；历史债务按清单 legacyTolerance 单独计数）")
     else:
-        print("结果：PASS（清单可解析、事件结论齐备、任务单与索引自洽、策略断言无 error 命中）")
+        print("结果：PASS（清单可解析、事件结论齐备、任务单与索引自洽、策略断言无阻断项、CI 挂载可证）")
+    print()
+    print(f"需人工核验 {len(MANUAL_CHECKS)} 项（报告里单列，不并入自动结论）：")
+    for item in MANUAL_CHECKS:
+        print(f"  {item['id']} {item['question']}")
+    report.blocking = blocking  # type: ignore[attr-defined]
+    report.advisory = advisory  # type: ignore[attr-defined]
     return report
 
 
@@ -567,31 +742,51 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", required=True, help="adapter-manifest 清单路径")
     parser.add_argument("--root", default=".", help="接入仓根目录（默认当前目录）")
     parser.add_argument("--since", default=None, help="只校验该时间之后的变更（ISO 8601）")
+    parser.add_argument("--level", choices=("must", "all"), default="must", help="must：只让 must 级错误阻断合并（默认）；all：所有级别都阻断")
     parser.add_argument("--report-only", action="store_true", help="只出报告，不因 error 返回非零")
-    parser.add_argument("--report-json", default=None, metavar="PATH", help="把结构化结果写到该路径（支持仓外绝对路径）")
+    parser.add_argument("--report-json", default=None, metavar="PATH", help="机读报告（CI 归档 / 回传同一形状）")
+    parser.add_argument("--report-junit", default=None, metavar="PATH", help="JUnit XML（供 CI 界面直接展示）")
+    parser.add_argument("--report-html", default=None, metavar="PATH", help="人读 HTML 报告")
     args = parser.parse_args(argv)
     since = parse_dt(args.since) if args.since else None
-    report = evaluate(Path(args.manifest), Path(args.root), since)
-    exit_code = 0 if args.report_only or not report.errors else 1
+    manifest_path = Path(args.manifest)
+    root = Path(args.root)
+    report = evaluate(manifest_path, root, since, args.level)
+    blocking = getattr(report, "blocking", report.errors)
+    advisory = getattr(report, "advisory", [])
+    exit_code = 0 if args.report_only or not blocking else 1
     if args.report_json:
         payload = {
             "tool": "acf-adapter-conformance",
-            "reportVersion": "1.0.0",
+            "reportVersion": "1.1.0",
             "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "manifest": str(Path(args.manifest)),
-            "root": str(Path(args.root)),
+            "manifest": str(manifest_path),
+            "root": str(root),
+            "level": args.level,
             "checks": report.checks,
-            "errors": len(report.errors),
+            "blocking": len(blocking),
+            "advisory": len(advisory),
             "warnings": len(report.warnings),
-            "result": "PASS" if not report.errors else "FAIL",
+            "result": "PASS" if exit_code == 0 else "FAIL",
             "exitCode": exit_code,
-            "errors_detail": [{"code": code, "message": message} for code, message in report.errors],
+            "blocking_detail": [{"code": code, "message": message} for code, message in blocking],
+            "advisory_detail": [{"code": code, "message": message} for code, message in advisory],
             "warnings_detail": [{"code": code, "message": message} for code, message in report.warnings],
+            "manualChecks": MANUAL_CHECKS,
+            "note": "全自动通过不等于完全合规：manualChecks 必须由人（或平台侧）逐条确认。",
         }
         out = Path(args.report_json)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"结构化报告：{out}")
+    if args.report_junit:
+        out = Path(args.report_junit)
+        write_junit(out, report, blocking, advisory, manifest_path, root)
+        print(f"JUnit 报告：{out}")
+    if args.report_html:
+        out = Path(args.report_html)
+        write_html(out, report, blocking, advisory, manifest_path, root)
+        print(f"HTML 报告：{out}")
     return exit_code
 
 

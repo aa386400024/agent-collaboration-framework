@@ -1,0 +1,125 @@
+# AGENTS.md — 给接入 Agent 的唯一入口
+
+> 本仓当前 **framework 2.3.0**（enums 2.2.0）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+>
+> 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
+> 哪几件事做了就算失败。
+
+---
+
+## 0. 这个仓是什么，不是什么
+
+**是**：规范（Markdown）+ 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门（`conformance/`）+ 适配层合规校验（`conformance/adapter/`）。
+
+**不是**：运行时。不做调度、编排、会话隔离、业务实现——这些是平台层的事，本仓只定「谁做、做到哪算完、凭什么说做完了、卡住找谁拍板」。
+
+判断依据：如果一个问题能用「把规则写成机读契约，再用闸门证明规则生效」解决，它属于本仓；如果它需要调模型、管进程、做重试调度，它不属于本仓（见 `NON-GOALS.md`）。
+
+---
+
+## 1. 真相源优先级（冲突时左边赢）
+
+按顺序取，**冲突时以靠前的为准**：
+
+1. `schemas/versions.json` —— 三轴版本（framework / enums / contracts）与兼容区间
+2. `schemas/contract-enums.json` —— 枚举、状态迁移表、标识模式的唯一真相源
+3. `schemas/invariants.yaml` —— 28 条不变量的规范目录（每条带实现指针与反例）
+4. `conformance/guard-registry.json` —— 护栏编号（V1–V18）与每条护栏「拦不住什么」
+5. `CONFORMANCE.md` —— 条款 → 执行点 → 反例的映射表（**生成物**，用于核对，不作真相源）
+6. `docs/` 正文 —— 语义解释与取舍理由
+7. `README.md` 概述 —— 只用于建立印象，**不得**作为取值的依据
+8. 旧会话、旧文档副本、已生成的 bundle、别人的转述 —— **不作为依据**
+
+两条由此推出的硬规矩：
+
+- **不得从旧会话、旧文档副本或已生成的产物推断当前协议。** 版本号、枚举值、护栏编号、目录约定，一律回上面的 1–4 取。
+- **生成物不许手改。** `CONFORMANCE.md`、`llms.txt`、`llms-full.txt` 由 `python conformance/gen_docs.py` 从真相源渲染；手改会被 V18 判为漂移。
+
+---
+
+## 2. 读什么（最小必读集）
+
+Core 四篇，接入前必须读：
+
+- `docs/task-contract.md` —— 任务单与工件模型（单载体原则：frontmatter 是唯一数据源）
+- `docs/state-machine.md` —— 状态机与事件溯源（索引是投影，不是真相）
+- `docs/receipt-contract.md` —— 回执与验收结论（没有回执等于没交付）
+- `docs/acceptance.md` —— 验收口径与判定顺序
+
+治理与工具：
+
+- `CONTRACTS.md` —— 契约怎么改、新护栏怎么加（**反例优先**，见 §3）
+- `conformance/README.md` —— 校验器怎么跑、错误码怎么读
+
+按需（用到哪条读哪条，不要一次全读）：`docs/human-in-the-loop.md`、`docs/policy-packs.md`、`docs/reliability.md`、`docs/context-and-memory.md`、`docs/security-and-policy.md`、`docs/autonomous-loop.md`、`docs/evolution.md`、`docs/tools.md`、`docs/adapter-conformance.md`、`docs/private-repo-branch-guard.md`、`docs/roles.md`。
+
+一次吞全文的场合：直接读 `llms-full.txt`（合规摘编：每篇的章节骨架 + 可判定条款），读完再回原文档确认上下文。
+
+---
+
+## 3. 接入步骤（照做，不要自创顺序）
+
+1. **先让示例跑绿**：在框架仓根执行
+   `python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .`
+   它必须 0 error。红了先修环境，不要带着红的环境开始改清单——否则你分不清是环境问题还是自己的问题。
+2. **复制清单**：把 `examples/example-adapter-manifest.json` 复制到接入仓，逐项替换为接入仓的真实取值（目录映射、状态面路径、门禁命令、策略包、版本区间）。
+3. **先声明未知**：拿不准的字段宁可显式声明（如 `unknownEnumPolicy: tolerant`）也不要留空；留空等于让闸门替你猜。
+4. **跑接入检查**：
+   `python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --level must --report-json acf-report.json`
+5. **挂进 CI**：把同一条命令写进接入仓的 workflow，用 `--level must` 卡合并。声明「已挂 CI」不算数，报告里必须有 `A8` 通过。
+6. **交付凭证**：`acf-report.json`（需要人读时加 `--report-junit` / `--report-html`）+ 逐条核对的 `CONFORMANCE.md` 第 1 节。
+
+---
+
+## 4. 不许做的事（做了就算失败）
+
+- **不要把项目特定取值写进通用层。** 目录名、命令、包管理器、业务实体、真实任务标识只允许出现在接入仓的适配层清单里。`examples/`、`templates/`、`docs/`、`schemas/` 属于通用层，由 V16 扫描。
+- **不要自称接好了。** 「Agents can work. They cannot declare success.」——对应本仓 INV-22（门禁不可绕过）与 INV-12（证据无占位）。唯一凭证是 `run_adapter` 的报告。
+- **不要在没写反例的情况下新增条款或护栏。** 顺序是：注册表登记 → 反例 + `expected.json` 登记 → 实现 → 文档表格。反例不触发 = 护栏失效，`run.py` 会判它失效。
+- **不要跳过 `--changelog-gate`。** 改了契约面或规范面就必须带 CHANGELOG 条目；本地不带这个开关等于自我豁免。
+- **不要手改生成物与数字。** 检查项总数、反例条数、单测条数这类数字，以 `run.py --report-json` 的输出为准。
+
+---
+
+## 5. 验收（三条命令，缺一不可）
+
+```bash
+# 1. 框架仓自身：契约面自洽 + 正例全绿 + 反例全部被拦
+python conformance/run.py --report-json acf.json
+
+# 2. 判据回归：检查器本身没被改坏
+python -m unittest discover -s conformance/tests
+
+# 3. 接入仓：报告为绿才算接好
+python -m conformance.adapter.run_adapter \
+  --manifest <接入仓清单> --root <接入仓> --level must --report-json acf-report.json
+```
+
+三类退出码含义：`0` 通过；`1` 存在 error（阻断）；适配层 `--report-only` 下恒为 0，仅供取报告。
+
+---
+
+## 6. 常见误读（每条都被真实踩过）
+
+| 误读 | 实际 |
+| --- | --- |
+| 「索引就是状态」 | 索引是事件日志的**投影**，可重建；真相是 append-only 的 journal |
+| 「回执写 completed 就算完成」 | 回执必须有验收结论与门禁结果，缺一组即不成立（`docs/receipt-contract.md`） |
+| 「V15 在 checks.py 里」 | V15（适配层合规）实现在 `conformance/adapter/run_adapter.py`，子码 A1–A8 |
+| 「本地绿了 CI 就绿」 | 两者的改动集来源不同：CI 用 `--changelog-base` 比对基线，本地默认读工作区 |
+| 「examples 是给人看的」 | 它是接入 Agent 抄的模板，所以必须可运行——这正是 2.2.2 修过的 P0 |
+| 「护栏越多越安全」 | 每条护栏都写了它拦不住什么（`conformance/guard-registry.json` 的 `limit`）；不看 limit 会高估覆盖面 |
+
+---
+
+## 7. 改了东西之后
+
+改真相源（契约、枚举、不变量、护栏）→ 跑 `python conformance/gen_docs.py` 重新生成入口件 → 跑 §5 的三条命令 → 带 CHANGELOG 提交。顺序颠倒会被闸门拦下：`V11`（CHANGELOG 同步）、`V17`（编号口径）、`V18`（入口件与真相源）。
+
+---
+
+## 8. 版本与兼容
+
+- 版本三轴见 `schemas/versions.json`；消费端按 `contractRef` 版本分派解析，`schemaVersion` 字段已弃用。
+- 兼容区间以 `versions.json` 的 `compatibility` 为准；不在区间内的接入方必须显式声明 `unknownEnumPolicy`，默认 `tolerant`。
+- 框架升级是攒批的：小修与护栏增补走 patch/minor，契约破坏性变更必须走 `CONTRACTS.md` 的 RFC 流程。
