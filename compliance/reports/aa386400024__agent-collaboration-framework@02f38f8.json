@@ -1,0 +1,45 @@
+{
+  "tool": "acf-adapter-conformance",
+  "reportVersion": "1.2.0",
+  "generatedAt": "2026-12-14T06:47:01+00:00",
+  "manifest": "examples\\example-adapter-manifest.json",
+  "root": ".",
+  "level": "must",
+  "provenance": {
+    "repo": "aa386400024/agent-collaboration-framework",
+    "commit": "02f38f849fbbbea0b4eefb7f830563bf02f774c7",
+    "frameworkVersion": "2.7.1"
+  },
+  "checks": 10,
+  "blocking": 0,
+  "advisory": 0,
+  "warnings": 0,
+  "result": "PASS",
+  "exitCode": 0,
+  "blocking_detail": [],
+  "advisory_detail": [],
+  "warnings_detail": [],
+  "manualChecks": [
+    {
+      "id": "M1",
+      "question": "远端分支保护是否真的开启，且覆盖到本次改动的目标分支？",
+      "why": "A8 只能读到 workflow 文本；保护规则是否覆盖该分支、是否被临时关闭，只有平台侧能看到。"
+    },
+    {
+      "id": "M2",
+      "question": "门禁失败时是否真的阻止合并，而不是只发一条通知？",
+      "why": "required check 与「跑完挂着」在文本上几乎一样，只有一次真实失败能证明。"
+    },
+    {
+      "id": "M3",
+      "question": "策略包里的阈值（风险下限、范围完整性、字段存在性）是否仍与业务口径一致？",
+      "why": "策略包是接入方自己写的断言，机器只能执行它，不能判断它是不是还该这么写。"
+    },
+    {
+      "id": "M4",
+      "question": "legacyTolerance 是否仍只覆盖历史数据，没有被用来盖住新问题？",
+      "why": "容忍区间是时间切片，机器只能比对时间，不能判断「这条历史债该不该已经还完」。"
+    }
+  ],
+  "note": "全自动通过不等于完全合规：manualChecks 必须由人（或平台侧）逐条确认。"
+}
