@@ -399,7 +399,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         out = Path(args.report_json)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        out.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            # 不给 newline="\n" 就会在 Windows 上写出 CRLF，而 V5（编码一致性）会扫到这份报告：
+            # 于是 AGENTS.md §5 规定的验收命令，跑完一次就让下一次运行变红——假红线来自工具本身。
+            newline="\n",
+        )
         print(f"结构化报告：{out}")
 
     return exit_code

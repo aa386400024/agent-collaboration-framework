@@ -396,11 +396,7 @@ def check_links(reg: Registry, rep: Report) -> None:
 
 
 def check_encoding(reg: Registry, rep: Report) -> None:
-    for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
-            continue
-        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
-            continue
+    for path in _scannable_text_files():
         raw = path.read_bytes()
         rep.check("V5", not raw.startswith(b"\xef\xbb\xbf"), f"{rel(path)} 带 UTF-8 BOM")
         try:
@@ -409,6 +405,36 @@ def check_encoding(reg: Registry, rep: Report) -> None:
             rep.fail("V5", f"{rel(path)} 非 UTF-8：{exc}")
             continue
         rep.check("V5", b"\r\n" not in raw, f"{rel(path)} 含 CRLF 行尾")
+
+
+def _scannable_text_files() -> list[Path]:
+    """V5 的扫描集：仓库认得的文本文件。
+
+    用 `git ls-files --cached --others --exclude-standard` 而不是 `rglob("*")`：
+    后者会把 `.gitignore` 明确声明「不属于仓库」的文件也算进来（闸门报告、编辑器目录、虚拟环境），
+    于是「文件在磁盘上存在」被当成「文件违约」——一条与 `.gitignore` 直接矛盾的判定。
+    非 git 环境（例如解压出来的源码包）退回全量扫描，宁可多扫，不静默漏扫。
+    """
+    import subprocess
+
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+        )
+    except OSError:
+        proc = None
+    if proc is not None and proc.returncode == 0 and proc.stdout:
+        files = [ROOT / name for name in proc.stdout.split("\0") if name]
+        return sorted(p for p in files if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES)
+    out = []
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+            continue
+        out.append(path)
+    return out
 
 
 # ---------------------------------------------------------------- 工件指针

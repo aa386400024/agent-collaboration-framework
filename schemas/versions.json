@@ -1,9 +1,9 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.6.1",
+    "version": "2.7.0",
     "releasedAt": "2026-12-14",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）+ 跨项目台账（compliance）；2.3.0 补「规范即指令」的唯一入口与入口件自洽（V18、AGENTS.md、A 码 must/should 分级）；2.4.0 把一次性接入补成持续取证（adapter-report 回传契约、collect_reports 台账、V19）；2.5.0 补齐「人的位置」与「模型的身份」两条链：final-review 终审节点与 approverKind（INV-29）、model-identity 契约与回执绑定（INV-30）、未消解分歧不得收尾（INV-31）、gateProfile 受控词表与风险档下限（INV-32）、门禁分档 --profile 与分档完备护栏 V20；2.6.0 让终审对一人开发可用：approval 1.2.0 引入 reviewIndependence 与 soloAttestation，INV-29 由「一律禁止自签」改为「自签必须显式降级并带可判补偿控制」（冷却期下限、签后重跑、R2 回滚方案），把无法满足的约束换成看得见的降级；2.6.1 回应第一个真实接入仓跑出来的破坏性影响：2.5.0 收紧 gateProfile 词表时没有留迁移窗口，导致 30 张已写下历史的任务单（light / strict）一次性判死。修法是读时别名映射（gateProfileAliases）而非改写历史单据——别名照旧受风险档下限约束，接入层计数告警，新单禁用"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）+ 跨项目台账（compliance）；2.3.0 补「规范即指令」的唯一入口与入口件自洽（V18、AGENTS.md、A 码 must/should 分级）；2.4.0 把一次性接入补成持续取证（adapter-report 回传契约、collect_reports 台账、V19）；2.5.0 补齐「人的位置」与「模型的身份」两条链：final-review 终审节点与 approverKind（INV-29）、model-identity 契约与回执绑定（INV-30）、未消解分歧不得收尾（INV-31）、gateProfile 受控词表与风险档下限（INV-32）、门禁分档 --profile 与分档完备护栏 V20；2.6.0 让终审对一人开发可用：approval 1.2.0 引入 reviewIndependence 与 soloAttestation，INV-29 由「一律禁止自签」改为「自签必须显式降级并带可判补偿控制」（冷却期下限、签后重跑、R2 回滚方案），把无法满足的约束换成看得见的降级；2.6.1 回应第一个真实接入仓跑出来的破坏性影响：2.5.0 收紧 gateProfile 词表时没有留迁移窗口，导致 30 张已写下历史的任务单（light / strict）一次性判死。修法是读时别名映射（gateProfileAliases）而非改写历史单据——别名照旧受风险档下限约束，接入层计数告警，新单禁用；2.7.0 是一次外部扫描（23 条）后的工程面加固：工具自己制造假红线（报告写 CRLF 毒化下一次闸门）、CHANGELOG 闸门在干净 checkout 恒真、适配层承诺的八类映射项有两类无机读落点、模板与契约静默分叉、文档计数无护栏（新增 V21）"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
@@ -104,6 +104,10 @@
     }
   },
   "compatibility": [
+    {
+      "range": ">=2.7.0 <3.0.0",
+      "meaning": "工程面加固为主，契约面仅两处加法：adapter-manifest 1.2.0 新增 roleBindings（角色分离的机读落点，A9）与 receipt 模板补 modelIdentityRef。行为变化三条：V11 在「干净 checkout 且未给基线」时由恒真改为显式失败；V5 扫描集改为仓库认得的文件（尊重 .gitignore）；新增 V21（文档计数一致性）。已接入方升级无需改数据，但 CI 若用了 --changelog-gate 必须改成 --changelog-base。"
+    },
     {
       "range": ">=2.6.1 <3.0.0",
       "meaning": "gateProfile 词表收紧补上迁移窗口：task-sheet 1.4.1 接受历史别名 light / strict，判定时按 gateProfileAliases 映射为 fast / full 后再比风险档下限（别名不是免检，映射后照样受下限约束）。接入层对使用别名的任务单记 warn 并计数，新单禁用。升级后 2.5.0 时代被误判的历史单据恢复通过，无需改写记录。"

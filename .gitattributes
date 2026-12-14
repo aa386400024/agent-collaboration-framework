@@ -1,2 +1,8 @@
 # 强制所有文本文件以 LF 检出，保证通用层不变量「换行 LF」在任意平台一致。
 * text=auto eol=lf
+
+# Windows 脚本是例外：cmd 的 label 解析与批处理续行按 CRLF 假设，
+# 强制 LF 会在接入方的 Windows 机器上产生难定位的行为差异。
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

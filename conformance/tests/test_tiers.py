@@ -42,7 +42,7 @@ class TestTierTable(unittest.TestCase):
         # 不反射 argparse 内部结构，直接问 CLI：给一个不存在的档位，它必须拒收并列出可用档位。
         proc = subprocess.run(
             [sys.executable, "conformance/run.py", "--profile", "turbo"],
-            cwd=ROOT, capture_output=True, text=True,
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         )
         self.assertNotEqual(proc.returncode, 0, "未知档位必须拒收，不能静默回落到默认档")
         output = proc.stdout + proc.stderr
@@ -63,7 +63,7 @@ class TestProfileRun(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, "conformance/run.py", "--profile", "fast",
                  "--report-json", str(report)],
-                cwd=ROOT, capture_output=True, text=True,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stdout[-2000:] + proc.stderr[-2000:])
             data = json.loads(report.read_text(encoding="utf-8"))
@@ -77,7 +77,7 @@ class TestProfileRun(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, "conformance/run.py", "--profile", "full", "--fixtures-only",
                  "--report-json", str(report)],
-                cwd=ROOT, capture_output=True, text=True,
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stdout[-2000:])
 

@@ -1,3 +1,17 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# 闸门自己产出的报告：它们是某一次运行的快照，不是仓库内容。
+# 不忽略的后果：V5（编码一致性）会扫未跟踪文件，一次 CRLF 报告就能让下一次闸门变红。
+acf.json
+acf-report.json
+acf-report.*
+*.report.json
+
+# 环境与编辑器
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
