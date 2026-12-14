@@ -125,9 +125,9 @@ agent-collaboration-framework/
 │   ├── agent-card.schema.json          # 1.3.0 能力声明（含门禁保障与模型身份引用）
 │   ├── review-handover.schema.json     # 1.2.0 意见交接件
 │   ├── protocol-view.schema.json       # 1.0.0 协议视图
-│   ├── adapter-manifest.schema.json    # 1.1.0 适配层清单（含 conformance.ci 门禁取证）
+│   ├── adapter-manifest.schema.json    # 1.2.0 适配层清单（含 conformance.ci 门禁取证 / roleBindings / policyAnchors）
 │   ├── adapter-report.schema.json       # 1.1.0 适配层报告（回传契约：出生证明 + 结论 + 人工项）
-│   ├── policy-pack.schema.json         # 1.0.0 策略包（可执行项目级断言）
+│   ├── policy-pack.schema.json         # 1.1.0 策略包（可执行项目级断言 + exemptions 豁免登记）
 │   ├── model-identity.schema.json      # 1.0.0 模型身份（供应商 / 版本 / 部署形态）
 │   ├── contract-enums.json             # 枚举与标识模式真相源（非 Schema）
 │   ├── invariants.yaml                 # 32 条不变量的规范目录

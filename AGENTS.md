@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.7.2**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.8.0**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。
@@ -117,7 +117,7 @@ python conformance/collect_reports.py --check
 | --- | --- |
 | 「索引就是状态」 | 索引是事件日志的**投影**，可重建；真相是 append-only 的 journal |
 | 「回执写 completed 就算完成」 | 回执必须有验收结论与门禁结果，缺一组即不成立（`docs/receipt-contract.md`） |
-| 「V15 在 checks.py 里」 | V15（适配层合规）实现在 `conformance/adapter/run_adapter.py`，子码 A1–A8 |
+| 「V15 在 checks.py 里」 | V15（适配层合规）实现在 `conformance/adapter/run_adapter.py`，子码 A1–A10 |
 | 「本地绿了 CI 就绿」 | 两者的改动集来源不同：CI 用 `--changelog-base` 比对基线，本地默认读工作区 |
 | 「examples 是给人看的」 | 它是接入 Agent 抄的模板，所以必须可运行——这正是 2.2.2 修过的 P0 |
 | 「护栏越多越安全」 | 每条护栏都写了它拦不住什么（`conformance/guard-registry.json` 的 `limit`）；不看 limit 会高估覆盖面 |

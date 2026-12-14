@@ -452,6 +452,7 @@ def check_policies(registry: Registry, root: Path, manifest: dict[str, Any], rep
     packs = manifest.get("policies") or []
     hits = 0
     evaluated = 0
+    suppressed = 0
     for entry in packs:
         pack_path = root / str(entry.get("path") or "")
         if not pack_path.exists():
@@ -460,7 +461,11 @@ def check_policies(registry: Registry, root: Path, manifest: dict[str, Any], rep
         pack = load_json(pack_path)
         for err in registry.validate("policy-pack", pack):
             report.error("A7", f"{entry.get('path')} 不满足 policy-pack：{err}")
-        for rule in pack.get("rules") or []:
+        rules = pack.get("rules") or []
+        rule_ids = {str(r.get("id")) for r in rules}
+        exemptions = _active_exemptions(pack, entry, rule_ids, report)
+        for rule in rules:
+            matched = 0
             for sheet in sheets:
                 created = parse_dt(sheet.get("createdAt"))
                 if tolerance and created and created < tolerance:
@@ -468,18 +473,60 @@ def check_policies(registry: Registry, root: Path, manifest: dict[str, Any], rep
                 if not policy_matches(rule, sheet):
                     continue
                 evaluated += 1
+                matched += 1
                 problems = policy_violations(rule, sheet)
                 if not problems:
                     continue
                 hits += 1
                 severity = rule.get("severity", "error")
                 message = f"{sheet.get('taskId')} 命中 {rule.get('id')}：{rule.get('message')}（{'; '.join(problems)}）"
-                if severity == "error" and str(entry.get("severity") or "error") == "error":
+                exempt = exemptions.get(str(rule.get("id")))
+                if exempt:
+                    suppressed += 1
+                    report.warn("A7", f"{message}｜已豁免至 {exempt.get('expiresAt')}（owner: {exempt.get('owner')}；理由：{exempt.get('reason')}）")
+                elif severity == "error" and str(entry.get("severity") or "error") == "error":
                     report.error("A7", message)
                 else:
                     report.warn("A7", message)
-    print(f"  {'PASS' if report.section(before) else 'FAIL'}  策略断言                       ({len(packs)} 个包，{evaluated} 次求值，{hits} 次命中)")
+            if not matched:
+                # 僵尸策略：声明了却从未匹配到任何任务单。规则没死，但也没在把关——这是静默失效的另一种形态。
+                report.warn(
+                    "A7",
+                    f"{entry.get('path')} 的规则 {rule.get('id')} 从未匹配到任何任务单（僵尸策略）："
+                    "要么 when 条件写错，要么它该被删掉",
+                )
+    print(
+        f"  {'PASS' if report.section(before) else 'FAIL'}  策略断言                       "
+        f"({len(packs)} 个包，{evaluated} 次求值，{hits} 次命中，{suppressed} 次被豁免抑制)"
+    )
     return hits
+
+
+def _active_exemptions(pack: dict[str, Any], entry: dict[str, Any], rule_ids: set[str], report: AdapterReport) -> dict[str, dict[str, Any]]:
+    """策略豁免：必须有人负责、必须有到期日，过期按原级别阻断。
+
+    「先豁免一下」是技术债最经典的入口：写一条豁免，然后没人记得它。
+    所以这里只有两种豁免算数——带 owner 与 expiresAt 且尚未过期的。
+    缺字段由 schema 先拦（policy-pack 1.1.0 起 required）；这里只管语义：
+    引用不存在的规则、或者日期已过，都判 error——没有到期的豁免等于永久静音。
+    """
+    now = datetime.now(UTC)
+    active: dict[str, dict[str, Any]] = {}
+    for exempt in pack.get("exemptions") or []:
+        rule_id = str(exempt.get("ruleId") or "")
+        label = f"{entry.get('path')} 的豁免 {rule_id or '<空>'}"
+        if rule_id not in rule_ids:
+            report.error("A7", f"{label} 引用了包里不存在的规则——豁免一个不存在的规则只是自我安慰")
+            continue
+        expires = parse_dt(exempt.get("expiresAt"))
+        if expires is None:
+            report.error("A7", f"{label} 的 expiresAt 无法解析为时间——没有到期的豁免等于永久静音")
+            continue
+        if expires <= now:
+            report.error("A7", f"{label} 已于 {exempt.get('expiresAt')} 过期：过期豁免按原级别阻断，请续期或销账")
+            continue
+        active[rule_id] = exempt
+    return active
 
 
 def policy_matches(rule: dict[str, Any], sheet: dict[str, Any]) -> bool:
@@ -579,6 +626,80 @@ MANUAL_CHECKS: list[dict[str, str]] = [
         "why": "容忍区间是时间切片，机器只能比对时间，不能判断「这条历史债该不该已经还完」。",
     },
 ]
+
+
+def check_role_bindings(manifest: dict[str, Any], report: AdapterReport) -> None:
+    """A9：角色与实际执行方。
+
+    「验收的人不能是干活的人」这条规则此前只在 `docs/roles.md` 里——人读得懂，机器判不了，
+    于是它在每个真实接入仓都退化成了「大家应该都会遵守」。声明 roleBindings 之后它变成可判的：
+
+      - 同一角色不得登记两个执行方（有歧义时没人能说清是谁的责任）；
+      - executor 与 reviewer 是同一方时，必须显式 `separationOfDuty: waived` 并给 waiver（谁批的、为什么）。
+
+    不声明不阻断：2.6.1 的教训是「新规则直接卡住存量」会把接入方逼成改数据。
+    所以缺席只留一条 warn——它会在报告里一直显示，直到接入方真的把它填上。
+    """
+    before = len(report.errors)
+    bindings = manifest.get("roleBindings")
+    if bindings is None:
+        report.warn("A9", "清单未声明 roleBindings：执行方与验收方是不是同一方，机器判不了（2.8.0 起可声明，见 adapters/README §3.6）")
+        report.section(before)  # 「没声明」也要计一段：否则检查项总数会随声明与否漂移
+        print("  SKIP  角色分离                       (未声明 roleBindings)")
+        return
+
+    seen: dict[str, str] = {}
+    for entry in bindings:
+        role = str(entry.get("role") or "")
+        executor = str(entry.get("executor") or "")
+        if role in seen:
+            report.error("A9", f"角色 {role} 登记了两个执行方：{seen[role]} 与 {executor}——同一角色只能有一个主责方")
+            continue
+        seen[role] = executor
+
+    executor_side = seen.get("executor")
+    reviewer_side = seen.get("reviewer")
+    if executor_side and reviewer_side and executor_side == reviewer_side:
+        reviewer = next((b for b in bindings if b.get("role") == "reviewer"), {})
+        waiver = reviewer.get("waiver") or {}
+        waived = reviewer.get("separationOfDuty") == "waived" and bool(waiver.get("reason")) and bool(waiver.get("approvedBy"))
+        report.ok(
+            "A9",
+            f"执行方与验收方同为 {executor_side}，但 reviewer 没有显式 separationOfDuty: waived 与 waiver"
+            "（谁批的、为什么）——单人开发可以这样填，但不能默认这样",
+            waived,
+        )
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  角色分离                       ({len(seen)} 个角色已绑定)")
+
+
+def check_policy_anchors(root: Path, manifest: dict[str, Any], report: AdapterReport) -> None:
+    """A10：任务单引用的规则锚点还在不在。
+
+    锚点的失效方式很安静：规则文件没动，但被引用的那句话被改写了、删了，或者文件搬了家。
+    人读「见 docs/x.md#§3」看不出问题，机器一查就知道那段文本已经不存在。
+
+    同样是不声明不阻断：`policyAnchors` 是可选声明，缺席只留 warn。
+    """
+    before = len(report.errors)
+    anchors = manifest.get("policyAnchors")
+    if anchors is None:
+        report.warn("A10", "清单未声明 policyAnchors：任务单引用的规则锚点是否仍然指向真内容，机器判不了（2.8.0 起可声明）")
+        report.section(before)
+        print("  SKIP  规则锚点                       (未声明 policyAnchors)")
+        return
+
+    verified = 0
+    for entry in anchors:
+        rel_file = str(entry.get("file") or "")
+        anchor = str(entry.get("anchor") or "")
+        path = root / rel_file
+        if not path.is_file():
+            report.error("A10", f"锚点 {anchor!r} 指向的规则文件不存在：{rel_file}")
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if report.ok("A10", f"{rel_file} 里找不到锚点 {anchor!r}——条款被改写或删掉了，引用随之悬空", anchor in text):
+            verified += 1
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  规则锚点                       ({len(anchors)} 条锚点，{verified} 条可达)")
 
 
 def check_ci(root: Path, manifest: dict[str, Any], report: AdapterReport) -> None:
@@ -727,6 +848,8 @@ def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, lev
     sheets = check_sheets(registry, root, manifest, report, index_data)
     check_receipts(root, manifest, report)
     check_policies(registry, root, manifest, report, sheets)
+    check_role_bindings(manifest, report)
+    check_policy_anchors(root, manifest, report)
     check_ci(root, manifest, report)
 
     blocking, advisory = partition(report, level)

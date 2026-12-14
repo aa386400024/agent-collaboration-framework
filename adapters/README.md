@@ -18,7 +18,7 @@
 
 ## 1.1 声明形态：从散文到机读清单（v2.2.0）
 
-本文下方列出的八类映射项，**其中六类从 v2.2.0 起有一个机读落点**：`schemas/adapter-manifest.schema.json`（`adapter-manifest` 1.1.0）；另外两类（#4 `policyAnchors`、#6 `roleBindings`）**已显式登记为非目标**（`NON-GOALS.md` #12 / #14），在 2.8.0 的适配层升版里一起落点——**写了不生效的映射项比不写更坏**，所以这里不假装它们已验证。适配层把它写成仓里一份 `adapter-manifest.json`，框架侧的 `conformance/adapter/run_adapter.py`（V15）就能直接对着真实数据验：
+本文下方列出的八类映射项，**从 v2.8.0 起八类全部有机制可落**：`schemas/adapter-manifest.schema.json`（`adapter-manifest` 1.2.0）。其中 #4 `policyAnchors` 与 #6 `roleBindings` 此前登记为非目标（`NON-GOALS.md` #12 / #14），2.8.0 一并落点并接入 A9 / A10——**写了不生效的映射项比不写更坏**，所以这两项在能验之前一直没有假装被验过。适配层把它写成仓里一份 `adapter-manifest.json`，框架侧的 `conformance/adapter/run_adapter.py`（V15）就能直接对着真实数据验：
 
 ```
 python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --root <接入仓>
@@ -37,9 +37,9 @@ python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --roo
 | 1 | 项目标识 | `projectId` | 项目的稳定标识，用于区分不同接入方 |
 | 2 | 目录映射 | `directories` | 任务单、交付记录、回执归档、工件四类落点 |
 | 3 | 工具与闸门命令 | `tools` / `gates` | 可用工具与收尾门禁命令；任务单的门禁取值来自这里 |
-| 4 | 策略锚点 | `policyAnchors` | 规则文件与锚点的对应关系，任务单的策略引用来自这里。**当前无机读落点**（登记于 `NON-GOALS.md` #14）：schema 里真正生效的是 `policies[]`（指向策略包文件），锚点级校验未做 |
+| 4 | 策略锚点 | `policyAnchors` | 规则文件与锚点的对应关系，任务单的策略引用来自这里。2.8.0 起有落点并接入 A10：锚点所在文件必须存在、锚点原文必须逐字出现；未声明只留 warn，声明后悬空即阻断 |
 | 5 | 框架版本依赖 | `frameworkVersionRange` | 本项目依赖的通用层版本区间 |
-| 6 | 角色绑定 | `roleBindings` | 角色与实际执行方的对应关系及兼任声明。**当前无机读落点**（登记于 `NON-GOALS.md` #12）：“验收角色 ≠ 执行角色”目前靠 `docs/roles.md` 与 review 承担 |
+| 6 | 角色绑定 | `roleBindings` | 角色与实际执行方的对应关系及兼任声明。2.8.0 起有落点并接入 A9：同一角色不得有两个执行方；executor 与 reviewer 同一方时必须显式 `separationOfDuty: waived` 并给 waiver（谁批的、为什么）；未声明只留 warn |
 | 7 | 状态日志与单写者 | `statePlane` | 事件日志路径、投影路径、锁机制与单写者身份 |
 | 8 | 校验入口与容错策略 | `conformance` | 校验命令、CI 挂钩、`unknownEnumPolicy`（`tolerant` / `strict`） |
 
@@ -81,9 +81,9 @@ python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --roo
 
 | 字段 | 类型 | 要求 |
 | --- | --- | --- |
-| `policyAnchors[]` | object | 每个元素声明规则文件、锚点标识、规则摘要、适用范围。**v2.7.1 起 schema 未收录此字段，写了会被 `additionalProperties: true` 静默接受**——不要据此认为它被校验了 |
+| `policyAnchors[]` | object | 每个元素声明 `file`（仓库相对路径）、`anchor`（必须逐字出现在该文件里的文本）、`rule`（这条锚点守的是什么）；可选 `scope`（适用角色/阶段）。2.8.0 起由 A10 校验，字段不进 schema required，但不声明会被 warn |
 
-**要求**：任务单只引用锚点，不复制规则正文（单一真相源）；规则的机读部分与人工判断部分分开标注。
+**要求**：任务单只引用锚点，不复制规则正文（单一真相源）；规则的机读部分与人工判断部分分开标注。**别写章节号当锚点**——`§3` 这种编号会随文档结构调整而漂移，A10 只认逐字文本；改写条款时把锚点一起改是提交的一部分。
 
 ### 3.5 框架版本依赖
 
@@ -97,9 +97,9 @@ python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --roo
 
 | 字段 | 类型 | 要求 |
 | --- | --- | --- |
-| `roleBindings[]` | object | 每个元素声明角色、执行方、是否兼任、执行环境约束 |
+| `roleBindings[]` | object | 每个元素声明 `role`（取值见 `docs/roles.md`：human / orchestrator / executor / reviewer / researcher / critic）与 `executor`（实际执行方标识）；兼任时补 `separationOfDuty: waived` 与 `waiver{reason, approvedBy}` |
 
-**要求**：验收角色与执行角色必须是不同执行方；确需兼任时，必须在声明中写明兼任事实与制衡手段（见 docs/roles.md §3）。
+**要求**：验收角色与执行角色必须是不同执行方；确需兼任时，必须在声明中写明兼任事实与制衡手段（见 docs/roles.md §3）。一人开发不是例外条款，而是**必须显式降级**：`separationOfDuty: waived` 少了 `waiver.reason` 或 `waiver.approvedBy` 任一字段，A9 按谎报判阻断——「懒得填」和「确实只有一个人」在文件上看起来一样，只有 waiver 能把它们分开。
 
 ### 3.7 状态日志与写者
 
@@ -162,16 +162,18 @@ gates:
     threshold: <阈值或 null>
 
 policyAnchors:
-  - file: <规则文件>
-    anchor: <锚点标识>
-    summary: <规则摘要>
-    machineCheckable: <true / false>
+  - file: <规则文件，仓库相对路径>
+    anchor: <必须逐字出现在该文件里的文本>
+    rule: <这条锚点守的是什么>
+    scope: <适用角色或阶段，可省>
 
 roleBindings:
-  - role: <角色>
-    executor: <执行方>
-    sharedWithExecution: <true / false>
-    controls: <兼任时的制衡手段>
+  - role: <human / orchestrator / executor / reviewer / researcher / critic>
+    executor: <执行方标识>
+    separationOfDuty: <independent / waived>   # 仅 reviewer 与 executor 同一方时才有意义
+    waiver:
+      reason: <为什么允许兼任>
+      approvedBy: <谁批的>
 ```
 
 > 上面的取值全部是占位。适配层**必须**填入真实值后，任务单与回执中的门禁、目录、策略引用才有依据。
@@ -184,7 +186,7 @@ roleBindings:
 2. **不得留空占位进入生产**：骨架中的占位必须在实际使用前全部替换；
 3. **变更即复核**：通用层契约变更后，复核受影响项目的版本区间与字段对齐；
 4. **敏感操作必须显式**：未声明审批节点的敏感操作不得进入工具清单；
-5. **声明必须可机检**（v2.2.0 起）：清单能通过 `adapter-manifest` 1.0.0 校验，且 V15 在接入仓上跑出的错误数为 0（历史债务须显式登记基准）。
+5. **声明必须可机检**（v2.2.0 起）：清单能通过 `adapter-manifest` 1.2.0 校验，且 V15 在接入仓上跑出的错误数为 0（历史债务须显式登记基准）。
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "fileKind": "adapter-manifest",
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.2.0",
   "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.1.0",
   "projectId": "demo-service",
   "frameworkVersionRange": ">=2.2.0 <3.0.0",
@@ -97,5 +97,37 @@
     "taskSheetBefore": null,
     "receiptBefore": null,
     "note": "示例数据本身没有历史债务：verdictBefore 取 0，示例日志里的验收事件必须自带 payload.verdict。真实接入方按自己的契约切换时点填写，且必须在切点之后一律按 error 处理。"
-  }
+  },
+  "roleBindings": [
+    {
+      "role": "orchestrator",
+      "executor": "demo-orchestrator"
+    },
+    {
+      "role": "executor",
+      "executor": "demo-executor"
+    },
+    {
+      "role": "reviewer",
+      "executor": "demo-reviewer",
+      "separationOfDuty": "independent"
+    },
+    {
+      "role": "human",
+      "executor": "demo-owner"
+    }
+  ],
+  "policyAnchors": [
+    {
+      "file": "docs/acceptance.md",
+      "anchor": "五类核对",
+      "rule": "验收必须走五类核对，不得只跑门禁就给结论",
+      "scope": "reviewer"
+    },
+    {
+      "file": "docs/receipt-contract.md",
+      "anchor": "七组字段一个都不能少",
+      "rule": "回执缺任何一组字段即不成立，验收不得据此判通过"
+    }
+  ]
 }

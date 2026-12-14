@@ -77,9 +77,17 @@ class TestGeneratedDocs(unittest.TestCase):
 class TestAdapterLevels(unittest.TestCase):
     def test_levels_cover_every_subcode(self) -> None:
         levels = run_adapter.level_map()
-        declared = sorted(levels)
-        self.assertEqual(declared, [f"A{i}" for i in range(1, 9)], "A 码与注册表 V15.levels 不一致")
+        registry = json.loads((ROOT / "conformance/guard-registry.json").read_text(encoding="utf-8"))
+        v15 = next(g for g in registry["guards"] if g["id"] == "V15")
+        self.assertEqual(
+            set(levels),
+            set(v15["subcodes"]),
+            "level_map() 的键必须与注册表 V15.subcodes 完全一致（多一个没实现的码，少一个没登记的码，都算漂移）",
+        )
         self.assertTrue(set(levels.values()) <= {"must", "should", "may"})
+        # A10 在字典序里排在 A2 之前：这里按数字比较，不靠字符串排序。
+        numbers = sorted(int(code[1:]) for code in levels)
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)), "A 码必须从 A1 连续编号，不许跳号")
 
     def test_should_level_does_not_block_under_must(self) -> None:
         report = run_adapter.AdapterReport()

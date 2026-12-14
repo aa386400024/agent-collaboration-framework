@@ -870,8 +870,8 @@ def check_guard_registry(reg: Registry, rep: Report) -> None:
     adapter_entry = next((entry for entry in guards if entry.get("id") == "V15"), None)
     if adapter_entry is not None:
         adapter_text = (ROOT / "conformance/adapter/run_adapter.py").read_text(encoding="utf-8")
-        subcodes = sorted(set(re.findall(r'"(A[0-9])"', adapter_text)))
-        declared = sorted(adapter_entry.get("subcodes") or [])
+        subcodes = sorted(set(re.findall(r'"(A[0-9]+)"', adapter_text)), key=lambda c: int(c[1:]))
+        declared = sorted(adapter_entry.get("subcodes") or [], key=lambda c: int(c[1:]))
         rep.check("V17", subcodes == declared, f"V15 的子码在实现与注册表不一致：实现 {subcodes}，注册表 {declared}")
 
     # 文档表格里的编号行必须与注册表逐值一致

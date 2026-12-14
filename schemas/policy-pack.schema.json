@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:policy-pack:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:policy-pack:1.1.0",
   "title": "Agent Collaboration Framework - Policy Pack Contract",
   "description": "策略包契约。把「项目级硬约束」从散文规则变成可执行断言：任务单进入 ready 前，按 when 条件匹配、按 require 断言校验，命中即按 severity 处置。策略包由适配层维护、框架侧统一校验形状；未通过契约校验的策略包不得启用。",
   "type": "object",
@@ -190,6 +190,46 @@
               "null"
             ],
             "description": "规则维护方；缺省视为适配层主责。"
+          }
+        }
+      }
+    },
+    "exemptions": {
+      "type": "array",
+      "description": "豁免登记（2.8.0 起）。豁免不是「关掉这条规则」，而是「这条命中已知、有人负责、到期必须处置」：缺 owner 或 expiresAt 的豁免不接受，过期即按原级别阻断——没有到期的豁免会变成永久静音，那和删掉规则没有区别。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ruleId",
+          "reason",
+          "owner",
+          "expiresAt"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "pattern": "^POL-[0-9]+$",
+            "description": "被豁免的规则标识。"
+          },
+          "scope": {
+            "type": "string",
+            "description": "豁免范围：任务标识或 *（整个包）。缺省视为 *。"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "为什么这次允许命中。"
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1,
+            "description": "负责在到期前处置的人。"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "到期时间；过期后按原级别阻断。"
           }
         }
       }

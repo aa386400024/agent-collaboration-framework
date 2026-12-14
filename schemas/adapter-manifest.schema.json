@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:adapter-manifest:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:adapter-manifest:1.2.0",
   "title": "Agent Collaboration Framework - Adapter Manifest Contract",
   "description": "适配层清单契约。把「一个项目如何落地本框架」从散文变成可机检的声明：目录映射、状态面存储、工具与角色映射、门禁、策略包、能力支持度与历史债务容忍。清单是框架侧唯一能读到「这个项目到底实现了哪些契约」的入口；未声明的能力一律按 unsupported 处理，不得口头默认支持。",
   "type": "object",
@@ -366,6 +366,98 @@
             "null"
           ],
           "description": "债务来源与清偿计划。"
+        }
+      }
+    },
+    "roleBindings": {
+      "type": "array",
+      "description": "角色与实际执行方的对应关系（2.8.0 起可声明）。可选：不声明不阻断，但会在报告里留一条 warn——「验收角色 ≠ 执行角色」这条规则此前只写在 docs/roles.md 里，人读得懂、机器判不了。声明后由 A9 校验：同一角色不得有两个执行方；执行方与验收方是同一方时必须显式 separationOfDuty: waived 并给 waiver。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "executor"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "human",
+              "orchestrator",
+              "executor",
+              "reviewer",
+              "researcher",
+              "critic"
+            ],
+            "description": "角色标识，取自 docs/roles.md 的同一套词。"
+          },
+          "executor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "实际承担该角色的自然人 / Agent / 会话标识。"
+          },
+          "separationOfDuty": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "waived"
+            ],
+            "description": "职责分离状态。reviewer 与 executor 是同一方时只能填 waived——填 independent 而实际同方，按谎报处理（与 INV-29 同一口径）。"
+          },
+          "waiver": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reason",
+              "approvedBy"
+            ],
+            "description": "separationOfDuty: waived 时的补偿：谁批的、为什么。缺任一项视为没有豁免。",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "approvedBy": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "policyAnchors": {
+      "type": "array",
+      "description": "任务单引用的规则锚点（2.8.0 起可声明）。可选：不声明会留一条 warn。声明后由 A10 校验：锚点指向的文件必须存在，且锚点标识必须在文件里真实出现——「引用了一个已经被改掉的条款」是这类引用最常见的失效方式，而它在人读时完全看不出来。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "anchor",
+          "rule"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "仓内相对路径（相对接入仓根）。"
+          },
+          "anchor": {
+            "type": "string",
+            "minLength": 2,
+            "description": "锚点标识：必须在 file 里逐字出现的一段文本。"
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "这条锚点约束的是什么（一句话，给人读）。"
+          },
+          "scope": {
+            "type": "string",
+            "description": "适用范围（可选）：任务类型、目录或风险档。"
+          }
         }
       }
     }
