@@ -31,7 +31,7 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: 检出（取全历史，供基线比对）
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false   # 门禁不需要写凭据，检出后顺手把 token 从 .git/config 里摘掉

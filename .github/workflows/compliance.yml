@@ -31,7 +31,7 @@ jobs:
       issues: write   # 周检红了要能被看见，而不是等人去翻 Actions 页面
     steps:
       - name: 检出
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
