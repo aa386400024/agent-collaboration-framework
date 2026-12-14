@@ -89,7 +89,7 @@ jobs:
 
       - name: 归档结构化报告（趋势对比与接入方回传读同一份形状）
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: acf-report
           path: |
