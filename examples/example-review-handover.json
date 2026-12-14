@@ -1,5 +1,5 @@
 {
-  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.1.0",
+  "schemaRef": "urn:agent-collaboration-framework:schema:review-handover:1.2.0",
   "note": "中性占位样例，非任何真实任务：reviewId、taskId、contextId 与提交方均为演示值。字段可扩展、不删除既有字段。",
   "handoverKind": "review",
   "schemaVersion": "1.1.0",

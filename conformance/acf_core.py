@@ -36,6 +36,7 @@ SCHEMA_FILES: dict[str, str] = {
     "adapter-manifest": "schemas/adapter-manifest.schema.json",
     "adapter-report": "schemas/adapter-report.schema.json",
     "policy-pack": "schemas/policy-pack.schema.json",
+    "model-identity": "schemas/model-identity.schema.json",
 }
 
 # 契约名 → 护栏编号（用于错误码前缀）
@@ -59,6 +60,7 @@ FIXTURE_SCHEMA_BY_DIR: dict[str, str] = {
     "tool-audit-event": "tool-audit-event",
     "agent-card": "agent-card",
     "review-handover": "review-handover",
+    "model-identity": "model-identity",
     "protocol-view": "protocol-view",
     "state": "task-state-index",
     "state-event": "state-event",
@@ -176,6 +178,8 @@ class Facts:
     protocol_views: list[dict[str, Any]] = field(default_factory=list)
     sessions: list[dict[str, Any]] = field(default_factory=list)
     agent_cards: list[dict[str, Any]] = field(default_factory=list)
+    handovers: list[dict[str, Any]] = field(default_factory=list)
+    model_identities: list[dict[str, Any]] = field(default_factory=list)
 
     def merge(self, other: "Facts") -> "Facts":
         return Facts(
@@ -190,6 +194,8 @@ class Facts:
             protocol_views=self.protocol_views + other.protocol_views,
             sessions=self.sessions + other.sessions,
             agent_cards=self.agent_cards + other.agent_cards,
+            handovers=self.handovers + other.handovers,
+            model_identities=self.model_identities + other.model_identities,
         )
 
 
@@ -253,6 +259,8 @@ def _attach(facts: Facts, contract: str, data: dict[str, Any]) -> None:
         "executor-session": "sessions",
         "task-state-index": "indexes",
         "agent-card": "agent_cards",
+        "review-handover": "handovers",
+        "model-identity": "model_identities",
     }
     attr = mapping.get(contract)
     if attr is None:

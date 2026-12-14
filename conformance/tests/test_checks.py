@@ -567,6 +567,147 @@ class TestGuardSelfChecks(RegistryCase):
         self.assertEqual(payload["fixtures"]["passed"], payload["fixtures"]["total"], "示例仓 fixtures 未全绿")
 
 
+class TestV25HumanReviewAndModelIdentity(RegistryCase):
+    """v2.5.0 新增判定：终审是人签的、模型身份能解析、分歧先裁决、门禁档不得低于风险档。
+
+    fixtures 覆盖的是「整份坏样本被拦住」；这里覆盖 fixtures 不容易表达的对照：
+    **同一条事实，只改一个字段，判定就应当翻转**。没有这种对照，反例通过也可能只是
+    被别的原因拦下的。
+    """
+
+    def _codes(self, facts: Facts) -> set[str]:
+        return {code for code, _ in checks.invariants(self.registry, facts)}
+
+    @staticmethod
+    def _r2(extra: dict | None = None) -> dict:
+        sheet = {"taskId": "EX-700", "riskClass": "R2"}
+        sheet.update(extra or {})
+        return sheet
+
+    @staticmethod
+    def _final(**overrides) -> dict:
+        approval = {
+            "approvalId": "AP-700",
+            "taskId": "EX-700",
+            "node": "final-review",
+            "approverKind": "human",
+            "approvedBy": "owner",
+            "decision": "approved",
+        }
+        approval.update(overrides)
+        return approval
+
+    @staticmethod
+    def _done(**overrides) -> dict:
+        receipt = {
+            "receiptId": "RC-700",
+            "taskId": "EX-700",
+            "finalStatus": "completed",
+            "modelIdentityRef": "MI-m3-1",
+        }
+        receipt.update(overrides)
+        return receipt
+
+    # INV-29 -----------------------------------------------------------------
+    def test_r2_completed_without_final_review_fails(self) -> None:
+        codes = self._codes(Facts(sheets=[self._r2()], receipts=[self._done()]))
+        self.assertIn("INV-29", codes, "R2 无终审就 completed 未被拦截")
+
+    def test_final_review_by_agent_fails(self) -> None:
+        codes = self._codes(
+            Facts(sheets=[self._r2()], receipts=[self._done()], approvals=[self._final(approverKind="agent")])
+        )
+        self.assertIn("INV-29", codes, "Agent 代签终审未被拦截")
+
+    def test_self_signed_final_review_fails(self) -> None:
+        """签发人同时是验收结论的出具方：结论与签名同源，等于没签。"""
+        journal = [{"type": "verified", "taskId": "EX-700", "by": "owner"}]
+        codes = self._codes(
+            Facts(
+                sheets=[self._r2()],
+                receipts=[self._done()],
+                approvals=[self._final()],
+                journals=[("EX-700", journal)],
+            )
+        )
+        self.assertIn("INV-29", codes, "由验收出具方自签的终审未被拦截")
+
+    def test_conditional_approval_needs_expiry(self) -> None:
+        codes = self._codes(
+            Facts(
+                sheets=[self._r2()],
+                receipts=[self._done()],
+                approvals=[self._final(decision="approved-with-conditions")],
+            )
+        )
+        self.assertIn("INV-29", codes, "附条件通过缺 validUntil 未被拦截")
+
+    def test_clean_human_review_passes(self) -> None:
+        codes = self._codes(
+            Facts(
+                sheets=[self._r2()],
+                receipts=[self._done()],
+                approvals=[self._final()],
+                model_identities=[{"identityId": "MI-m3-1"}],
+            )
+        )
+        self.assertFalse(codes & {"INV-29", "INV-30"}, f"干净的 R2 交付被判违规：{sorted(codes)}")
+
+    # INV-30 -----------------------------------------------------------------
+    def test_r2_completed_without_model_identity_fails(self) -> None:
+        codes = self._codes(Facts(sheets=[self._r2()], receipts=[self._done(modelIdentityRef=None)]))
+        self.assertIn("INV-30", codes, "R2 回执缺 modelIdentityRef 未被拦截")
+
+    def test_dangling_model_identity_ref_fails(self) -> None:
+        codes = self._codes(Facts(sheets=[self._r2()], receipts=[self._done()], model_identities=[]))
+        self.assertIn("INV-30", codes, "悬空的模型身份引用未被拦截")
+
+    # INV-31 -----------------------------------------------------------------
+    def test_open_dispute_blocks_completion(self) -> None:
+        handover = {"reviewId": "RV-700", "taskId": "EX-700", "disputes": [{"issue": "范围不符"}]}
+        codes = self._codes(
+            Facts(
+                sheets=[self._r2()],
+                receipts=[self._done()],
+                approvals=[self._final()],
+                handovers=[handover],
+                model_identities=[{"identityId": "MI-m3-1"}],
+            )
+        )
+        self.assertIn("INV-31", codes, "存在未消解分歧却已 completed 未被拦截")
+
+    def test_resolved_dispute_allows_completion(self) -> None:
+        handover = {
+            "reviewId": "RV-700",
+            "taskId": "EX-700",
+            "disputes": [{"issue": "范围不符"}],
+            "resolution": {"decision": "接受对方口径，范围按实际追加", "by": "owner"},
+        }
+        codes = self._codes(
+            Facts(
+                sheets=[self._r2()],
+                receipts=[self._done()],
+                approvals=[self._final()],
+                handovers=[handover],
+                model_identities=[{"identityId": "MI-m3-1"}],
+            )
+        )
+        self.assertNotIn("INV-31", codes, "已裁决的分歧仍被判为阻断")
+
+    # INV-32 -----------------------------------------------------------------
+    def test_gate_profile_below_floor_fails(self) -> None:
+        codes = self._codes(Facts(sheets=[self._r2({"gateProfile": "fast"})]))
+        self.assertIn("INV-32", codes, "R2 声明 fast 档未被拦截")
+
+    def test_unknown_gate_profile_fails(self) -> None:
+        codes = self._codes(Facts(sheets=[self._r2({"gateProfile": "turbo"})]))
+        self.assertIn("INV-32", codes, "词表外的档名未被拦截")
+
+    def test_zero_risk_may_use_fast(self) -> None:
+        codes = self._codes(Facts(sheets=[{"taskId": "EX-701", "riskClass": "R0", "gateProfile": "fast"}]))
+        self.assertNotIn("INV-32", codes, "R0 用 fast 档被误判违规")
+
+
 class TestCounterexampleAttribution(RegistryCase):
     """反例归因：把不变量求值摘掉后，每个反例登记的不变量码都必须消失。
 

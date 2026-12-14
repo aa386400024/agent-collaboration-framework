@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:receipt:1.1.0",
   "title": "Agent Collaboration Framework - Receipt Contract",
-  "description": "回执契约（机读交付摘要）。七组字段一个都不能少；字段名与 docs/receipt-contract.md §1 逐字同名。回执与交付记录（人读正文）成对存在，同一 taskId，指针互相引用。",
+  "description": "回执契约（机读交付摘要）。七组字段一个都不能少；字段名与 docs/receipt-contract.md §1 逐字同名。回执与交付记录（人读正文）成对存在，同一 taskId，指针互相引用。v1.1.0 新增 modelIdentityRef：产物必须能回答「这段代码是哪个模型、哪个版本生成的」（R2 为必填，INV-30）。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -494,6 +494,14 @@
     "deviationAbsent": {
       "type": "boolean",
       "description": "偏差组：无偏差时显式置 true，禁止留空。"
+    },
+    "modelIdentityRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^MI-[A-Za-z0-9._-]+$",
+      "description": "产出方模型身份引用（指向同一事实集中的 model-identity.identityId）；R2 任务的 completed 回执必填，且引用必须可解析（INV-30）。"
     },
     "reviewVerdict": {
       "type": [

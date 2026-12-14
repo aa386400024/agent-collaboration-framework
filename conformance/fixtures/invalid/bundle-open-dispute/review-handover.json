@@ -1,0 +1,20 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:review-handover:1.2.0",
+  "handoverKind": "review",
+  "reviewId": "REVIEW-616",
+  "taskId": "EX-616",
+  "contextId": "dispute-demo",
+  "proposal": "按现有分工推进，先合入再补校验。",
+  "risks": [
+    "校验缺失会被下游继承"
+  ],
+  "alternatives": [
+    "先补校验再合入，慢半天"
+  ],
+  "disputes": [
+    "先合入还是先补校验"
+  ],
+  "recommendation": "先补校验再合入。",
+  "createdBy": "reviewer",
+  "createdAt": "2026-12-14T10:00:00+08:00"
+}

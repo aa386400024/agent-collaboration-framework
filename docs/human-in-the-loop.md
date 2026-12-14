@@ -26,8 +26,21 @@
 | 跨任务变更 | `cross-task-change` | 改动影响其他任务的契约或切片 | 影响面分析 + 协调方案 |
 | 验收分歧仲裁 | `verdict-arbitration` | 验收结论有争议 | 争议点、双方证据、裁决结论 |
 | 对外发布决定 | `external-release` | 准备对外发布 | 发布范围与时间 |
+| 交付终审 | `final-review` | R2 交付进入 `completed` 前 | 终审结论（放行 / 附条件放行）；附条件必须写条件与 `validUntil` |
 
-> 审批不是"知会"。环内节点必须**阻塞**执行，且审批结论要进入审计链。审批记录的机读契约是 `schemas/approval.schema.json`（6 节点、3 决策 `approved` / `approved-with-conditions` / `denied`）；`approved-with-conditions` 必须写 `conditions`，`sensitive-action` 节点必须写生效范围 `scope`——否则 schema 与 INV-14 双重拦截。
+### 2.1 终审为什么单列一个节点
+
+`external-release` 管的是「能不能发出去」，`verdict-arbitration` 管的是「结论有争议怎么办」。**终审回答的是第三个问题：这份高风险交付，有没有一个不参与产出的人看过并签字。**
+
+它必须可判定，所以规则写成三段（INV-29）：
+
+1. **R2 + `completed` ⇒ 必须有 `final-review` 记录**，`decision ∈ {approved, approved-with-conditions}`。没有记录就是没有终审——「口头同意了」不算。
+2. **`approverKind` 必须是 `human`。** 任何 `final-review` 记录写成 `agent` 一律失败：让 Agent 终审，等于把两级结论折叠成一级。
+3. **签发人不得是该任务 `verified` / `rejected` 事件的出具方。** 自己出结论、自己签字放行，是最常见也最难被发现的失真方式；这一条专门堵它。
+
+附条件放行必须带 `validUntil`：**没有到期时点的条件等于永久放行**，比不批更危险——因为它看上去像批过了。
+
+> 审批不是"知会"。环内节点必须**阻塞**执行，且审批结论要进入审计链。审批记录的机读契约是 `schemas/approval.schema.json`（7 节点、3 决策 `approved` / `approved-with-conditions` / `denied`、`approverKind` 为人/机）；`approved-with-conditions` 必须写 `conditions` 与 `validUntil`，`sensitive-action` 节点必须写生效范围 `scope`——否则 schema 与 INV-14 双重拦截。
 
 ---
 

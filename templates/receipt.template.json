@@ -1,6 +1,6 @@
 {
   "note": "机读回执模板。与交付记录（人读，templates/receipt.template.md）成对：同一 taskId、两份文件、指针互引。字段与 schemas/receipt.schema.json 一一对应，不留可选空位——不适用时显式写 null。",
-  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.1.0",
   "taskId": "<任务标识>",
   "contextId": "<归组标识>",
   "type": "implementation",

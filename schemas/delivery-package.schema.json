@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:delivery-package:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:delivery-package:1.1.0",
   "title": "Agent Collaboration Framework - Delivery Package Contract",
   "description": "夜间交付包契约。自治循环结束（队列空 / 达上限 / 熔断）后生成的机读汇总，供人工早上验收。只存指针与汇总，不复制工件正文。字段组见 docs/autonomous-loop.md §7。",
   "type": "object",
@@ -307,7 +307,8 @@
               "route-selection",
               "cross-task-change",
               "verdict-arbitration",
-              "external-release"
+              "external-release",
+              "final-review"
             ],
             "description": "审批节点。"
           },

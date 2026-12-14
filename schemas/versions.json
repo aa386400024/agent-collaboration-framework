@@ -1,22 +1,22 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.4.0",
+    "version": "2.5.0",
     "releasedAt": "2026-12-14",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.3.0 把「规范即指令」这一实际用法补成机制：新增 V18 对外入口自洽（CONFORMANCE.md / llms.txt / llms-full.txt 由真相源渲染并与仓内文件逐字节比对）、AGENTS.md 唯一入口、适配层 A 码分级（must / should）与 JUnit / HTML 报告、A8 的 CI 挂载取证；契约面只做一处向后兼容的加法：adapter-manifest 1.1.0 新增可选 conformance.ci；2.4.0 把一次性接入补成持续取证：新增 adapter-report 回传契约（报告必须带 repo / commit / frameworkVersion 出生证明）、conformance/collect_reports.py 跨项目台账与看板、V19（台账与看板必须等于由收件箱重算的结果）"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）+ 跨项目台账（compliance）；2.3.0 补「规范即指令」的唯一入口与入口件自洽（V18、AGENTS.md、A 码 must/should 分级）；2.4.0 把一次性接入补成持续取证（adapter-report 回传契约、collect_reports 台账、V19）；2.5.0 补齐「人的位置」与「模型的身份」两条链：final-review 终审节点与 approverKind（INV-29）、model-identity 契约与回执绑定（INV-30）、未消解分歧不得收尾（INV-31）、gateProfile 受控词表与风险档下限（INV-32）、门禁分档 --profile 与分档完备护栏 V20"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "role": "枚举与状态迁移表的唯一真相源；schema 中的枚举一律镜像本文件"
   },
   "description": "三轴版本表：framework（规范整体）/ enums（枚举与迁移表真相源）/ contracts（每份机读契约）。契约 $id 末尾版本必须与本表一致，由 conformance/run.py 的 V12 检查。",
   "contracts": {
     "task-sheet": {
       "path": "schemas/task-sheet.schema.json",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "breakingIn": [],
-      "notes": "v1.1.0 把 status 降级为立项快照，新增 contractRef / parentTaskId，时间字段改 date-time；v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，baselineRef 明确分支切出点语义；v1.3.0 新增 scope.match（exact / prefix / glob）、scope.amendments（原地追加留痕）与 supersedeScope（重签发范围关系），把漏写路径的处理从整单作废收敛为受审计的只增不减追加"
+      "notes": "v1.1.0 把 status 降级为立项快照，新增 contractRef / parentTaskId，时间字段改 date-time；v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，baselineRef 明确分支切出点语义；v1.3.0 新增 scope.match（exact / prefix / glob）、scope.amendments（原地追加留痕）与 supersedeScope（重签发范围关系），把漏写路径的处理从整单作废收敛为受审计的只增不减追加；v1.4.0 把 gateProfile 从自由文本收紧为受控词表（fast / standard / full）"
     },
     "task-state-index": {
       "path": "schemas/task-state-index.schema.json",
@@ -38,8 +38,8 @@
     },
     "receipt": {
       "path": "schemas/receipt.schema.json",
-      "version": "1.0.0",
-      "notes": "机读回执；与交付记录（人读）成对"
+      "version": "1.1.0",
+      "notes": "机读回执；与交付记录（人读）成对；v1.1.0 新增 modelIdentityRef（R2 必填、必须可解析）"
     },
     "escalation": {
       "path": "schemas/escalation.schema.json",
@@ -48,13 +48,13 @@
     },
     "approval": {
       "path": "schemas/approval.schema.json",
-      "version": "1.0.0",
-      "notes": "审批记录；无记录视为未批准"
+      "version": "1.1.0",
+      "notes": "审批记录；无记录视为未批准；v1.1.0 新增 final-review 节点与 approverKind，附条件通过必须带 validUntil"
     },
     "delivery-package": {
       "path": "schemas/delivery-package.schema.json",
-      "version": "1.0.0",
-      "notes": "夜间交付包汇总"
+      "version": "1.1.0",
+      "notes": "夜间交付包汇总；v1.1.0 待审批节点的 approvalNodes 镜像同步新增 final-review"
     },
     "tool-contract": {
       "path": "schemas/tool-contract.schema.json",
@@ -68,14 +68,14 @@
     },
     "agent-card": {
       "path": "schemas/agent-card.schema.json",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "breakingIn": [],
-      "notes": "v1.1.0 移除可派发角色中的 human，与任务单对齐；v1.2.0 新增可选 gateAssurance（bypassProhibited 恒真 + remoteProtection 状态与本地降级），把门禁不可绕过、远端保护缺失时降级不真空落成机读不变量"
+      "notes": "v1.1.0 移除可派发角色中的 human，与任务单对齐；v1.2.0 新增可选 gateAssurance（bypassProhibited 恒真 + remoteProtection 状态与本地降级）；v1.3.0 新增可选 modelIdentityRef，把「这个 Agent 跑在哪个模型上」变成可解析的引用"
     },
     "review-handover": {
       "path": "schemas/review-handover.schema.json",
-      "version": "1.1.0",
-      "notes": "v1.1.0 时间字段改 date-time"
+      "version": "1.2.0",
+      "notes": "v1.1.0 时间字段改 date-time；v1.2.0 新增可选 contractRef，使交接件可按契约版本分派解析"
     },
     "protocol-view": {
       "path": "schemas/protocol-view.schema.json",
@@ -96,9 +96,18 @@
       "path": "schemas/policy-pack.schema.json",
       "version": "1.0.0",
       "notes": "策略包：项目级可执行断言（范围完整性 / 门禁完整性 / 字段存在性 / 风险下限），由 conformance/adapter 执行"
+    },
+    "model-identity": {
+      "path": "schemas/model-identity.schema.json",
+      "version": "1.0.0",
+      "notes": "模型身份：provider / modelId / modelVersion / deploymentMode / filingRef / routedBy；回执与能力声明以 modelIdentityRef 指向它，使「产物→Agent→模型→供应商→准入口径」成链"
     }
   },
   "compatibility": [
+    {
+      "range": ">=2.5.0 <3.0.0",
+      "meaning": "新增 final-review 审批节点、approverKind、model-identity 契约与 receipt.modelIdentityRef；gateProfile 收紧为受控词表 fast / standard / full（显式声明非词表值将被拒绝，缺省仍由适配层推导）；R2 任务进入 completed 需要人工终审记录与模型身份引用。旧数据缺省这些字段时不追诉（历史事件按契约切换点处理），新任务必须补齐。"
+    },
     {
       "range": ">=2.4.0 <3.0.0",
       "meaning": "新增 adapter-report 回传契约与跨项目合规台账（collect_reports）；报告必须携带 provenance（repo / commit / frameworkVersion），旧版报告的结论不进入看板但不影响接入仓自身判定。adapter-manifest 与其余契约零变更。"

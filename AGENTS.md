@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.4.0**（enums 2.2.0）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.5.0**（enums 2.3.0）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。
@@ -23,8 +23,8 @@
 
 1. `schemas/versions.json` —— 三轴版本（framework / enums / contracts）与兼容区间
 2. `schemas/contract-enums.json` —— 枚举、状态迁移表、标识模式的唯一真相源
-3. `schemas/invariants.yaml` —— 28 条不变量的规范目录（每条带实现指针与反例）
-4. `conformance/guard-registry.json` —— 护栏编号（V1–V19）与每条护栏「拦不住什么」
+3. `schemas/invariants.yaml` —— 32 条不变量的规范目录（每条带实现指针与反例）
+4. `conformance/guard-registry.json` —— 护栏编号（V1–V20）与每条护栏「拦不住什么」
 5. `CONFORMANCE.md` —— 条款 → 执行点 → 反例的映射表（**生成物**，用于核对，不作真相源）
 6. `compliance/registry.json` —— 台账准入清单（哪些仓的回传被承认）；`compliance/ledger.json` 与 `DASHBOARD.md` 是它的派生视图，只用于看状态
 7. `docs/` 正文 —— 语义解释与取舍理由
@@ -86,8 +86,13 @@ Core 四篇，接入前必须读：
 ## 5. 验收（四条命令，缺一不可）
 
 ```bash
-# 1. 框架仓自身：契约面自洽 + 正例全绿 + 反例全部被拦
+# 1. 框架仓自身：契约面自洽 + 正例全绿 + 反例全部被拦（默认 full 档）
 python conformance/run.py --report-json acf.json
+
+# 1b. 低/中风险改动用分档跑，快但不松；高风险任务不许降到 fast/standard
+python conformance/run.py --profile fast        # R0：文档、注释
+python conformance/run.py --profile standard    # R1：普通实现、修复
+python conformance/run.py --with-adapter        # 把适配层 A 码纳入同一份计数与退出码
 
 # 2. 判据回归：检查器本身没被改坏
 python -m unittest discover -s conformance/tests
@@ -101,6 +106,8 @@ python conformance/collect_reports.py --check
 ```
 
 三类退出码含义：`0` 通过；`1` 存在 error（阻断）；适配层 `--report-only` 下恒为 0，仅供取报告。台账的 `--strict` 只在周检用（把陈旧与缺报也算失败）。
+
+分档不改变判定强度：每一档内部都是全量判定、失败即阻断；跳过的阶段在输出与报告里标 `SKIP` / `skippedStages`。**一份「跳过 12 个阶段」的 PASS 和一份「全跑了」的 PASS 不是同一个结论**，所以档位必须写进报告。
 
 ---
 
@@ -117,6 +124,10 @@ python conformance/collect_reports.py --check
 | 「接完就完事了」 | 接入结论是快照。不往 `compliance/reports/` 回传，看板上就是「缺报」；一周无新报告即「陈旧」——门禁停了不会自己报错 |
 | 「看板上写绿就是绿」 | 台账是派生视图，`V19` 要求它逐字段等于收件箱重算结果；且它只证明「某提交上有一份形状合法的通过结论」，不证明报告未被伪造 |
 | 「缺报大概是没配好吧」 | 缺报是这一层最重的信号：清单里登记了却没有任何合法报告，等于「这个仓最近没自证过」 |
+| 「R2 我也能自己签」 | R2 交付进入 `completed` 必须有 `node: final-review` 且 `approverKind: human` 的审批记录，签发人还不得是该任务验收结论的出具方（INV-29）；附条件通过必须带 `validUntil` |
+| 「模型是谁不重要」 | R2 回执必须带可解析的 `modelIdentityRef`（INV-30）；悬空引用与没填同罪——查不动和查错人一样坏 |
+| 「分歧先记着，单子先收」 | 交接件有 `disputes` 而无 `resolution` 时任务不得 `completed`（INV-31）；分歧只有两种去处：被裁决，或别收尾 |
+| 「改个注释也跑全量」/「R2 跑 fast 就行」 | 前者浪费、后者放水：档位由 `gateProfileFloor` 定下限（INV-32），显式降档会被拦；降档只减阶段，不减判定强度 |
 
 ---
 

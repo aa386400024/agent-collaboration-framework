@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:review-handover:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:review-handover:1.2.0",
   "title": "Agent Collaboration Framework - Review Handover Contract",
   "description": "协商轮意见交接件契约（Review Handover）。执行者或批评者就某任务提交方案意见、风险、备选与争议点；编排者经 resolution 字段回写裁决。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。本契约承载方案意见与裁决，不替代验收三级结论（见 docs/acceptance.md）。通用层不含项目取值、命令名与路径，具体取值由适配层声明。",
   "type": "object",
@@ -18,6 +18,11 @@
     "createdAt"
   ],
   "properties": {
+    "contractRef": {
+      "type": "string",
+      "pattern": "^urn:agent-collaboration-framework:schema:[a-z0-9-]+:[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "本文件遵循的契约引用（urn:...:review-handover:X.Y.Z）；带版本的单据才能被闸门按契约分派解析。"
+    },
     "handoverKind": {
       "type": "string",
       "enum": [

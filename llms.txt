@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.4.0 ｜ enums 2.2.0 ｜ 护栏 19 条 ｜ 不变量 28 条 ｜ 登记反例 36 条
+> 版本：framework 2.5.0 ｜ enums 2.3.0 ｜ 护栏 20 条 ｜ 不变量 32 条 ｜ 登记反例 44 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -15,7 +15,7 @@
 
 - `AGENTS.md` — 先读这一份：真相源优先级、接入步骤、不许做的事
 - `CONTRACTS.md` — 契约怎么改、新护栏怎么加、为什么反例优先
-- `schemas/invariants.yaml` — 28 条不变量的规范目录（机检与反例的锚点）
+- `schemas/invariants.yaml` — 32 条不变量的规范目录（机检与反例的锚点）
 - `conformance/README.md` — 校验器怎么跑、错误码怎么读、检查怎么加
 - `docs/task-contract.md` — 任务单与工件契约（Core）
 - `docs/state-machine.md` — 状态机与事件溯源（Core）
@@ -34,6 +34,7 @@
 - `docs/tools.md` — 工具类别、护栏编号表（查阅）
 - `docs/adapter-conformance.md` — 适配层合规校验怎么用（接入时读）
 - `docs/compliance-ledger.md` — 回传、台账与看板：谁在什么时候是绿的（接入后读）
+- `docs/model-identity.md` — 模型身份与产物溯源：为什么回执要引用它（多模型混用时读）
 - `docs/private-repo-branch-guard.md` — 私有仓分支门禁的两层落地（接入时读）
 - `docs/roles.md` — 角色模型（查阅）
 - `docs/rfc/` — RFC 提案模板与已接受提案（改动规范前读）
@@ -57,7 +58,7 @@ python -m conformance.adapter.run_adapter \
 python conformance/gen_docs.py
 ```
 
-## 4. 文件地图（规范正文 16 篇，篇数由阅读清单算出）
+## 4. 文件地图（规范正文 17 篇，篇数由阅读清单算出）
 
 | 路径 | 一句话 |
 | --- | --- |
@@ -78,6 +79,7 @@ python conformance/gen_docs.py
 | `docs/tools.md` | 工具类别、护栏编号表（查阅） |
 | `docs/adapter-conformance.md` | 适配层合规校验怎么用（接入时读） |
 | `docs/compliance-ledger.md` | 回传、台账与看板：谁在什么时候是绿的（接入后读） |
+| `docs/model-identity.md` | 模型身份与产物溯源：为什么回执要引用它（多模型混用时读） |
 | `docs/private-repo-branch-guard.md` | 私有仓分支门禁的两层落地（接入时读） |
 | `docs/roles.md` | 角色模型（查阅） |
 | `docs/rfc/` | RFC 提案模板与已接受提案（改动规范前读） |
@@ -88,7 +90,7 @@ python conformance/gen_docs.py
 
 ## 5. 反例即覆盖率
 
-`conformance/expected.json` 登记了 36 条反例，每条带预期错误码与理由。
+`conformance/expected.json` 登记了 44 条反例，每条带预期错误码与理由。
 反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：
 **新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。
 

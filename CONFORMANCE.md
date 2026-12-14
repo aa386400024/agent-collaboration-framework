@@ -2,7 +2,7 @@
 
 # CONFORMANCE：条款 → 执行点 → 钉住它的用例
 
-> framework 2.4.0 ｜ 不变量 28 条（ENFORCED 28 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 19 条 ｜ 登记反例 36 条
+> framework 2.5.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 20 条 ｜ 登记反例 44 条
 >
 > 这张表的用途有两个，缺一不可：
 > 1. **对内**：证明每条规范条款都由某段代码强制、并被某个反例钉住，而不是只写在文档里；
@@ -19,7 +19,7 @@
 「钉住它」一列给出的是反例文件：反例必须触发所列错误码，否则 `run.py` 判该反例失效。
 换句话说，**这一列就是条款的真实测试覆盖率**，不是示意。
 
-## 1. 不变量（28 条）
+## 1. 不变量（32 条）
 
 | 条款 | 内容 | 应用契约 | 执行点 | 钉住它 | 状态 |
 | --- | --- | --- | --- | --- | --- |
@@ -51,8 +51,12 @@
 | INV-26 | scope 匹配语义与条目形式一致 | task-sheet | `checks.py`、`run_adapter.py` | `invalid/task-sheet/prefix-with-glob.md` | ENFORCED |
 | INV-27 | 验收与驳回事件必须携带机读结论 | state-event | `checks.py`、`run_adapter.py` | `invalid/state-journal-no-verdict/` | ENFORCED |
 | INV-28 | 索引声明的追加次数等于任务单追加条数 | task-state-index, task-sheet | `checks.py`、`run_adapter.py` | `invalid/bundle-scope-count/` | ENFORCED |
+| INV-29 | 高风险交付必须由人终审且不得代签 | task-sheet, receipt, approval, state-event | `checks.py` | `invalid/bundle-r2-agent-signed/` 等 3 条 | ENFORCED |
+| INV-30 | 高风险交付必须绑定可解析的模型身份 | task-sheet, receipt, agent-card, model-identity | `checks.py` | `invalid/bundle-r2-dangling-model-identity/` 等 2 条 | ENFORCED |
+| INV-31 | 未消解分歧不得收尾 | review-handover, receipt, task-state-index | `checks.py` | `invalid/bundle-open-dispute/` | ENFORCED |
+| INV-32 | 显式门禁档不得低于风险档 | task-sheet | `checks.py` | `invalid/task-sheet/gate-below-floor.md` | ENFORCED |
 
-## 2. 护栏（19 条）
+## 2. 护栏（20 条）
 
 | 编号 | 名称 | 实现 | 它拦不住什么 |
 | --- | --- | --- | --- |
@@ -75,6 +79,7 @@
 | V17 | 护栏编号自洽 | `conformance/checks.py` | 只锁「编号在四处同一口径」；编号对应的语义是否依然成立、某条护栏是否已经名存实亡，本条不判。 |
 | V18 | 对外入口与生成物自洽 | `conformance/checks.py` | 只比对生成物与真相源是否一致、入口件声明的文件与命令是否真实存在；入口件写得够不够清楚、够不够短，仍靠评审。 |
 | V19 | 合规台账自洽 | `conformance/checks.py` | 只证明台账与看板等于由收件箱重算的结果、未登记回传为零；不证明报告本身未被伪造（自报属性），不证明接入方运行时行为合规，也不判「必须全员绿」——健康度由 collect_reports.py --strict 在周检里判。 |
+| V20 | 门禁分档完备 | `conformance/checks.py` | 只证明每个检查阶段都被分进了某一档、档位词表与 gateProfileFloor 同源且随风险单调不降；不证明档位分得合不合理（R1 该不该跑 fixtures 是判断，不是校验），也不证明有人真的在高风险任务上用 full 档——那要靠回执里的 gateProfile 与门禁结果对齐。 |
 
 ## 3. 接入方验收清单（祈使句，照着做）
 

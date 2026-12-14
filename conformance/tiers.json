@@ -1,0 +1,40 @@
+{
+  "fileKind": "gate-tiers",
+  "note": "门禁分档表：把 conformance/run.py 的每个检查阶段归入 fast / standard / full 三档。分档的目的不是「少查」，而是让低风险改动不必等全量闸门：档位只决定跑多少，不决定判得松不松——每一档内部都是全量判定、失败即阻断。风险档到门禁档的下限映射在 schemas/contract-enums.json 的 gateProfileFloor，两边由 V20 逐值比对。",
+  "profiles": [
+    "fast",
+    "standard",
+    "full"
+  ],
+  "stageTiers": {
+    "契约 $id 与声明一致": "fast",
+    "模板↔schema 漂移": "fast",
+    "工件指针存在": "fast",
+    "相对链接可达": "fast",
+    "编码一致性": "fast",
+    "fixtures": "fast",
+    "invariants": "fast",
+    "样例契约校验": "standard",
+    "枚举镜像一致": "standard",
+    "样例枚举值采信真相源": "standard",
+    "版本三轴一致": "standard",
+    "CHANGELOG 条目顺序": "standard",
+    "规范正文条款锚点一致": "standard",
+    "通用层中性占位": "standard",
+    "护栏编号自洽": "standard",
+    "对外入口自洽": "standard",
+    "README 索引覆盖": "standard",
+    "合规台账自洽": "full",
+    "门禁分档完备": "full",
+    "changelog": "full",
+    "adapter": "full"
+  },
+  "stageNotes": {
+    "fixtures": "正例必须全绿、反例必须触发预期错误码；任何档位都跑，因为它是条款是否生效的唯一证据",
+    "invariants": "不变量目录与实现按 id 一一对应；任何档位都跑，缺一条即视为条款未落地",
+    "README 索引覆盖": "只在发布前有意义：README 列不列某个文件不影响代码正确性",
+    "合规台账自洽": "台账与看板属于发布物，改代码的阶段不需要重算",
+    "changelog": "CHANGELOG 同步闸门默认关闭，显式 --changelog-gate 或 CI 里才生效，因此归入 full",
+    "adapter": "适配层校验需要接入仓语境，默认不跑；--with-adapter 时进入 total，并单独在报告里标注"
+  }
+}

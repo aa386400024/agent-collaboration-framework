@@ -1,5 +1,5 @@
 {
-  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.1.0",
   "note": "中性占位样例：机读回执，与同 taskId 的交付记录（人读）成对；指针互引。全部标识与数字为演示值。",
   "taskId": "EX-101",
   "contextId": "demo-context",

@@ -41,6 +41,7 @@
 | 结论 | `finalStatus` | 四个终态之一：`completed` / `failed` / `rejected` / `canceled` |
 | 结论 | `reviewVerdict` | 三级结论：`passed` / `conditional-pass` / `rejected`（未验收为 `null`） |
 | 结论 | `verdictRationale` / `failureReasonCode` / `cancellationReason` | 结论依据；非通过原因码；取消原因 |
+| 溯源 | `modelIdentityRef` | 产出方模型身份引用（`MI-*`）；R2 且 `completed` 时必填且必须可解析（INV-30，见 `docs/model-identity.md`） |
 
 > 字段名以本表与 schema 为准，模板占位与本表**逐字同名**，不允许另起别名。`schemaVersion` 字段已弃用，保留仅作兼容，不得替代 `contractRef`。
 

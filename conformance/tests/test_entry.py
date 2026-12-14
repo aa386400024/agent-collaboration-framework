@@ -44,7 +44,9 @@ class TestGeneratedDocs(unittest.TestCase):
 
     def test_every_invariant_is_enforced_or_explicitly_downgraded(self) -> None:
         rows = gen_docs.invariant_rows()
-        self.assertEqual(len(rows), 28)
+        # 条数不写死：写死会在每次新增不变量时变成一次纯粹的改数字仪式，
+        # 而真正要守的是「目录里有几条，映射表里就有几行、且逐条可判」。
+        self.assertEqual(len(rows), len(gen_docs.load_invariants()))
         for row in rows:
             self.assertIn(row["status"], {"ENFORCED", "DOCUMENTED ONLY"}, f"{row['id']} 未落地且未降级")
             if row["status"] == "ENFORCED":

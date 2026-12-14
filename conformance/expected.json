@@ -224,6 +224,54 @@
         "V16"
       ],
       "why": "任务单字段全合规，但把接入项目的目录布局（docs/worklog）与包管理器命令（pnpm lint:fast）当成通用取值；通用层契约面不得出现项目特定取值"
+    },
+    "invalid/bundle-r2-no-final-review/": {
+      "codes": [
+        "INV-29"
+      ],
+      "why": "R2 交付已 completed 却没有任何 final-review 记录：高风险交付不得无终审放行"
+    },
+    "invalid/bundle-r2-agent-signed/": {
+      "codes": [
+        "INV-29"
+      ],
+      "why": "final-review 的 approverKind=agent：终审必须由人签发"
+    },
+    "invalid/bundle-r2-self-signed/": {
+      "codes": [
+        "INV-29"
+      ],
+      "why": "终审签发人正是验收结论的出具方：终审不可代签"
+    },
+    "invalid/bundle-r2-no-model-identity/": {
+      "codes": [
+        "INV-30"
+      ],
+      "why": "R2 回执没有 modelIdentityRef：产物无法追溯到模型与部署形态"
+    },
+    "invalid/bundle-r2-dangling-model-identity/": {
+      "codes": [
+        "INV-30"
+      ],
+      "why": "回执引用 MI-ghost-9，但同一事实集里只有 MI-acf-demo-1：悬空引用等于没有身份"
+    },
+    "invalid/bundle-open-dispute/": {
+      "codes": [
+        "INV-31"
+      ],
+      "why": "交接件带有未裁决的 disputes，任务却已 completed：分歧不得静默消失"
+    },
+    "invalid/task-sheet/gate-below-floor.md": {
+      "codes": [
+        "INV-32"
+      ],
+      "why": "R2 任务显式声明 gateProfile=fast，低于风险档下限 full"
+    },
+    "invalid/task-sheet/unknown-gate-profile.md": {
+      "codes": [
+        "V1"
+      ],
+      "why": "gateProfile 写成 quick，不在受控词表 fast / standard / full 内：档名不可判"
     }
   }
 }

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:model-identity:1.0.0",
+  "title": "Agent Collaboration Framework - Model Identity Contract",
+  "description": "模型身份契约。多模型混用时，回执能证明「谁改了什么、过了什么门禁」，但证明不了「这段产物是哪个模型、哪个版本、哪个供应商生成的」——这条链一断，问责就失效。本契约把模型身份从实现细节提升为一等事实：供应商、模型标识、版本、部署形态、准入口径各占一个字段，由回执与能力声明引用。契约只定字段与判定，不评判模型好坏，也不含任何供应商取值。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "contractRef",
+    "identityId",
+    "provider",
+    "modelId",
+    "modelVersion",
+    "deploymentMode",
+    "declaredAt"
+  ],
+  "properties": {
+    "contractRef": {
+      "type": "string",
+      "pattern": "^urn:agent-collaboration-framework:schema:[a-z0-9-]+:[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "本文件遵循的契约引用（urn:...:model-identity:X.Y.Z）。"
+    },
+    "identityId": {
+      "type": "string",
+      "pattern": "^MI-[A-Za-z0-9._-]+$",
+      "description": "模型身份唯一标识，形如 MI-xxxx；回执的 modelIdentityRef 指向它。"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "模型供应方标识（组织名，不是产品名）。"
+    },
+    "modelId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "模型标识（供应方内部的产品/接口名）。"
+    },
+    "modelVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "模型版本。私有化部署下拿不到版本时必须显式写 unspecified，不得留空——「不知道」本身是可审计的事实，「没填」不是。"
+    },
+    "deploymentMode": {
+      "type": "string",
+      "enum": [
+        "saas",
+        "dedicated-vpc",
+        "private-vpc",
+        "on-prem"
+      ],
+      "description": "部署形态；取值口径与 schemas/contract-enums.json 的 deploymentModes 一致。它决定数据出域边界，因此必须与产物一起留痕。"
+    },
+    "filingRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "合规准入口径的引用（备案编号 / 内部评估单号）。拿不到时填 null，但不得省略该字段的语义——缺失由 policy-pack 断言负责追。"
+    },
+    "routedBy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "若产物经过路由层转发（一个 Agent 调多家模型），记录路由方标识；直连时填 null。"
+    },
+    "declaredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "身份声明的时点（ISO 8601 带时区）；模型版本会变，声明必须带时间。"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "补充说明；不放业务取值。"
+    }
+  }
+}

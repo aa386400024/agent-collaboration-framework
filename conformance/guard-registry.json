@@ -153,7 +153,18 @@
         "compliance/DASHBOARD.md"
       ],
       "limit": "只证明台账与看板等于由收件箱重算的结果、未登记回传为零；不证明报告本身未被伪造（自报属性），不证明接入方运行时行为合规，也不判「必须全员绿」——健康度由 collect_reports.py --strict 在周检里判。"
+    },
+    {
+      "id": "V20",
+      "title": "门禁分档完备",
+      "impl": ["conformance/checks.py"],
+      "data": [
+        "conformance/tiers.json",
+        "schemas/contract-enums.json",
+        "conformance/run.py"
+      ],
+      "limit": "只证明每个检查阶段都被分进了某一档、档位词表与 gateProfileFloor 同源且随风险单调不降；不证明档位分得合不合理（R1 该不该跑 fixtures 是判断，不是校验），也不证明有人真的在高风险任务上用 full 档——那要靠回执里的 gateProfile 与门禁结果对齐。"
     }
   ],
-  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18/V19 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩、跨项目台账与看板有没有与收件箱脱钩。"
+  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18/V19/V20 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩、跨项目台账与看板有没有与收件箱脱钩、门禁分档有没有漏分。"
 }

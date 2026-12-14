@@ -203,6 +203,9 @@ MIRRORS: list[tuple[str, list[tuple[str, str]]]] = [
         ("delivery-package", "properties.pendingApprovals.items.properties.node.enum"),
     ]),
     ("approvalDecisions", [("approval", "properties.decision.enum")]),
+    ("approverKinds", [("approval", "properties.approverKind.enum")]),
+    ("gateProfiles", [("task-sheet", "$defs.gateProfile.enum")]),
+    ("deploymentModes", [("model-identity", "properties.deploymentMode.enum")]),
     ("reviewVerdicts", [
         ("task-state-index", "$defs.taskRecord.properties.verdict.oneOf.0.properties.result.enum"),
         ("receipt", "properties.reviewVerdict.enum"),
@@ -235,6 +238,9 @@ def check_enums(reg: Registry, rep: Report) -> None:
                 rep.fail("V14", f"{contract} 的 {path} 不存在，无法镜像 {key}")
                 continue
             if contract in {"receipt", "delivery-package"} and key in ("failureReasonCodes", "reviewVerdicts"):
+                actual = [v for v in actual if v is not None]
+            if key == "gateProfiles":
+                # gateProfile 允许显式 null（表示由适配层按风险推导），词表只约束非空取值
                 actual = [v for v in actual if v is not None]
             if sorted(actual) != sorted(canonical):
                 rep.fail("V14", f"{contract}.{path} 与 contract-enums.{key} 不一致：多 {sorted(set(actual) - set(canonical))} 少 {sorted(set(canonical) - set(actual))}")
@@ -1130,6 +1136,127 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             if task.get("scopeAmendmentCount") != actual:
                 out.append(("INV-28", f"{tid} 索引 scopeAmendmentCount={task.get('scopeAmendmentCount')} 与任务单追加 {actual} 条不一致"))
 
+    # INV-29 交付终审必须由人签，且不得由出结论的人代签
+    #
+    # 这一条是 INV-22（门禁不可绕过）在「人」这一维的对偶：门禁拦住 Agent 自称完成，
+    # 这条拦住「人」的签名被 Agent 代劳。判定不依赖任何行业条文，只依赖三件事——
+    # 有终审记录、签发方是人、签发人不是出结论的人。
+    receipts_by_task: dict[str, dict[str, Any]] = {}
+    for receipt in facts.receipts:
+        receipts_by_task.setdefault(receipt.get("taskId"), receipt)
+    verifiers: dict[str, set[str]] = {}
+    for _origin, events in facts.journals:
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") not in {"verified", "rejected"}:
+                continue
+            by = str(event.get("by") or "").strip()
+            if by:
+                verifiers.setdefault(event.get("taskId"), set()).add(by)
+
+    for approval in facts.approvals:
+        if approval.get("node") != "final-review":
+            continue
+        if approval.get("approverKind") != "human":
+            out.append(
+                (
+                    "INV-29",
+                    f"{approval.get('approvalId')} 的 approverKind={approval.get('approverKind')!r}："
+                    "终审必须由人签发，Agent 不得代签",
+                )
+            )
+        if approval.get("decision") == "approved-with-conditions" and not approval.get("validUntil"):
+            out.append(("INV-29", f"{approval.get('approvalId')} 附条件通过但缺 validUntil：条件必须带到期时点，否则等于永久放行"))
+
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        if (sheet.get("riskClass") or "R1") != "R2":
+            continue
+        receipt = receipts_by_task.get(tid)
+        if receipt is None or receipt.get("finalStatus") != "completed":
+            continue
+        finals = [a for a in facts.approvals if a.get("taskId") == tid and a.get("node") == "final-review"]
+        if not finals:
+            out.append(("INV-29", f"{tid} 为 R2 且已 completed，但没有任何 final-review 终审记录：高风险交付不得无终审放行"))
+            continue
+        if not any(a.get("decision") in {"approved", "approved-with-conditions"} for a in finals):
+            out.append(("INV-29", f"{tid} 的 final-review 结论不足以放行 completed：{finals[0].get('decision')!r}"))
+        for approval in finals:
+            signer = str(approval.get("approvedBy") or "").strip()
+            if signer and signer in verifiers.get(tid, set()):
+                out.append(
+                    (
+                        "INV-29",
+                        f"{approval.get('approvalId')} 由 {signer} 签发，而同一主体是该任务验收结论的出具方：终审不可代签",
+                    )
+                )
+
+    # INV-30 R2 交付必须绑定可解析的模型身份
+    #
+    # 「谁改了什么、过了什么门禁」在 2.0 就能答；「这段产物是哪个模型生成的」答不了。
+    # 多模型混用下这条链一断，事后只有两种结局：查不动，或查错人。
+    identity_ids = {str(m.get("identityId") or "") for m in facts.model_identities}
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        if (sheet.get("riskClass") or "R1") != "R2":
+            continue
+        receipt = receipts_by_task.get(tid)
+        if receipt is None or receipt.get("finalStatus") != "completed":
+            continue
+        ref = str(receipt.get("modelIdentityRef") or "").strip()
+        if not ref:
+            out.append(("INV-30", f"{tid} 为 R2 且已 completed，但回执缺 modelIdentityRef：产物无法追溯到模型"))
+        elif ref not in identity_ids:
+            out.append(("INV-30", f"{tid} 的 modelIdentityRef={ref} 在同一事实集中解析不到 model-identity：引用悬空等于没有身份"))
+    for card in facts.agent_cards:
+        ref = str(card.get("modelIdentityRef") or "").strip()
+        if ref and ref not in identity_ids:
+            out.append(("INV-30", f"{card.get('agentId', '<无 agentId>')} 的 modelIdentityRef={ref} 解析不到 model-identity"))
+
+    # INV-31 未消解分歧不得收尾
+    #
+    # 分歧有两种合法去处：被裁决（resolution.decision），或者这张单子别收尾。
+    # 让它静默消失在 completed 里，是「多 Agent 并行」最典型的失真方式。
+    for handover in facts.handovers:
+        disputes = handover.get("disputes") or []
+        if not disputes:
+            continue
+        resolution = handover.get("resolution")
+        resolved = isinstance(resolution, dict) and bool(str(resolution.get("decision") or "").strip())
+        if resolved:
+            continue
+        tid = handover.get("taskId")
+        receipt = receipts_by_task.get(tid)
+        completed = (receipt or {}).get("finalStatus") == "completed" or index_status.get(tid) == "completed"
+        if completed:
+            out.append(
+                (
+                    "INV-31",
+                    f"{handover.get('reviewId', '<无 reviewId>')} 还有 {len(disputes)} 条未消解分歧，"
+                    f"但 {tid} 已 completed：分歧必须先被裁决，再收尾",
+                )
+            )
+
+    # INV-32 显式声明的门禁档不得低于风险档
+    profile_order = list(enums.get("gateProfiles") or [])
+    floor = enums.get("gateProfileFloor") or {}
+    for sheet in facts.sheets:
+        tid = sheet.get("taskId", "<无 taskId>")
+        profile = sheet.get("gateProfile")
+        if profile in (None, ""):
+            continue  # 缺省由适配层按 riskClass 推导，本仓不判
+        if profile not in profile_order:
+            out.append(("INV-32", f"{tid} 的 gateProfile={profile!r} 不在 contract-enums.gateProfiles 中：档名必须可判"))
+            continue
+        risk = sheet.get("riskClass") or "R1"
+        need = floor.get(risk)
+        if need is None:
+            out.append(("INV-32", f"{tid} 的 riskClass={risk} 在 gateProfileFloor 中无对应档位"))
+            continue
+        if profile_order.index(profile) < profile_order.index(need):
+            out.append(("INV-32", f"{tid} 为 {risk}，门禁档下限是 {need}，但显式声明为 {profile}：低风险不等于免检"))
+
     return out
 
 
@@ -1333,6 +1460,8 @@ def check_entrypoints(reg: Registry, rep: Report) -> None:
     for flag, source, name in (
         ("--changelog-gate", run_py, "conformance/run.py"),
         ("--report-json", run_py, "conformance/run.py"),
+        ("--profile", run_py, "conformance/run.py"),
+        ("--with-adapter", run_py, "conformance/run.py"),
         ("--level", adapter_py, "conformance/adapter/run_adapter.py"),
         ("--report-json", adapter_py, "conformance/adapter/run_adapter.py"),
         ("--report-junit", adapter_py, "conformance/adapter/run_adapter.py"),
@@ -1419,6 +1548,52 @@ def check_compliance_ledger(reg: Registry, rep: Report) -> None:
         rep.check("V19", True, f"{row['repo']} 状态 {row['status']}")
 
 
+TIERS_FILE = ROOT / "conformance/tiers.json"
+
+
+def check_tiers(reg: Registry, rep: Report) -> None:
+    """V20：门禁分档必须完备，且与风险档下限同源。
+
+    分档最典型的失效方式不是「分错」，而是「漏分」：新增一个检查阶段却没登记档位，
+    它就会在某些人的本地跑、在 CI 里从不跑——而「CI 绿」仍然成立。所以这里不比意愿，
+    只比集合：分档表的键必须与 `run.py` 真实运行的阶段逐项相等。
+
+    另一件事是把「下限」钉在枚举真相源上：`gateProfileFloor` 决定 R2 最少要跑多严，
+    它一旦被改成「R2: fast」，所有任务单都会合法地降档。这类改动必须同时改
+    `contract-enums.json`（会进 CHANGELOG 与版本流程），而不是改个 JSON 就生效。
+    """
+    try:
+        data = load_json(TIERS_FILE)
+    except (OSError, ValueError) as exc:
+        rep.fail("V20", f"分档表不可读：{exc}")
+        return
+
+    profiles = list(data.get("profiles") or [])
+    declared = dict(data.get("stageTiers") or {})
+    enum_profiles = list(reg.enums.get("gateProfiles") or [])
+    rep.check("V20", profiles == enum_profiles, f"分档表词表 {profiles} 与 contract-enums.gateProfiles {enum_profiles} 不一致")
+
+    stages = {label for label, _ in STATIC_CHECKS} | {"fixtures", "invariants", "changelog", "adapter"}
+    unassigned = sorted(stages - set(declared))
+    extra = sorted(set(declared) - stages)
+    rep.check("V20", not unassigned, f"有阶段没有分档（会悄悄不跑）：{unassigned}")
+    rep.check("V20", not extra, f"分档表登记了不存在的阶段：{extra}")
+    unknown = sorted({tier for tier in declared.values() if tier not in profiles})
+    rep.check("V20", not unknown, f"分档表出现未声明的档位：{unknown}")
+
+    floor = dict(reg.enums.get("gateProfileFloor") or {})
+    risks = list(reg.enums.get("riskClasses") or [])
+    rep.check("V20", set(floor) == set(risks), f"gateProfileFloor 的键集必须等于 riskClasses：{sorted(floor)} vs {risks}")
+    rep.check("V20", all(v in profiles for v in floor.values()), f"gateProfileFloor 含未声明的档位：{sorted(set(floor.values()) - set(profiles))}")
+    ranked = [profiles.index(floor[r]) for r in risks if floor.get(r) in profiles]
+    rep.check("V20", ranked == sorted(ranked), f"gateProfileFloor 必须随风险等级单调不降，实为 {[floor.get(r) for r in risks]}")
+
+    for profile in profiles:
+        limit = profiles.index(profile)
+        covered = [tier for tier in declared.values() if tier in profiles and profiles.index(tier) <= limit]
+        rep.check("V20", bool(covered), f"{profile} 档下没有任何阶段会运行：分档把这一档变成免检")
+
+
 STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("契约 $id 与声明一致", check_schemas),
     ("样例契约校验", check_examples),
@@ -1436,6 +1611,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("护栏编号自洽", check_guard_registry),
     ("对外入口自洽", check_entrypoints),
     ("合规台账自洽", check_compliance_ledger),
+    ("门禁分档完备", check_tiers),
 ]
 
 

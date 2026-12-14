@@ -206,3 +206,31 @@ invariants:
     rationale: 追加次数是「这单扩过几次范围」的唯一投影；漏更新会让同一事实出现两个答案，事后无法判断改动的授权边界。
     implementation: checks.invariants -> INV-28
     counterexample: conformance/fixtures/invalid/bundle-scope-count/
+  - id: INV-29
+    title: 高风险交付必须由人终审且不得代签
+    applies: task-sheet, receipt, approval, state-event
+    rule: riskClass=R2 且回执 finalStatus=completed 时，必须存在同 taskId 的 node=final-review 审批记录，approverKind=human，decision∈{approved, approved-with-conditions}，附条件通过必须带 validUntil；签发人不得是该任务 verified/rejected 事件的出具方；任何 final-review 记录的 approverKind 非 human 一律拒绝
+    rationale: 门禁拦住的是 Agent 自称完成，这条拦住的是「人的签名被 Agent 代劳」。终审若由出结论的人自己签，等于把两级结论折叠成一级——这正是高风险交付最常见的失真方式。
+    implementation: checks.invariants -> INV-29
+    counterexample: conformance/fixtures/invalid/bundle-r2-no-final-review/
+  - id: INV-30
+    title: 高风险交付必须绑定可解析的模型身份
+    applies: task-sheet, receipt, agent-card, model-identity
+    rule: riskClass=R2 且回执 finalStatus=completed 时，receipt.modelIdentityRef 必须非空，且在同一事实集中能解析到 model-identity.identityId；能力声明声明的 modelIdentityRef 同样必须可解析
+    rationale: 「谁改了什么、过了什么门禁」早就能答，「这段产物是哪个模型、哪个版本、什么部署形态生成的」答不了。多模型混用下这条链一断，事后只有两种结局：查不动，或查错人。
+    implementation: checks.invariants -> INV-30
+    counterexample: conformance/fixtures/invalid/bundle-r2-no-model-identity/
+  - id: INV-31
+    title: 未消解分歧不得收尾
+    applies: review-handover, receipt, task-state-index
+    rule: 交接件 disputes 非空且无 resolution.decision 时，同一 taskId 不得处于 completed（回执 finalStatus 或索引状态）
+    rationale: 分歧只有两种合法去处：被裁决，或这张单子别收尾。让它静默消失在 completed 里，是「多 Agent 并行」最典型的失真方式——表面一致，实际各说各话。
+    implementation: checks.invariants -> INV-31
+    counterexample: conformance/fixtures/invalid/bundle-open-dispute/
+  - id: INV-32
+    title: 显式门禁档不得低于风险档
+    applies: task-sheet
+    rule: 任务单显式声明 gateProfile 时，取值必须命中 contract-enums.gateProfiles，且档位权重不低于 gateProfileFloor[riskClass]
+    rationale: 「低风险不等于免检」只有写成可判定的下限才成立。档名不受控时，「不得低于风险档」这句话无法被机器执行，只能靠自我声明。
+    implementation: checks.invariants -> INV-32
+    counterexample: conformance/fixtures/invalid/task-sheet/gate-below-floor.md

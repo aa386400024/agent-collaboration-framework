@@ -153,7 +153,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `gates` | object[] | 否 | 检查项，元素含 `gates[].command` / `gates[].check` / `gates[].threshold` |
-| `gateProfile` | string | 否 | 门禁配置档名；缺省由适配层按 `riskClass` 与改动路径推导；显式指定不得低于风险等级最低档 |
+| `gateProfile` | string | 否 | 门禁档名，取值受控：`fast` / `standard` / `full`（口径见 `contract-enums.gateProfiles`）；缺省由适配层按 `riskClass` 与改动路径推导；显式指定不得低于 `gateProfileFloor[riskClass]`（INV-32） |
 | `evidenceFormat` | string | 否 | 证据格式约定（如"命令 + 退出码 + 计数"） |
 
 > `gates[].command` 的**具体取值**属于适配层；通用层只规定"每条门禁必须有命令、检查项、阈值三个要素"。
@@ -167,6 +167,8 @@
 | `escalationTriggers` | string[] | 否 | 升级触发条件，逐条可判定 |
 
 风险等级决定**门禁档**，不改变五类核对的完整性：R0 可以只跑编码 / 链接 / 任务单契约与轻量 lint，R1 加相关单测与 typecheck，R2 保留全量闸门与人工复核。适配层必须在 CI 中按 `riskClass` 与改动路径选择档位，不能把“低风险”解释成“免检”。
+
+档名是**受控词表**（`fast` / `standard` / `full`），下限由 `contract-enums.gateProfileFloor` 给出（R0→fast、R1→standard、R2→full），由 INV-32 判定；框架自身的分档表与词表由 V20 守着。词表在 1.4.0 之前是自由文本——档名不受控时，「不得低于风险档」这句话只能靠自我声明，无法被机器执行。适配层若需要自有档名，请在清单里做映射，不要写进任务单。
 
 ### 3.9 调度组
 

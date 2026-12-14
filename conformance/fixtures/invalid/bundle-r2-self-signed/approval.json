@@ -1,0 +1,16 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:approval:1.1.0",
+  "approvalId": "APR-6013",
+  "taskId": "EX-613",
+  "node": "final-review",
+  "approverKind": "human",
+  "decision": "approved",
+  "scope": [
+    "conformance/fixtures"
+  ],
+  "validUntil": "2026-12-31T18:00:00+08:00",
+  "maxUses": 1,
+  "approvedBy": "agent-verifier",
+  "approvedAt": "2026-12-14T12:00:00+08:00",
+  "rationale": "终审：核对证据链与回执字段。"
+}

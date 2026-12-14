@@ -1,5 +1,5 @@
 ---
-contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.3.0"
+contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.4.0"
 taskId: "<任务标识，形如 XX-000>"
 parentTaskId: null
 contextId: "<归组标识；同主题多任务共用，返修任务沿用>"

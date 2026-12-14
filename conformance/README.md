@@ -37,14 +37,14 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
 | `gen_docs.py` | 从真相源渲染 `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`；V18 用同一套渲染结果比对仓内文件 |
-| `checks.py` | V1–V14、V16–V19 的实现与 `invariants()`（28 条不变量的函数注册表） |
+| `checks.py` | V1–V14、V16–V20 的实现与 `invariants()`（32 条不变量的函数注册表） |
 | `ledger.py` | 台账口径的唯一实现：收件箱 → 台账 → 看板；CLI 与 V19 共用，避免两套算法 |
 | `collect_reports.py` | 台账 CLI：重算 / `--check` 防漂移 / `--strict` 周检 / `--now` 定台账时刻 |
 | `guard-registry.json` | 护栏编号与每条护栏的 `limit`（拦不住什么），V17 / V18 的真相源 |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 36 个反例的**预期错误码**与理由 |
+| `expected.json` | 44 个反例的**预期错误码**与理由 |
 | `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `guard-registry.json` | 护栏编号真相源：连续编号、实现文件、V15 子码；V17 逐值比对文档表格与「V1–Vn」范围声明 |
@@ -55,7 +55,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 3. V1–V19 错误码
+## 3. V1–V20 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V5 | 编码 | 带 BOM / 含 CRLF / 非 UTF-8 |
 | V6 | 工具契约 | 工具声明不符合 schema，或类别不在 8 值枚举 |
 | V7 | 其余契约族 | 回执 / 升级 / 审批 / 交付包 / 协议视图 / 审计事件 / 能力声明 / 交接件不合规 |
-| V8 | 不变量 | INV-01…INV-28 任一条被违反 |
+| V8 | 不变量 | INV-01…INV-32 任一条被违反 |
 | V9 | 模板漂移 | 模板字段不在 schema 路径内，或 schema 必填字段在模板缺失 |
 | V10 | README 覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件未被 README 收录 |
 | V11 | CHANGELOG 同步 | 改动触及规范面但未改 `CHANGELOG.md` |
@@ -78,10 +78,31 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V17 | 护栏编号自洽 | 注册表编号不连续、实现产出注册表外的码、文档编号表或「V1–Vn」范围声明与注册表不一致 |
 | V18 | 对外入口自洽 | 生成物（`CONFORMANCE.md` / `llms.txt` / `llms-full.txt`）被手改或未随真相源重生成；不变量缺实现/缺反例且未降级；护栏没写 `limit`；`AGENTS.md` 的版本、路径、命令与真相源对不上 |
 | V19 | 合规台账自洽 | `compliance/ledger.json` 或 `DASHBOARD.md` 与收件箱重算结果不一致；存在未登记回传；清单里的仓在台账里没有行（见 `docs/compliance-ledger.md`） |
+| V20 | 门禁分档完备 | `conformance/tiers.json` 的词表或键集与实现不一致（新增阶段忘了分档）；`gateProfileFloor` 与 `riskClasses` 不同源或档位随风险下坠；某一档下没有任何阶段会运行（见 `conformance/tiers.json`） |
 
 ---
 
-## 4. fixtures 约定
+## 4. 门禁分档（--profile）
+
+默认 `full`。档位只决定**跑哪些阶段**，不改变判定强度：同一档内部仍是全量判定、失败即阻断。
+
+| 档 | 面向 | 包含的阶段 |
+| --- | --- | --- |
+| `fast` | R0（文档 / 注释 / 零运行时影响） | 契约 `$id`、模板漂移、工件指针、相对链接、编码、fixtures、不变量覆盖 |
+| `standard` | R1（普通实现 / 修复） | fast + 样例契约、枚举镜像、版本三轴、CHANGELOG 顺序、规范锚点、中性占位、护栏编号、对外入口、README 覆盖 |
+| `full` | R2（核心 / 安全 / 迁移 / 跨模块） | standard + 合规台账、CHANGELOG 同步闸门、适配层（`--with-adapter`） |
+
+三条规矩：
+
+1. **档位有下限。** 任务单显式声明的 `gateProfile` 不得低于 `gateProfileFloor[riskClass]`（INV-32）。R2 想跑 `fast` 会被拦。
+2. **跳过的阶段必须看得见。** 输出里标 `SKIP`，结构化报告里进 `skippedStages`。一份「跳过 12 个阶段」的 PASS 和一份「全跑了」的 PASS 不是同一个结论。
+3. **分档表必须完备。** `conformance/tiers.json` 的键集必须与 `run.py` 真实运行的阶段逐项相等（V20）。新增检查却忘了分档，会直接失败——否则它会只在本人本地跑、在 CI 里从不跑，而「CI 绿」仍然成立。
+
+`--with-adapter` 把适配层 A 码纳入同一份计数与退出码；不传就该在结论里明说「本次不含适配层」，不要把两件事混成一句「全绿」。
+
+---
+
+## 5. fixtures 约定
 
 1. 一个目录一个"单元"，目录名即契约族（`task-sheet` / `receipt` / `state` / `state-journal-dup` …）；
 2. 正例放 `fixtures/valid/<族>/`，必须全绿；
@@ -91,7 +112,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 5. 新增一条检查的正确顺序
+## 6. 新增一条检查的正确顺序
 
 1. 在 `conformance/guard-registry.json` 登记编号与实现文件（编号必须连续）；
 2. 在 `fixtures/invalid/` 写反例，并在 `expected.json` 登记 `codes` 与 `why`——**反例先于实现**，否则很容易写出一个永远为真的判定；
@@ -104,7 +125,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 6. 实现边界（务必知道）
+## 7. 实现边界（务必知道）
 
 - **只做结构**：本校验器不判断"改动是否正确"，语义判断仍归 reviewer（`docs/acceptance.md` §5）。
 - **V4 覆盖有限（已声明，不返工）**：V4 只校验**真正的 Markdown 超链接**（方括号文字后紧跟圆括号相对路径的写法）。本仓的交叉引用绝大多数写成行内代码形式（如 `` `docs/acceptance.md` §2.4 ``），这类**文本引用不是超链接**，V4 覆盖不到；当前实际覆盖约 1 条链接。判定：把全文改成超链接需要改动每一处引用、收益低于成本，故登记为非目标（`NON-GOALS.md` #11），文本引用由验收清单人工复核。**不要把"V4 通过"读成"全仓引用无断链"。**
@@ -116,9 +137,9 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 7. 单测（`tests/`）
+## 8. 单测（`tests/`）
 
-`tests/test_checks.py` 49 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py` 61 条，覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |
@@ -131,12 +152,13 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `TestAdapterRunner` | 适配层语义：prefix/exact/glob 三种覆盖判定、策略断言命中与违规、框架版本区间不匹配必失败 |
 | `TestCounterexamples` | 每个反例单元都已登记 `codes` + `why`（零触发守卫的前置条件） |
 | `TestGuardSelfChecks` | 中性占位能拦住项目取值、护栏编号三处一致、CHANGELOG 倒序、示例清单在仓内跑通、`--report-json` 字段齐全 |
+| `TestV25HumanReviewAndModelIdentity` | 同一事实只改一个字段的对照：终审必须人签且不得代签（INV-29）、R2 模型身份必填且可解析（INV-30）、分歧先裁决再收尾（INV-31）、门禁档不得低于下限（INV-32） |
 | `TestCounterexampleAttribution` | 反例归因：每个反例登记的不变量码必须来自 `invariants()`，否则说明它绿得不明不白 |
 | `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |
 
 单测**不替代** fixtures：fixtures 证明"护栏能拦住已知坏样本"，单测证明"护栏的判据没被改坏"。两者任一失败都算闸门失败；CI 依次执行。
 
-## 8. 依赖
+## 9. 依赖
 
 依赖清单钉在仓库根的 `requirements.txt`（`jsonschema==4.23.0`、`PyYAML==6.0.2`）：CI 与本机装同一份，才不会出现"本机能跑、CI 数字不一样"。除这两项无其他第三方依赖。CI 见 `.github/workflows/contracts.yml`。
 

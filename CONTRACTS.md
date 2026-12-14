@@ -10,22 +10,23 @@
 
 | 契约 | Schema | 版本 | 载体 | 主要消费方 |
 | --- | --- | --- | --- | --- |
-| 任务单 | `schemas/task-sheet.schema.json` | 1.3.0 | Markdown frontmatter | 编排者、执行者、reviewer |
+| 任务单 | `schemas/task-sheet.schema.json` | 1.4.0 | Markdown frontmatter | 编排者、执行者、reviewer |
 | 状态索引 | `schemas/task-state-index.schema.json` | 1.3.0 | JSON（投影） | 全体、仪表盘 |
 | 状态事件 | `schemas/state-event.schema.json` | 1.1.0 | JSON Lines | 单写者、重建器 |
 | 执行器会话 | `schemas/executor-session.schema.json` | 1.0.0 | JSON（运行态观测） | 编排者、执行器、回收器 |
-| 回执 | `schemas/receipt.schema.json` | 1.0.0 | JSON | reviewer、审计 |
+| 回执 | `schemas/receipt.schema.json` | 1.1.0 | JSON | reviewer、审计 |
 | 升级消息 | `schemas/escalation.schema.json` | 1.0.0 | JSON | 编排者、人 |
-| 审批记录 | `schemas/approval.schema.json` | 1.0.0 | JSON | 审批人、审计 |
-| 交付包 | `schemas/delivery-package.schema.json` | 1.0.0 | JSON | 人（晨间验收） |
+| 审批记录 | `schemas/approval.schema.json` | 1.1.0 | JSON | 审批人、审计 |
+| 交付包 | `schemas/delivery-package.schema.json` | 1.1.0 | JSON | 人（晨间验收） |
 | 工具声明 | `schemas/tool-contract.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 工具层 |
 | 审计事件 | `schemas/tool-audit-event.schema.json` | 1.0.0 | JSON | 审计 |
-| 能力声明 | `schemas/agent-card.schema.json` | 1.2.0 | Markdown frontmatter | 编排者（路由） |
-| 意见交接件 | `schemas/review-handover.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 协商轮参与方 |
+| 能力声明 | `schemas/agent-card.schema.json` | 1.3.0 | Markdown frontmatter | 编排者（路由） |
+| 意见交接件 | `schemas/review-handover.schema.json` | 1.2.0 | Markdown frontmatter / JSON | 协商轮参与方 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 1.0.0 | JSON | 外部协议适配 |
 | 适配层清单 | `schemas/adapter-manifest.schema.json` | 1.1.0 | JSON | 接入项目、框架升级评估 |
 | 适配层报告 | `schemas/adapter-report.schema.json` | 1.0.0 | JSON | 框架侧台账（`compliance/`）、接入方 CI |
 | 策略包 | `schemas/policy-pack.schema.json` | 1.0.0 | JSON | 适配层（项目级断言） |
+| 模型身份 | `schemas/model-identity.schema.json` | 1.0.0 | JSON | reviewer、审计、台账 |
 
 契约 `$id` 统一形如 `urn:agent-collaboration-framework:schema:<name>:<version>`；版本号必须与 `schemas/versions.json` 的 `contracts.<name>.version` 一致（V12）。
 

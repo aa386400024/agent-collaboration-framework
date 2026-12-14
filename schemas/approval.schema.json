@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:approval:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:approval:1.1.0",
   "title": "Agent Collaboration Framework - Approval Record Contract",
-  "description": "审批记录契约。环内审批节点的结论必须落成记录并进入审计链；无记录视为未批准。审批是阻塞式的，记录必须带生效范围与有效期。",
+  "description": "审批记录契约。环内审批节点的结论必须落成记录并进入审计链；无记录视为未批准。审批是阻塞式的，记录必须带生效范围与有效期。v1.1.0 新增 final-review 节点与 approverKind：终审必须由人签，且附条件通过必须带到期时点。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -26,17 +26,43 @@
       },
       "then": {
         "required": [
-          "conditions"
+          "conditions",
+          "validUntil"
         ],
         "properties": {
           "conditions": {
             "minItems": 1
+          },
+          "validUntil": {
+            "type": "string"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "node"
+        ],
+        "properties": {
+          "node": {
+            "const": "final-review"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "approverKind"
+        ]
       }
     }
   ],
   "properties": {
+    "contractRef": {
+      "type": "string",
+      "pattern": "^urn:agent-collaboration-framework:schema:[a-z0-9-]+:[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "本文件遵循的契约引用（urn:...:approval:X.Y.Z）；带版本的单据才能被闸门按契约分派解析。"
+    },
     "approvalId": {
       "type": "string",
       "pattern": "^APR-[0-9]+$",
@@ -55,9 +81,18 @@
         "route-selection",
         "cross-task-change",
         "verdict-arbitration",
-        "external-release"
+        "external-release",
+        "final-review"
       ],
-      "description": "审批节点；取值口径与 schemas/contract-enums.json 的 approvalNodes 一致。"
+      "description": "审批节点；取值口径与 schemas/contract-enums.json 的 approvalNodes 一致。final-review 是交付终审：R2 任务进入 completed 前必须有一条由人签发的 final-review 记录（INV-29）。"
+    },
+    "approverKind": {
+      "type": "string",
+      "enum": [
+        "human",
+        "agent"
+      ],
+      "description": "签发方性质；取值口径与 schemas/contract-enums.json 的 approverKinds 一致。final-review 节点必须为 human——终审不可由 Agent 代签。"
     },
     "decision": {
       "type": "string",

@@ -1,6 +1,6 @@
 {
   "fileKind": "contract-enums",
-  "schemaVersion": "2.2.0",
+  "schemaVersion": "2.3.0",
   "description": "跨契约复用的枚举取值、标识模式与状态迁移表单一真相源。各 schema 内的 enum / pattern / transitions 为自包含镜像，取值必须与本文件一致；一致性由 conformance/run.py 的 C4 检查兜底。本文件本身不是 JSON Schema，不用于直接校验对象。",
   "taskTypes": [
     "implementation",
@@ -149,12 +149,33 @@
     "route-selection",
     "cross-task-change",
     "verdict-arbitration",
-    "external-release"
+    "external-release",
+    "final-review"
   ],
   "approvalDecisions": [
     "approved",
     "approved-with-conditions",
     "rejected"
+  ],
+  "approverKinds": [
+    "human",
+    "agent"
+  ],
+  "gateProfiles": [
+    "fast",
+    "standard",
+    "full"
+  ],
+  "gateProfileFloor": {
+    "R0": "fast",
+    "R1": "standard",
+    "R2": "full"
+  },
+  "deploymentModes": [
+    "saas",
+    "dedicated-vpc",
+    "private-vpc",
+    "on-prem"
   ],
   "eventTypes": [
     "created",

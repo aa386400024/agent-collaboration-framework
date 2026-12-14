@@ -1,5 +1,5 @@
 ---
-contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.3.0"
+contractRef: "urn:agent-collaboration-framework:schema:task-sheet:1.4.0"
 taskId: "EX-720"
 contextId: "scope-count-demo"
 type: implementation

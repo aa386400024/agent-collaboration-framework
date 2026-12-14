@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.3.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.4.0",
   "title": "Agent Collaboration Framework - Task Sheet Contract",
-  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，用于风险分级闸门与任务取代关系。v1.3.0 新增 scope.match（路径匹配语义）与 scope.amendments（原地追加留痕），以及 supersedeScope（重签发时相对前单的范围关系），把「漏写一条路径只能整单作废」收敛为受审计的原地点扩。",
+  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，用于风险分级闸门与任务取代关系。v1.3.0 新增 scope.match（路径匹配语义）与 scope.amendments（原地追加留痕），以及 supersedeScope（重签发时相对前单的范围关系），把「漏写一条路径只能整单作废」收敛为受审计的原地点扩。v1.4.0 把 gateProfile 收紧为受控词表（fast / standard / full）：档名必须可判，否则「不得低于风险档」这句话无法被机器执行。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -238,11 +238,8 @@
       "description": "风险定级依据；R2 必须写明，R0/R1 可选。"
     },
     "gateProfile": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "description": "门禁配置档名；缺省时由适配层按 riskClass 与改动路径推导。显式指定不得低于 riskClass 的最低档。"
+      "$ref": "#/$defs/gateProfile",
+      "description": "门禁配置档名；取值口径与 schemas/contract-enums.json 的 gateProfiles 一致（fast / standard / full）。缺省时由适配层按 riskClass 与改动路径推导；显式指定不得低于 riskClass 的最低档（INV-32）。"
     },
     "evidenceFormat": {
       "type": [
@@ -314,6 +311,19 @@
         "R2"
       ],
       "description": "任务风险等级；取值口径与 schemas/contract-enums.json 的 riskClasses 一致。"
+    },
+    "gateProfile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "fast",
+        "standard",
+        "full",
+        null
+      ],
+      "description": "门禁档名；取值口径与 schemas/contract-enums.json 的 gateProfiles 一致。"
     },
     "taskStatus": {
       "type": "string",

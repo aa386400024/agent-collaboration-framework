@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.2.0",
+  "$id": "urn:agent-collaboration-framework:schema:agent-card:1.3.0",
   "title": "Agent Collaboration Framework - Agent Card Contract",
   "description": "代理能力声明契约（Agent Card）。编排者按能力声明而非代理名字路由任务；承载代理角色、能力标签、允许工具、资源范围、已知边界与可用性。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。通用层不含项目取值、命令名与路径，具体取值由适配层声明。",
   "type": "object",
@@ -84,6 +84,14 @@
     "availability": {
       "$ref": "#/$defs/availability",
       "description": "当前是否可被派发。"
+    },
+    "modelIdentityRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^MI-[A-Za-z0-9._-]+$",
+      "description": "该 Agent 所运行的模型身份引用（指向 model-identity.identityId）。声明后必须可解析，否则回执上的模型链条就断在半途（INV-30）。"
     },
     "note": {
       "type": [

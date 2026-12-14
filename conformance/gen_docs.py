@@ -54,7 +54,7 @@ DOC_NOTES: dict[str, str] = {
 CORE_READING = [
     ("AGENTS.md", "先读这一份：真相源优先级、接入步骤、不许做的事"),
     ("CONTRACTS.md", "契约怎么改、新护栏怎么加、为什么反例优先"),
-    ("schemas/invariants.yaml", "28 条不变量的规范目录（机检与反例的锚点）"),
+    ("schemas/invariants.yaml", "32 条不变量的规范目录（机检与反例的锚点）"),
     ("conformance/README.md", "校验器怎么跑、错误码怎么读、检查怎么加"),
     ("docs/task-contract.md", "任务单与工件契约（Core）"),
     ("docs/state-machine.md", "状态机与事件溯源（Core）"),
@@ -73,6 +73,7 @@ OPTIONAL_READING = [
     ("docs/tools.md", "工具类别、护栏编号表（查阅）"),
     ("docs/adapter-conformance.md", "适配层合规校验怎么用（接入时读）"),
     ("docs/compliance-ledger.md", "回传、台账与看板：谁在什么时候是绿的（接入后读）"),
+    ("docs/model-identity.md", "模型身份与产物溯源：为什么回执要引用它（多模型混用时读）"),
     ("docs/private-repo-branch-guard.md", "私有仓分支门禁的两层落地（接入时读）"),
     ("docs/roles.md", "角色模型（查阅）"),
     ("docs/rfc/", "RFC 提案模板与已接受提案（改动规范前读）"),
