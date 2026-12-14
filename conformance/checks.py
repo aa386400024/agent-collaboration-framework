@@ -204,6 +204,7 @@ MIRRORS: list[tuple[str, list[tuple[str, str]]]] = [
     ]),
     ("approvalDecisions", [("approval", "properties.decision.enum")]),
     ("approverKinds", [("approval", "properties.approverKind.enum")]),
+    ("reviewIndependence", [("approval", "properties.reviewIndependence.enum")]),
     ("gateProfiles", [("task-sheet", "$defs.gateProfile.enum")]),
     ("deploymentModes", [("model-identity", "properties.deploymentMode.enum")]),
     ("reviewVerdicts", [
@@ -1136,38 +1137,112 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             if task.get("scopeAmendmentCount") != actual:
                 out.append(("INV-28", f"{tid} 索引 scopeAmendmentCount={task.get('scopeAmendmentCount')} 与任务单追加 {actual} 条不一致"))
 
-    # INV-29 交付终审必须由人签，且不得由出结论的人代签
+    # INV-29 交付终审必须由人签；一人开发可自签，但必须显式降级并带可判的补偿控制
     #
     # 这一条是 INV-22（门禁不可绕过）在「人」这一维的对偶：门禁拦住 Agent 自称完成，
-    # 这条拦住「人」的签名被 Agent 代劳。判定不依赖任何行业条文，只依赖三件事——
-    # 有终审记录、签发方是人、签发人不是出结论的人。
+    # 这条拦住「人的签名被 Agent 代劳」。
+    #
+    # 为什么允许自签：一人开发没有第二个主体。若一律禁止自签，R2 交付就永远收不了尾——
+    # **约束一旦不可满足，执行者的选择不是更严，而是把闸门关掉**。所以这里不追求「人人有
+    # 独立复核」，而是把独立性做成三件事：显式声明、可判的补偿控制、事后看得见的降级。
+    #   independent —— 默认。签发人不是结论出具方。声明了却实际自签 = 谎报，直接失败。
+    #   self        —— 自签。必须带 soloAttestation：冷却期不短于下限、签后重跑、R2 还要回滚方案。
+    # 自签不是「通过」，它的保证等级更低；下游按 reviewIndependence 打折，而不是靠猜。
     receipts_by_task: dict[str, dict[str, Any]] = {}
     for receipt in facts.receipts:
         receipts_by_task.setdefault(receipt.get("taskId"), receipt)
+    risk_by_task: dict[str, str] = {}
+    for sheet in facts.sheets:
+        risk_by_task[sheet.get("taskId")] = sheet.get("riskClass") or "R1"
     verifiers: dict[str, set[str]] = {}
+    last_verdict_at: dict[str, Any] = {}
     for _origin, events in facts.journals:
         for event in events:
             if not isinstance(event, dict):
                 continue
             if event.get("type") not in {"verified", "rejected"}:
                 continue
+            tid = event.get("taskId")
             by = str(event.get("by") or "").strip()
             if by:
-                verifiers.setdefault(event.get("taskId"), set()).add(by)
+                verifiers.setdefault(tid, set()).add(by)
+            at = _parse_dt(str(event.get("at") or ""))
+            if at is not None and (tid not in last_verdict_at or at > last_verdict_at[tid]):
+                last_verdict_at[tid] = at
+
+    independence_modes = list(enums.get("reviewIndependence") or [])
+    solo_floor = enums.get("soloReviewFloor") or {}
 
     for approval in facts.approvals:
         if approval.get("node") != "final-review":
             continue
+        aid = approval.get("approvalId")
         if approval.get("approverKind") != "human":
             out.append(
                 (
                     "INV-29",
-                    f"{approval.get('approvalId')} 的 approverKind={approval.get('approverKind')!r}："
+                    f"{aid} 的 approverKind={approval.get('approverKind')!r}："
                     "终审必须由人签发，Agent 不得代签",
                 )
             )
         if approval.get("decision") == "approved-with-conditions" and not approval.get("validUntil"):
-            out.append(("INV-29", f"{approval.get('approvalId')} 附条件通过但缺 validUntil：条件必须带到期时点，否则等于永久放行"))
+            out.append(("INV-29", f"{aid} 附条件通过但缺 validUntil：条件必须带到期时点，否则等于永久放行"))
+
+        tid = approval.get("taskId")
+        signer = str(approval.get("approvedBy") or "").strip()
+        mode = str(approval.get("reviewIndependence") or "independent").strip()
+        if independence_modes and mode not in independence_modes:
+            out.append(("INV-29", f"{aid} 的 reviewIndependence={mode!r} 不在 reviewIndependence 词表中：独立性必须可判"))
+            continue
+        self_signed = bool(signer) and signer in verifiers.get(tid, set())
+        if self_signed and mode != "self":
+            out.append(
+                (
+                    "INV-29",
+                    f"{aid} 由 {signer} 签发，而 {signer} 同时是该任务验收结论的出具方，"
+                    "却声明 reviewIndependence=independent：这是把自签写成独立复核",
+                )
+            )
+            continue
+        if not self_signed:
+            continue  # 独立的真人签发，本就不需要补偿控制
+
+        # 自签路径：补偿控制必须齐、且不弱于风险档下限
+        risk = risk_by_task.get(tid, "R1")
+        floor = solo_floor.get(risk) or {}
+        attestation = approval.get("soloAttestation")
+        if not isinstance(attestation, dict):
+            out.append(
+                (
+                    "INV-29",
+                    f"{aid} 由结论出具方 {signer} 自签，但缺 soloAttestation："
+                    "一人开发的终审必须带冷却期、签后重跑与回滚方案",
+                )
+            )
+            continue
+        declared = attestation.get("coolingOffHours")
+        need = floor.get("coolingOffHours")
+        if not isinstance(declared, (int, float)) or isinstance(declared, bool):
+            out.append(("INV-29", f"{aid} 的 soloAttestation.coolingOffHours 缺失或不是数字：冷却期必须可计算"))
+            declared = None
+        elif isinstance(need, (int, float)) and declared < need:
+            out.append(("INV-29", f"{aid} 声明冷却 {declared}h，低于 {risk} 的下限 {need}h：自签不得加速放行"))
+        if floor.get("rerunAfterApproval") and attestation.get("rerunAfterApproval") is not True:
+            out.append(("INV-29", f"{aid} 自签但未在签署后重跑门禁：自签的第一补偿控制就是「签完再跑一遍」"))
+        if floor.get("rollbackPlanRequired") and not str(attestation.get("rollbackPlanRef") or "").strip():
+            out.append(("INV-29", f"{aid} 为 {risk} 自签但缺 rollbackPlanRef：高风险自签必须写明怎么退回去"))
+        approved_at = _parse_dt(str(approval.get("approvedAt") or ""))
+        last_at = last_verdict_at.get(tid)
+        if isinstance(declared, (int, float)) and approved_at is not None and last_at is not None:
+            gap = (approved_at - last_at).total_seconds() / 3600.0
+            if gap + 1e-9 < float(declared):
+                out.append(
+                    (
+                        "INV-29",
+                        f"{aid} 声明冷却 {declared}h，但结论事件到签署实际只隔 {gap:.1f}h："
+                        "冷却期是「隔一段时间再看」，不是填一个数字",
+                    )
+                )
 
     for sheet in facts.sheets:
         tid = sheet.get("taskId", "<无 taskId>")
@@ -1182,15 +1257,6 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             continue
         if not any(a.get("decision") in {"approved", "approved-with-conditions"} for a in finals):
             out.append(("INV-29", f"{tid} 的 final-review 结论不足以放行 completed：{finals[0].get('decision')!r}"))
-        for approval in finals:
-            signer = str(approval.get("approvedBy") or "").strip()
-            if signer and signer in verifiers.get(tid, set()):
-                out.append(
-                    (
-                        "INV-29",
-                        f"{approval.get('approvalId')} 由 {signer} 签发，而同一主体是该任务验收结论的出具方：终审不可代签",
-                    )
-                )
 
     # INV-30 R2 交付必须绑定可解析的模型身份
     #
@@ -1432,7 +1498,7 @@ def check_entrypoints(reg: Registry, rep: Report) -> None:
     # 4. 入口件自洽
     agents = (ROOT / "AGENTS.md")
     if not agents.is_file():
-        rep.fail("V18", "缺 AGENTS.md：接入 Agent 没有唯一入口，只能从 12 篇正文里自己猜顺序")
+        rep.fail("V18", "缺 AGENTS.md：接入 Agent 没有唯一入口，只能从 docs/ 正文里自己猜顺序")
         return
     text = agents.read_text(encoding="utf-8")
     framework = (reg.versions.get("framework") or {}).get("version") or ""

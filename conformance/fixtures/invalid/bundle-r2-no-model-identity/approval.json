@@ -1,5 +1,5 @@
 {
-  "contractRef": "urn:agent-collaboration-framework:schema:approval:1.1.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:approval:1.2.0",
   "approvalId": "APR-6014",
   "taskId": "EX-614",
   "node": "final-review",

@@ -27,7 +27,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `--report-json PATH` | 输出结构化结果：检查项总数、各护栏命中数、fixtures 通过数、不变量覆盖、退出码、失败明细；支持仓外绝对路径 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |
 
-输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 28/28`。退出码非 0 表示有失败项。
+输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 N/N`。退出码非 0 表示有失败项。
 
 ---
 
@@ -44,7 +44,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 44 个反例的**预期错误码**与理由 |
+| `expected.json` | 47 个反例的**预期错误码**与理由 |
 | `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `guard-registry.json` | 护栏编号真相源：连续编号、实现文件、V15 子码；V17 逐值比对文档表格与「V1–Vn」范围声明 |
@@ -139,7 +139,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 8. 单测（`tests/`）
 
-`tests/test_checks.py` 61 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py` 70 条，覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |
@@ -152,6 +152,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `TestAdapterRunner` | 适配层语义：prefix/exact/glob 三种覆盖判定、策略断言命中与违规、框架版本区间不匹配必失败 |
 | `TestCounterexamples` | 每个反例单元都已登记 `codes` + `why`（零触发守卫的前置条件） |
 | `TestGuardSelfChecks` | 中性占位能拦住项目取值、护栏编号三处一致、CHANGELOG 倒序、示例清单在仓内跑通、`--report-json` 字段齐全 |
+| `TestV26SoloReview` | 一人开发的自签路径：声明 self 的补偿控制（冷却期下限、签后重跑、R2 回滚方案）、"声明 24h 实际只等 2h"、以及独立签发不被自签要求拖住 |
 | `TestV25HumanReviewAndModelIdentity` | 同一事实只改一个字段的对照：终审必须人签且不得代签（INV-29）、R2 模型身份必填且可解析（INV-30）、分歧先裁决再收尾（INV-31）、门禁档不得低于下限（INV-32） |
 | `TestCounterexampleAttribution` | 反例归因：每个反例登记的不变量码必须来自 `invariants()`，否则说明它绿得不明不白 |
 | `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |

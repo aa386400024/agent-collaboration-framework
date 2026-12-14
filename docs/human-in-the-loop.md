@@ -32,15 +32,31 @@
 
 `external-release` 管的是「能不能发出去」，`verdict-arbitration` 管的是「结论有争议怎么办」。**终审回答的是第三个问题：这份高风险交付，有没有一个不参与产出的人看过并签字。**
 
-它必须可判定，所以规则写成三段（INV-29）：
+它必须可判定，所以规则写成四段（INV-29）：
 
 1. **R2 + `completed` ⇒ 必须有 `final-review` 记录**，`decision ∈ {approved, approved-with-conditions}`。没有记录就是没有终审——「口头同意了」不算。
 2. **`approverKind` 必须是 `human`。** 任何 `final-review` 记录写成 `agent` 一律失败：让 Agent 终审，等于把两级结论折叠成一级。
-3. **签发人不得是该任务 `verified` / `rejected` 事件的出具方。** 自己出结论、自己签字放行，是最常见也最难被发现的失真方式；这一条专门堵它。
+3. **签发人若是该任务 `verified` / `rejected` 事件的出具方 ⇒ 属于自签**，必须声明 `reviewIndependence: self` 并按 §2.2 给补偿控制；声明 `independent` 却实际自签，按谎报拒绝。自己出结论、自己签字放行，是最常见也最难被发现的失真方式；这一条专门堵它。
+4. **附条件放行必须带 `validUntil`。** 没有到期时点的条件等于永久放行，比不批更危险——因为它看上去像批过了。
 
-附条件放行必须带 `validUntil`：**没有到期时点的条件等于永久放行**，比不批更危险——因为它看上去像批过了。
+### 2.2 一人开发：自签可以，但不能假装独立
 
-> 审批不是"知会"。环内节点必须**阻塞**执行，且审批结论要进入审计链。审批记录的机读契约是 `schemas/approval.schema.json`（7 节点、3 决策 `approved` / `approved-with-conditions` / `denied`、`approverKind` 为人/机）；`approved-with-conditions` 必须写 `conditions` 与 `validUntil`，`sensitive-action` 节点必须写生效范围 `scope`——否则 schema 与 INV-14 双重拦截。
+一人开发没有第二个主体。若照第 3 段一律禁止自签，R2 交付**永远收不了尾**——而约束一旦不可满足，执行者的选择不是更严，而是把闸门关掉或干脆不标 R2。所以 2.6.0 起把它改成「显式降级 + 可判的补偿控制」：
+
+| 声明 | 含义 | 必须提供 |
+| --- | --- | --- |
+| `independent`（默认） | 签发人不是验收结论出具方 | 无 |
+| `self` | 一人开发下的自签 | `soloAttestation`：`coolingOffHours`、`rerunAfterApproval`、R2 另需 `rollbackPlanRef` |
+
+三条补偿控制各自堵一个具体的偷懒方式：
+
+- **冷却期**：`coolingOffHours` 不得低于 `contract-enums.soloReviewFloor` 对应风险档下限（R1 4h / R2 24h），且**结论事件到签署的实际间隔不得小于声明值**。填一个 24 却 10 分钟后签字，会被时间戳抓出来。冷却期的意义是「隔一段时间再看」，不是填个数字。
+- **签后重跑**：`rerunAfterApproval` 必须为 `true`。自签没有第二双眼睛，就用外部执行的又一次结果替代——签完再跑一遍门禁，跑挂了自己也不好意思放行。
+- **回滚方案**：R2 自签必须写 `rollbackPlanRef`。退不回去的高风险变更，不该自签放行。
+
+**这套机制的诚实边界**：它证明的是「有人声明了自己不是独立复核，并留下了补偿控制的痕迹」，不证明「他等够了、真跑了、真回滚得动」。冷却期只对齐时间戳，重跑只对齐一个布尔值，回滚方案只对齐一个引用是否存在。要让它们变成事实，需要把门禁执行结果、部署回滚演练记录接到同一事实集里——那是接入方的工程责任（见 `docs/solo-review.md` §4）。
+
+> 审批不是"知会"。环内节点必须**阻塞**执行，且审批结论要进入审计链。审批记录的机读契约是 `schemas/approval.schema.json`（7 节点、3 决策 `approved` / `approved-with-conditions` / `rejected`、`approverKind` 为人/机、`reviewIndependence` 为独立/自签）；`approved-with-conditions` 必须写 `conditions` 与 `validUntil`，`sensitive-action` 节点必须写生效范围 `scope`——否则 schema 与 INV-14 双重拦截。
 
 ---
 

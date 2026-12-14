@@ -1,0 +1,12 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:model-identity:1.0.0",
+  "identityId": "MI-acf-demo-1",
+  "provider": "acme-lab",
+  "modelId": "demo-coder",
+  "modelVersion": "2026-12",
+  "deploymentMode": "private-vpc",
+  "filingRef": null,
+  "routedBy": null,
+  "declaredAt": "2026-12-14T08:00:00+08:00",
+  "note": null
+}

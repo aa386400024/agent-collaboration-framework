@@ -708,6 +708,103 @@ class TestV25HumanReviewAndModelIdentity(RegistryCase):
         self.assertNotIn("INV-32", codes, "R0 用 fast 档被误判违规")
 
 
+class TestV26SoloReview(RegistryCase):
+    """v2.6.0：一人开发的自签路径。
+
+    这一组测的是「降级有没有被声明、补偿控制有没有被真的检查」——不是「自签能不能过」。
+    每条都只改一个字段，让判定翻转；否则反例通过可能只是被别的原因拦下的。
+    """
+
+    def _codes(self, facts: Facts) -> set[str]:
+        return {code for code, _ in checks.invariants(self.registry, facts)}
+
+    @staticmethod
+    def _facts(approved_at: str, attestation, mode="self", signer="solo-owner",
+               verdict_at="2026-12-13T09:00:00+08:00", risk="R2"):
+        sheet = {"taskId": "EX-800", "riskClass": risk}
+        receipt = {"taskId": "EX-800", "finalStatus": "completed", "modelIdentityRef": "MI-1"}
+        approval = {
+            "approvalId": "APR-8001",
+            "taskId": "EX-800",
+            "node": "final-review",
+            "approverKind": "human",
+            "decision": "approved",
+            "approvedBy": signer,
+            "approvedAt": approved_at,
+        }
+        if mode is not None:
+            approval["reviewIndependence"] = mode
+        if attestation is not None:
+            approval["soloAttestation"] = attestation
+        journal = [
+            {"type": "verified", "taskId": "EX-800", "by": "solo-owner", "at": verdict_at},
+        ]
+        return Facts(
+            sheets=[sheet],
+            receipts=[receipt],
+            approvals=[approval],
+            journals=[("EX-800", journal)],
+            model_identities=[{"identityId": "MI-1"}],
+        )
+
+    OK_ATTESTATION = {
+        "coolingOffHours": 24,
+        "rerunAfterApproval": True,
+        "rollbackPlanRef": "docs/runbooks/rollback.md",
+    }
+
+    def test_declared_self_with_full_controls_passes(self) -> None:
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", self.OK_ATTESTATION))
+        self.assertNotIn("INV-29", codes, "补偿控制齐备的自签被误判违规")
+
+    def test_self_signed_without_declaration_fails(self) -> None:
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", None, mode=None))
+        self.assertIn("INV-29", codes, "自签却不声明独立性未被拦截（把自签写成独立复核）")
+
+    def test_declared_self_without_attestation_fails(self) -> None:
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", None))
+        self.assertIn("INV-29", codes, "声明 self 但缺 soloAttestation 未被拦截")
+
+    def test_cooling_below_floor_fails(self) -> None:
+        att = dict(self.OK_ATTESTATION, coolingOffHours=2)
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", att))
+        self.assertIn("INV-29", codes, "R2 自签冷却期低于 24h 下限未被拦截")
+
+    def test_declared_cooling_not_actually_waited_fails(self) -> None:
+        """声明 24h、实际只隔 2h：这才是自签最容易被糊弄过去的点。"""
+        codes = self._codes(
+            self._facts(
+                "2026-12-14T11:00:00+08:00",
+                self.OK_ATTESTATION,
+                verdict_at="2026-12-14T09:00:00+08:00",
+            )
+        )
+        self.assertIn("INV-29", codes, "声明冷却期长于实际间隔未被拦截")
+
+    def test_missing_rerun_fails(self) -> None:
+        att = dict(self.OK_ATTESTATION, rerunAfterApproval=False)
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", att))
+        self.assertIn("INV-29", codes, "自签未做签后重跑未被拦截")
+
+    def test_r2_missing_rollback_fails(self) -> None:
+        att = dict(self.OK_ATTESTATION, rollbackPlanRef=None)
+        codes = self._codes(self._facts("2026-12-14T12:00:00+08:00", att))
+        self.assertIn("INV-29", codes, "R2 自签缺回滚方案未被拦截")
+
+    def test_independent_signer_needs_no_attestation(self) -> None:
+        """真独立复核不该被自签那套要求拖住。"""
+        codes = self._codes(
+            self._facts("2026-12-14T12:00:00+08:00", None, mode="independent", signer="human-lead")
+        )
+        self.assertNotIn("INV-29", codes, "独立签发被按自签要求判违规")
+
+    def test_unknown_independence_mode_fails(self) -> None:
+        codes = self._codes(
+            self._facts("2026-12-14T12:00:00+08:00", self.OK_ATTESTATION, mode="solo")
+        )
+        self.assertIn("INV-29", codes, "词表外的 reviewIndependence 未被拦截")
+
+
 class TestCounterexampleAttribution(RegistryCase):
     """反例归因：把不变量求值摘掉后，每个反例登记的不变量码都必须消失。
 

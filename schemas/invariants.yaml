@@ -207,12 +207,12 @@ invariants:
     implementation: checks.invariants -> INV-28
     counterexample: conformance/fixtures/invalid/bundle-scope-count/
   - id: INV-29
-    title: 高风险交付必须由人终审且不得代签
+    title: 高风险交付必须由人终审；一人开发可自签，但必须显式降级并带补偿控制
     applies: task-sheet, receipt, approval, state-event
-    rule: riskClass=R2 且回执 finalStatus=completed 时，必须存在同 taskId 的 node=final-review 审批记录，approverKind=human，decision∈{approved, approved-with-conditions}，附条件通过必须带 validUntil；签发人不得是该任务 verified/rejected 事件的出具方；任何 final-review 记录的 approverKind 非 human 一律拒绝
-    rationale: 门禁拦住的是 Agent 自称完成，这条拦住的是「人的签名被 Agent 代劳」。终审若由出结论的人自己签，等于把两级结论折叠成一级——这正是高风险交付最常见的失真方式。
+    rule: riskClass=R2 且回执 finalStatus=completed 时，必须存在同 taskId 的 node=final-review 审批记录，approverKind=human，decision∈{approved, approved-with-conditions}，附条件通过必须带 validUntil；任何 final-review 记录的 approverKind 非 human 一律拒绝。签发人若同时是该任务 verified/rejected 事件的出具方，则属于自签：必须声明 reviewIndependence=self，并带 soloAttestation（coolingOffHours 不低于 soloReviewFloor 对应风险档下限且实际间隔不短于声明值、rerunAfterApproval=true，R2 另需 rollbackPlanRef）；声明 reviewIndependence=independent 却实际自签，按谎报拒绝
+    rationale: 门禁拦住的是 Agent 自称完成，这条拦住的是「人的签名被 Agent 代劳」。终审若由出结论的人自己签且不做声明，等于把两级结论折叠成一级且不留痕迹——这正是高风险交付最常见的失真方式。但一人开发没有第二个主体，一律禁止自签会让 R2 永远收不了尾，而不可满足的约束只会被绕过；所以自签被允许，代价是显式降级（reviewIndependence=self）加可判的补偿控制。自签不是「通过」，它的保证等级低于独立复核，下游按声明打折而不是靠猜。
     implementation: checks.invariants -> INV-29
-    counterexample: conformance/fixtures/invalid/bundle-r2-no-final-review/
+    counterexample: conformance/fixtures/invalid/bundle-r2-no-final-review/、conformance/fixtures/invalid/bundle-r2-solo-short-cooling/
   - id: INV-30
     title: 高风险交付必须绑定可解析的模型身份
     applies: task-sheet, receipt, agent-card, model-identity

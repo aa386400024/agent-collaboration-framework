@@ -2,7 +2,7 @@
 
 # CONFORMANCE：条款 → 执行点 → 钉住它的用例
 
-> framework 2.5.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 20 条 ｜ 登记反例 44 条
+> framework 2.6.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 20 条 ｜ 登记反例 47 条
 >
 > 这张表的用途有两个，缺一不可：
 > 1. **对内**：证明每条规范条款都由某段代码强制、并被某个反例钉住，而不是只写在文档里；
@@ -51,7 +51,7 @@
 | INV-26 | scope 匹配语义与条目形式一致 | task-sheet | `checks.py`、`run_adapter.py` | `invalid/task-sheet/prefix-with-glob.md` | ENFORCED |
 | INV-27 | 验收与驳回事件必须携带机读结论 | state-event | `checks.py`、`run_adapter.py` | `invalid/state-journal-no-verdict/` | ENFORCED |
 | INV-28 | 索引声明的追加次数等于任务单追加条数 | task-state-index, task-sheet | `checks.py`、`run_adapter.py` | `invalid/bundle-scope-count/` | ENFORCED |
-| INV-29 | 高风险交付必须由人终审且不得代签 | task-sheet, receipt, approval, state-event | `checks.py` | `invalid/bundle-r2-agent-signed/` 等 3 条 | ENFORCED |
+| INV-29 | 高风险交付必须由人终审；一人开发可自签，但必须显式降级并带补偿控制 | task-sheet, receipt, approval, state-event | `checks.py` | `invalid/bundle-r2-agent-signed/` 等 6 条 | ENFORCED |
 | INV-30 | 高风险交付必须绑定可解析的模型身份 | task-sheet, receipt, agent-card, model-identity | `checks.py` | `invalid/bundle-r2-dangling-model-identity/` 等 2 条 | ENFORCED |
 | INV-31 | 未消解分歧不得收尾 | review-handover, receipt, task-state-index | `checks.py` | `invalid/bundle-open-dispute/` | ENFORCED |
 | INV-32 | 显式门禁档不得低于风险档 | task-sheet | `checks.py` | `invalid/task-sheet/gate-below-floor.md` | ENFORCED |

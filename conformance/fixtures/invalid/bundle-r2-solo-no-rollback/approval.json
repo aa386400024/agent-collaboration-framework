@@ -1,0 +1,22 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:approval:1.2.0",
+  "approvalId": "APR-6001",
+  "taskId": "EX-634",
+  "node": "final-review",
+  "approverKind": "human",
+  "decision": "approved",
+  "scope": [
+    "conformance/fixtures"
+  ],
+  "validUntil": "2026-12-31T18:00:00+08:00",
+  "maxUses": 1,
+  "approvedBy": "solo-owner",
+  "approvedAt": "2026-12-14T12:00:00+08:00",
+  "rationale": "终审：核对证据链与回执字段。",
+  "reviewIndependence": "self",
+  "soloAttestation": {
+    "coolingOffHours": 24,
+    "rerunAfterApproval": true,
+    "rollbackPlanRef": null
+  }
+}

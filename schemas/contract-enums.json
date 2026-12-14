@@ -1,6 +1,6 @@
 {
   "fileKind": "contract-enums",
-  "schemaVersion": "2.3.0",
+  "schemaVersion": "2.4.0",
   "description": "跨契约复用的枚举取值、标识模式与状态迁移表单一真相源。各 schema 内的 enum / pattern / transitions 为自包含镜像，取值必须与本文件一致；一致性由 conformance/run.py 的 C4 检查兜底。本文件本身不是 JSON Schema，不用于直接校验对象。",
   "taskTypes": [
     "implementation",
@@ -161,6 +161,32 @@
     "human",
     "agent"
   ],
+  "reviewIndependence": [
+    "independent",
+    "self"
+  ],
+  "reviewIndependenceNotes": {
+    "independent": "签发人不是该任务验收结论的出具方。默认值：不填即按此判定。声明 independent 而实际自签，视为谎报，直接失败。",
+    "self": "一人开发下的自签：签发人就是结论出具方。必须带 soloAttestation（冷却期、签后重跑、R2 另需回滚方案），保证等级低于 independent。"
+  },
+  "soloReviewFloor": {
+    "R0": {
+      "coolingOffHours": 0,
+      "rerunAfterApproval": true,
+      "rollbackPlanRequired": false
+    },
+    "R1": {
+      "coolingOffHours": 4,
+      "rerunAfterApproval": true,
+      "rollbackPlanRequired": false
+    },
+    "R2": {
+      "coolingOffHours": 24,
+      "rerunAfterApproval": true,
+      "rollbackPlanRequired": true
+    }
+  },
+  "soloReviewFloorNote": "一人开发自签的补偿控制下限，按 riskClass 取值。冷却期是「隔一段时间再看」：结论事件到签署的实际间隔必须不小于声明值，声明值又不得小于本表。R2 还要写明 rollbackPlanRef——不能退回去的高风险变更不该自签放行。",
   "gateProfiles": [
     "fast",
     "standard",

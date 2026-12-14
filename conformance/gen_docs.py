@@ -74,6 +74,7 @@ OPTIONAL_READING = [
     ("docs/adapter-conformance.md", "适配层合规校验怎么用（接入时读）"),
     ("docs/compliance-ledger.md", "回传、台账与看板：谁在什么时候是绿的（接入后读）"),
     ("docs/model-identity.md", "模型身份与产物溯源：为什么回执要引用它（多模型混用时读）"),
+    ("docs/solo-review.md", "一人开发下的终审：自签的声明、补偿控制与边界（小团队/单人必读）"),
     ("docs/private-repo-branch-guard.md", "私有仓分支门禁的两层落地（接入时读）"),
     ("docs/roles.md", "角色模型（查阅）"),
     ("docs/rfc/", "RFC 提案模板与已接受提案（改动规范前读）"),

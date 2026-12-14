@@ -1,13 +1,13 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.5.0",
+    "version": "2.6.0",
     "releasedAt": "2026-12-14",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）+ 跨项目台账（compliance）；2.3.0 补「规范即指令」的唯一入口与入口件自洽（V18、AGENTS.md、A 码 must/should 分级）；2.4.0 把一次性接入补成持续取证（adapter-report 回传契约、collect_reports 台账、V19）；2.5.0 补齐「人的位置」与「模型的身份」两条链：final-review 终审节点与 approverKind（INV-29）、model-identity 契约与回执绑定（INV-30）、未消解分歧不得收尾（INV-31）、gateProfile 受控词表与风险档下限（INV-32）、门禁分档 --profile 与分档完备护栏 V20"
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）+ 跨项目台账（compliance）；2.3.0 补「规范即指令」的唯一入口与入口件自洽（V18、AGENTS.md、A 码 must/should 分级）；2.4.0 把一次性接入补成持续取证（adapter-report 回传契约、collect_reports 台账、V19）；2.5.0 补齐「人的位置」与「模型的身份」两条链：final-review 终审节点与 approverKind（INV-29）、model-identity 契约与回执绑定（INV-30）、未消解分歧不得收尾（INV-31）、gateProfile 受控词表与风险档下限（INV-32）、门禁分档 --profile 与分档完备护栏 V20；2.6.0 让终审对一人开发可用：approval 1.2.0 引入 reviewIndependence 与 soloAttestation，INV-29 由「一律禁止自签」改为「自签必须显式降级并带可判补偿控制」（冷却期下限、签后重跑、R2 回滚方案），把无法满足的约束换成看得见的降级"
   },
   "enums": {
     "path": "schemas/contract-enums.json",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "role": "枚举与状态迁移表的唯一真相源；schema 中的枚举一律镜像本文件"
   },
   "description": "三轴版本表：framework（规范整体）/ enums（枚举与迁移表真相源）/ contracts（每份机读契约）。契约 $id 末尾版本必须与本表一致，由 conformance/run.py 的 V12 检查。",
@@ -48,8 +48,8 @@
     },
     "approval": {
       "path": "schemas/approval.schema.json",
-      "version": "1.1.0",
-      "notes": "审批记录；无记录视为未批准；v1.1.0 新增 final-review 节点与 approverKind，附条件通过必须带 validUntil"
+      "version": "1.2.0",
+      "notes": "审批记录；无记录视为未批准；v1.1.0 新增 final-review 节点与 approverKind，附条件通过必须带 validUntil；v1.2.0 新增 reviewIndependence（independent / self）与 soloAttestation，一人开发自签必须显式降级并带补偿控制"
     },
     "delivery-package": {
       "path": "schemas/delivery-package.schema.json",
@@ -104,6 +104,10 @@
     }
   },
   "compatibility": [
+    {
+      "range": ">=2.6.0 <3.0.0",
+      "meaning": "approval 1.2.0 新增 reviewIndependence 与 soloAttestation（均为可选字段，缺省 reviewIndependence=independent）。语义变化在于 INV-29：签发人若同时是验收结论出具方，必须声明 reviewIndependence=self 并给出补偿控制，否则按「把自签写成独立复核」拒绝。已存在的 final-review 记录若签发人与结论出具方不同，行为不变。enums 2.4.0 新增 reviewIndependence / soloReviewFloor；其余契约零变更。"
+    },
     {
       "range": ">=2.5.0 <3.0.0",
       "meaning": "新增 final-review 审批节点、approverKind、model-identity 契约与 receipt.modelIdentityRef；gateProfile 收紧为受控词表 fast / standard / full（显式声明非词表值将被拒绝，缺省仍由适配层推导）；R2 任务进入 completed 需要人工终审记录与模型身份引用。旧数据缺省这些字段时不追诉（历史事件按契约切换点处理），新任务必须补齐。"

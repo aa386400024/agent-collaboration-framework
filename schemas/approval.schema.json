@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:approval:1.1.0",
+  "$id": "urn:agent-collaboration-framework:schema:approval:1.2.0",
   "title": "Agent Collaboration Framework - Approval Record Contract",
-  "description": "审批记录契约。环内审批节点的结论必须落成记录并进入审计链；无记录视为未批准。审批是阻塞式的，记录必须带生效范围与有效期。v1.1.0 新增 final-review 节点与 approverKind：终审必须由人签，且附条件通过必须带到期时点。",
+  "description": "审批记录契约。环内审批节点的结论必须落成记录并进入审计链；无记录视为未批准。审批是阻塞式的，记录必须带生效范围与有效期。v1.1.0 新增 final-review 节点与 approverKind：终审必须由人签，且附条件通过必须带到期时点。v1.2.0 新增 reviewIndependence 与 soloAttestation：一人开发允许自签，但必须显式降级为 self 并带补偿控制，不得把自签写成独立复核。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -53,6 +53,23 @@
       "then": {
         "required": [
           "approverKind"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reviewIndependence": {
+            "const": "self"
+          }
+        },
+        "required": [
+          "reviewIndependence"
+        ]
+      },
+      "then": {
+        "required": [
+          "soloAttestation"
         ]
       }
     }
@@ -153,6 +170,42 @@
         "null"
       ],
       "description": "批准依据摘要。"
+    },
+    "reviewIndependence": {
+      "type": "string",
+      "enum": [
+        "independent",
+        "self"
+      ],
+      "default": "independent",
+      "description": "复核独立性；取值口径与 schemas/contract-enums.json 的 reviewIndependence 一致。independent = 签发人不是验收结论出具方（默认）；self = 一人开发下的自签，必须带 soloAttestation。声明 independent 而实际自签会被 INV-29 判为谎报。"
+    },
+    "soloAttestation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "coolingOffHours",
+        "rerunAfterApproval"
+      ],
+      "description": "自签的补偿控制（reviewIndependence=self 时必填）。下限见 contract-enums.soloReviewFloor。",
+      "properties": {
+        "coolingOffHours": {
+          "type": "number",
+          "minimum": 0,
+          "description": "自宣的冷却期小时数：结论事件到签署的实际间隔必须不小于该值，该值又不得小于风险档下限。"
+        },
+        "rerunAfterApproval": {
+          "type": "boolean",
+          "description": "签署后是否重跑门禁。自签的第一补偿控制：签完再跑一遍，用外部执行结果代替第二双眼睛。"
+        },
+        "rollbackPlanRef": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "回滚方案引用；R2 自签时必填——不能退回去的高风险变更不该自签放行。"
+        }
+      }
     }
   }
 }

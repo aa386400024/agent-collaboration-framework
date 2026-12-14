@@ -16,7 +16,7 @@
 | 执行器会话 | `schemas/executor-session.schema.json` | 1.0.0 | JSON（运行态观测） | 编排者、执行器、回收器 |
 | 回执 | `schemas/receipt.schema.json` | 1.1.0 | JSON | reviewer、审计 |
 | 升级消息 | `schemas/escalation.schema.json` | 1.0.0 | JSON | 编排者、人 |
-| 审批记录 | `schemas/approval.schema.json` | 1.1.0 | JSON | 审批人、审计 |
+| 审批记录 | `schemas/approval.schema.json` | 1.2.0 | JSON | 审批人、审计 |
 | 交付包 | `schemas/delivery-package.schema.json` | 1.1.0 | JSON | 人（晨间验收） |
 | 工具声明 | `schemas/tool-contract.schema.json` | 1.1.0 | Markdown frontmatter / JSON | 工具层 |
 | 审计事件 | `schemas/tool-audit-event.schema.json` | 1.0.0 | JSON | 审计 |
@@ -98,7 +98,7 @@
 顺序固定为：**先写反例 → 再写判定 → 最后改文档**。任何一环缺失都视为未落地：
 
 1. `conformance/fixtures/invalid/<族>/` 加一个反例，并在 `conformance/expected.json` 登记 `codes` 与 `why`；
-2. `chemas/invariants.yaml` 登记不变量，`conformance/checks.py` 写求值，`run.py` 的「不变量落地覆盖」必须 28/28 → N/N；
+2. `schemas/invariants.yaml` 登记不变量，`conformance/checks.py` 写求值，`run.py` 的「不变量落地覆盖」必须 N/N（目录条数 = 实现条数 = 覆盖条数）；
 3. 新增护栏编号先登记 `conformance/guard-registry.json`，再写实现，最后同步 `docs/tools.md` §8 与 `conformance/README.md` 的编号表——V17 会逐值比对这四处，顺序颠倒当场失败；
 4. 判据本身容易被重构改坏时（条件分支、路径解析、排序、CLI 参数），在 `conformance/tests/` 补一条单测。
 
@@ -128,7 +128,7 @@
 - 校验器只做结构与不变量核查，**不判断语义正确性**（见 `docs/acceptance.md` §5 的机读兜底说明）；
 - 事件日志的单写者与锁由适配层声明（`adapters/README.md` §3.7），本仓只规定"必须单写者"；
 - 协议映射只表达本框架 → 标准协议方向，反向映射不在本仓范围内；
-- **反例集就是真实覆盖率**：28 条不变量各有反例，但未知失效模式不会自己冒出来；`test_mutation.py` 只能证明「已写的判定被挖掉时会被发现」，不能证明「该写的判定都写了」；
+- **反例集就是真实覆盖率**：每条不变量各有反例，但未知失效模式不会自己冒出来；`test_mutation.py` 只能证明「已写的判定被挖掉时会被发现」，不能证明「该写的判定都写了」；
 - **一致性不等于正确性**：V14 逐值比对让枚举镜像不漂移，但真相源本身写错时，镜像会忠实地一起错；
 - **静态检查看不到运行时**：A8 只能读到 workflow 文本，「门禁失败是否真的阻止合并」只有一次真实失败能证明（报告里的 `M1`/`M2`）；
 - **只判形态不判刻意规避**：V16 判的是取值的写法形态，换个别名即可绕过，它挡的是无心之失；
