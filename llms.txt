@@ -45,7 +45,8 @@
 ```bash
 # 框架仓自身全量闸门（PASS 才算改动合法）
 python conformance/run.py
-python conformance/run.py --changelog-gate          # 本地提交前：改动是否带 CHANGELOG
+python conformance/run.py --changelog-gate          # 本地提交前：改动是否带 CHANGELOG（读工作区）
+python conformance/run.py --changelog-base origin/main  # CI：与基线比对改动集（干净 checkout 必须用这个）
 python conformance/run.py --report-json acf.json     # 机读报告（CI 归档 / 回传同一形状）
 
 # 单测（判据回归）

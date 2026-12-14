@@ -20,20 +20,26 @@ jobs:
   conformance:
     name: 契约与不变量闸门
     runs-on: ubuntu-latest
+    # 没有超时，挂死的作业会默认占满 runner 6 小时；没有并发组，连推同一分支会并发跑多份全量。
+    timeout-minutes: 15
+    concurrency:
+      group: contracts-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - name: 检出（取全历史，供基线比对）
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false   # 门禁不需要写凭据，检出后顺手把 token 从 .git/config 里摘掉
 
       - name: 安装 python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
       - name: 安装校验依赖（与本地同一份钉版本清单）
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
       - name: 校验器单测（判据回归）
@@ -60,17 +66,22 @@ jobs:
             --report-junit "$RUNNER_TEMP/adapter-report.xml" \
             --report-html "$RUNNER_TEMP/adapter-report.html"
 
-      - name: 契约闸门（PR：与目标分支比对改动集，检查 CHANGELOG 同步）
+      - name: 契约闸门（PR：与目标分支比对改动集）
         if: github.event_name == 'pull_request'
         run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "origin/${{ github.base_ref }}"
 
-      - name: 契约闸门（push：对上一版比对改动集，同样检查 CHANGELOG 同步）
-        if: github.event_name != 'pull_request' && github.event.before != '0000000000000000000000000000000000000000'
-        run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "${{ github.event.before }}"
-
-      - name: 契约闸门（push：无基线（首推 / 强推）时跳过 CHANGELOG 比对）
-        if: github.event_name != 'pull_request' && github.event.before == '0000000000000000000000000000000000000000'
-        run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json"
+      # push 与强推/首推走同一条：基线拿不到就退到 origin/main。
+      # 这里的旧写法是在「无基线」时直接不带闸门跑——那等于给能推 main 的人开了一个后门：
+      # 改契约不留痕，闸门一次都不跑，而 CI 仍然绿。
+      - name: 契约闸门（push：对基线比对改动集，含强推与首推）
+        if: github.event_name != 'pull_request'
+        run: |
+          BASE="${{ github.event.before }}"
+          if [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+            BASE="$(git rev-parse origin/main 2>/dev/null || echo HEAD~1)"
+            echo "事件未给出可用基线，退化到 $BASE"
+          fi
+          python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "$BASE"
 
       - name: 归档结构化报告（趋势对比与接入方回传读同一份形状）
         if: always()

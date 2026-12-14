@@ -1,5 +1,5 @@
 {
-  "note": "机读回执模板。与交付记录（人读，templates/receipt.template.md）成对：同一 taskId、两份文件、指针互引。字段与 schemas/receipt.schema.json 一一对应，不留可选空位——不适用时显式写 null。",
+  "note": "机读回执模板。与交付记录（人读，templates/receipt.template.md）成对：同一 taskId、两份文件、指针互引。字段与 schemas/receipt.schema.json 一一对应，不留可选空位——不适用时显式写 null。modelIdentityRef：R2 的 completed 回执必填，且必须可解析到一份 model-identity（INV-30）；R0/R1 可留 null，null 的含义是「这次交付没有声明模型身份」，不是「没有这回事」。",
   "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.1.0",
   "taskId": "<任务标识>",
   "contextId": "<归组标识>",
@@ -54,6 +54,7 @@
   "deviationAbsent": true,
   "reviewVerdict": "passed",
   "verdictRationale": "<五类核对各条结果摘要>",
+  "modelIdentityRef": null,
   "failureReasonCode": null,
   "cancellationReason": null
 }

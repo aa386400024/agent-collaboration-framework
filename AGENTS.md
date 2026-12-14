@@ -78,7 +78,7 @@ Core 四篇，接入前必须读：
 - **不要把项目特定取值写进通用层。** 目录名、命令、包管理器、业务实体、真实任务标识只允许出现在接入仓的适配层清单里。`examples/`、`templates/`、`docs/`、`schemas/` 属于通用层，由 V16 扫描。
 - **不要自称接好了。** 「Agents can work. They cannot declare success.」——对应本仓 INV-22（门禁不可绕过）与 INV-12（证据无占位）。唯一凭证是 `run_adapter` 的报告。
 - **不要在没写反例的情况下新增条款或护栏。** 顺序是：注册表登记 → 反例 + `expected.json` 登记 → 实现 → 文档表格。反例不触发 = 护栏失效，`run.py` 会判它失效。
-- **不要跳过 `--changelog-gate`。** 改了契约面或规范面就必须带 CHANGELOG 条目；本地不带这个开关等于自我豁免。
+- **不要跳过 CHANGELOG 闸门。** 改了契约面或规范面就必须带 CHANGELOG 条目。本地提交前用 `--changelog-gate`（读工作区）；CI 与已提交的改动用 `--changelog-base <ref>`。**干净 checkout 下 `--changelog-gate` 会判「无法判定」**——这是刻意的：拿不到改动集时放行，等于把护栏改成绿灯装饰。
 - **不要手改生成物与数字。** 检查项总数、反例条数、单测条数这类数字，以 `run.py --report-json` 的输出为准。
 
 ---

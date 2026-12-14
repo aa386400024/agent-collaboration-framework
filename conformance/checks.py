@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -314,9 +315,14 @@ TEMPLATE_TARGETS: list[tuple[str, str, bool]] = [
     ("templates/review.template.md", "review-handover", True),
     # 人读视图：机读本体是 receipt.json，模板只允许放指针字段
     ("templates/receipt.template.md", "receipt", False),
+    # 机读模板同样是分发件：R2 回执照它产出，就必须带上 INVO-30 要的字段。
+    # 它此前不在表里，于是「模板与契约分叉」在最该被拦的地方没人拦。
+    ("templates/receipt.template.json", "receipt", True),
 ]
 
 VIEW_ONLY_KEYS = {"receiptRef", "deliveryRecordRef", "sourceRef"}
+# 模板里的说明性键（不是契约数据）：JSON 模板允许一个顶层 note
+TEMPLATE_DOC_KEYS = {"note"}
 
 
 def check_templates(reg: Registry, rep: Report) -> None:
@@ -325,7 +331,11 @@ def check_templates(reg: Registry, rep: Report) -> None:
         if not path.exists():
             rep.fail("V9", f"缺模板 {relpath}")
             continue
-        meta, _ = load_frontmatter(path)
+        if path.suffix.lower() == ".json":
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            meta = {k: v for k, v in meta.items() if k not in TEMPLATE_DOC_KEYS}
+        else:
+            meta, _ = load_frontmatter(path)
         schema_paths = _schema_paths(reg.schemas[contract], reg.schemas[contract])
         keys = _instance_paths(meta)
         if full:
@@ -540,8 +550,9 @@ def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None 
     """V11：改动触及规范面时必须同时改 CHANGELOG。
 
     两种取改动集的方式：
-      - 默认：读工作区 `git status --porcelain`（本地提交前用）
-      - base：读 `git diff --name-only <base>...HEAD`（CI 里对基线比对，避免干净 checkout 下恒真）
+      - 默认：读工作区 `git status --porcelain`（本地提交前用）；工作区干净时**判失败**——
+        干净 checkout 下这个集合必然为空，「无违规」会退化成恒真，护栏变成绿灯装饰。
+      - base：读 `git diff --name-only <base>...HEAD`（CI 里对基线比对）
     """
     if not enabled:
         return
@@ -568,6 +579,17 @@ def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None 
             if " -> " in path:  # 重命名条目取新路径
                 path = path.split(" -> ")[-1].strip()
             changed.append(path)
+        if not changed:
+            # 干净 checkout 下 `git status` 必然为空 → governed 为空 → 「没有违规改动」恒真。
+            # 恒真的护栏不是护栏，是绿灯装饰：CI 照着这条命令跑，规范面改动可以不带 CHANGELOG
+            # 直接进主干，而框架侧一无所知。所以这里从「静默通过」改成「判定不可执行」。
+            rep.fail(
+                "V11",
+                "改动集为空（干净工作区），无法判定 CHANGELOG 同步："
+                "CI 请传 --changelog-base <基线>（如 origin/main 或 ${{ github.event.before }}）；"
+                "本地请在提交前跑，或显式传 --changelog-base HEAD~1",
+            )
+            return
 
     governed = [p for p in changed if p.split("/")[0] in {"docs", "schemas", "templates", "examples", "adapters", "conformance"} or p in {"CODEOWNERS", "CONTRACTS.md", "GLOSSARY.md", "QUICKSTART.md"}]
     has_entry = "CHANGELOG.md" in changed

@@ -114,7 +114,7 @@
 | V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-28 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
 | V9 | 模板↔schema 漂移 | 模板 frontmatter 的键集合必须落在 schema 的字段路径内；schema 必填字段必须在模板出现 | `checks.check_templates` |
 | V10 | README 索引覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件必须被 README 收录 | `checks.check_readme` |
-| V11 | CHANGELOG 同步与顺序 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（CI 用 `--changelog-gate`）；条目必须按版本倒序排列 | `checks.check_changelog` / `checks.check_changelog_order` |
+| V11 | CHANGELOG 同步与顺序 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（本地 `--changelog-gate`，CI 用 `--changelog-base <ref>`；干净工作区下前者判失败）；条目必须按版本倒序排列 | `checks.check_changelog` / `checks.check_changelog_order` |
 | V12 | 版本三轴一致 | 每份 schema 的 `$id` 版本 = `schemas/versions.json` 登记版本；framework 版本在 CHANGELOG 有条目 | `checks.check_versions` |
 | V13 | 事件日志重放幂等 | 从日志重建索引两次结果逐字节一致；与提交的索引一致 | `conformance/state_projection` + INV-15 |
 | V14 | 枚举镜像一致 | schema 中每个枚举必须与 `contract-enums` 真相源逐值一致；`taskId` / `contractRef` 模式全仓一致 | `checks.check_enums` |

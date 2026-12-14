@@ -20,10 +20,22 @@
 
 ### 修复
 
-- **闸门不再毒化自己**（ACF-S-01）：`run.py --report-json` 在 Windows 上写出 CRLF，而 V5 扫未跟踪文件，于是 `AGENTS.md` §5 规定的验收命令跑完一次就让下一次变红。现在写报告显式 `newline="\n"`，并把报告产物写进 `.gitignore`。
-- **V5 的扫描集改为「仓库认得的文件」**（ACF-S-13）：`rglob("*")` 会把 `.gitignore` 明确声明「不属于仓库」的东西也算进来，等于判定与忽略规则直接矛盾。改用 `git ls-files --cached --others --exclude-standard`，非 git 环境退回全量扫描——宁可多扫，不静默漏扫。
+**第一批：止血（工具别自己制造假红线）**
+
+- **闸门不再毒化自己**（ACF-S-01）：`run.py --report-json` 在 Windows 上写出 CRLF，而 V5 扫未跟踪文件，于是 `AGENTS.md` §5 规定的验收命令跑完一次就让下一次变红。现在写报告显式 `newline="\n"`，报告产物写进 `.gitignore`。
+- **V5 的扫描集改为「仓库认得的文件」**（ACF-S-13）：`rglob("*")` 会把 `.gitignore` 明确声明「不属于仓库」的东西也算进来，等于判定与忽略规则直接矛盾。改用 `git ls-files --cached --others --exclude-standard`，非 git 环境退回全量扫描——宁可多扫，不静默漏扫。重复运行的检查项计数因此从飘移变为稳定。
 - **单测不再绑 locale**（ACF-S-04）：`test_tiers.py` 三处子进程补 `encoding="utf-8"`，中文 Windows（GBK）下不再整片变红——「判据没被改坏」的唯一证据来源不能挑系统语言。
 - **Windows 脚本行尾例外**（ACF-S-24）：`.gitattributes` 给 `.bat` / `.cmd` / `.ps1` 留 CRLF，其余仍强制 LF。
+
+**第二批：把静默失效的控制变显式**
+
+- **CHANGELOG 闸门不再恒真**（ACF-S-02）：`--changelog-gate` 在干净 checkout 下读到空改动集，`not governed` 恒真——这是一条静默失效的治理控制：CI 绿灯会被读成「CHANGELOG 已强制」，实际无人校验。现在干净工作区直接判「无法判定」并计入失败，CI 必须显式给基线。配套把 `README` / `QUICKSTART` / `docs/tools.md` / `CONTRACTS.md` / `AGENTS.md` / `conformance/README.md` 六处口径改成「本地 `--changelog-gate`、CI `--changelog-base`」，`gen_docs.py` 生成的命令块同源。
+- **强推与首推不再绕过闸门**（ACF-S-11）：`contracts.yml` 原来在「无基线」时干脆不带闸门跑，等于给能推 main 的人开后门。现在基线拿不到就退化到 `origin/main`，判不了才算失败。
+- **机读回执模板补 `modelIdentityRef` 并纳入 V9**（ACF-S-07）：模板是契约的分发件，接入方照模板产出的 R2 回执会被 INV-30 判违约，而框架自己的护栏对这份模板是盲区（`TEMPLATE_TARGETS` 只覆盖 Markdown）。现在 `templates/receipt.template.json` 进 V9，按 schema 的 required 集合与字段集合校验；两条单测钉住「在覆盖范围」与「带 modelIdentityRef」。
+- **周检不再吞失败、也不再没有通知**（ACF-S-15/16）：`cp ... || true` 会把「收件箱为空」与「权限/路径写错」一起吞掉，现在按「有无匹配」分支处理；处置提示的 `§7` 改正为 `§2 + §7`；周检失败自动开 issue（同标题评论复用），把「没人回传」从沉默搬到有人看的地方。
+- **CI 健壮性**（ACF-S-14）：两个 workflow 补 `timeout-minutes`、`concurrency`、`cache: pip`，检出加 `persist-credentials: false`；去掉每次浮动的 `pip install --upgrade pip`。
+
+### 已知取舍
 
 ---
 

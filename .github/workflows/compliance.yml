@@ -22,24 +22,39 @@ jobs:
   ledger:
     name: 跨项目合规台账
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: compliance-weekly
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write   # 周检红了要能被看见，而不是等人去翻 Actions 页面
     steps:
       - name: 检出
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: 安装 python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
       - name: 安装依赖
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
       - name: 生成框架自身的当日报告（放进收件箱副本）
         run: |
           mkdir -p "$RUNNER_TEMP/inbox"
-          cp compliance/reports/*.json "$RUNNER_TEMP/inbox/" 2>/dev/null || true
+          # 收件箱为空是合法状态（第一个接入方还没回传），所以 cp 允许无匹配；
+          # 但 cp 因为别的原因失败（权限、路径写错）必须暴露——`|| true` 会把两种情况一起吞掉。
+          if compgen -G "compliance/reports/*.json" > /dev/null; then
+            cp compliance/reports/*.json "$RUNNER_TEMP/inbox/"
+          else
+            echo "收件箱暂无历史报告：本次只会有框架自身这一行"
+          fi
           python -m conformance.adapter.run_adapter \
             --manifest examples/example-adapter-manifest.json --root . --level must \
             --report-json "$RUNNER_TEMP/inbox/framework@${GITHUB_SHA:0:7}.json"
@@ -68,5 +83,20 @@ jobs:
         run: |
           echo "周检失败不等于代码坏了：先看 DASHBOARD.md 里哪些仓是「陈旧」或「缺报」。"
           echo "陈旧 → 查该仓 CI 是否还在推报告（workflow 改名 / 被注释 / 权限收回）。"
-          echo "缺报 → 接入方还没有回传步骤，见 docs/compliance-ledger.md §7。"
+          echo "缺报 → 接入方还没有回传步骤，见 docs/compliance-ledger.md §2（回传契约）与 §7（新增接入方）。"
           echo "红   → 按该仓报告的 blocking_detail 修，修完重新回传。"
+
+      # 没有通知通道的周检，等于把「没人回传」从沉默搬到了另一个没人看的页面。
+      - name: 失败时开一个 issue（同一标题只留一个）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="合规周检失败（$(date -u +%Y-%m-%d)）"
+          BODY="周检工作流失败。处置顺序见 run 日志「失败时给出处置提示」一节；台账口径见 docs/compliance-ledger.md。"
+          EXISTING=$(gh issue list --search "$TITLE in:title" --state open --json number --jq '.[0].number' || true)
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

@@ -10,7 +10,8 @@
 ```bash
 python conformance/run.py                    # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose          # 逐项打印（含通过项），用于取证
-python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG
+python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG（读工作区）
+python conformance/run.py --changelog-base origin/main  # CI 口径：与基线比对改动集
 python conformance/run.py --report-json out.json                    # 结构化结果（CI 归档 / 趋势对比）
 python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .  # 仓内示例，应 0 error
 python -m unittest discover -s conformance/tests -v   # 校验器单测
@@ -22,7 +23,8 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 参数 | 作用 |
 | --- | --- |
 | `--verbose` | 打印每一项检查与 fixtures 明细 |
-| `--changelog-gate` | 启用 V11（读工作区 `git status`，见 §6 的实现边界） |
+| `--changelog-gate` | 启用 V11（读工作区 `git status`；工作区干净时判「无法判定」，见 §6） |
+| `--changelog-base <ref>` | 启用 V11（与基线比对：`git diff <ref>...HEAD`，CI 用这个） |
 | `--changelog-base REF` | CI 用：以 `git diff REF...HEAD` 取改动集做 V11，避免干净 checkout 下恒真 |
 | `--report-json PATH` | 输出结构化结果：检查项总数、各护栏命中数、fixtures 通过数、不变量覆盖、退出码、失败明细；支持仓外绝对路径 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |

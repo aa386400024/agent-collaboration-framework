@@ -196,7 +196,8 @@ python conformance/run.py --profile fast      # 低风险档（R0：文档/注�
 python conformance/run.py --profile standard  # 中风险档（R1：普通实现/修复）
 python conformance/run.py --with-adapter      # 追加适配层校验：A 码纳入同一份计数与退出码
 python conformance/run.py --verbose  # 打印每一项，含通过项
-python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
+python conformance/run.py --changelog-gate  # 本地提交前：读工作区改动，改规范面必须同带 CHANGELOG
+python conformance/run.py --changelog-base origin/main  # CI 用：与基线比对改动集（干净 checkout 下 --changelog-gate 会判「无法判定」）
 python conformance/run.py --report-json out.json      # 结构化结果：CI 归档 / 趋势对比 / 回传（含 profile 与 skippedStages）
 python -m unittest discover -s conformance/tests -v  # 校验器单测
 python conformance/gen_docs.py       # 改完真相源后重生成入口件（不改就漂移，V18 会拦）
@@ -221,7 +222,7 @@ python conformance/collect_reports.py --strict  # 周检：陈旧 / 缺报 / 非
 4. 复制 `templates/receipt.template.md`（人读）与 `templates/receipt.template.json`（机读）；
 5. 每次状态变化向 `state/journal.jsonl` 追加一条事件，用 `python conformance/rebuild_index.py` 重建索引；
 6. 按 `docs/acceptance.md` 五类核对验收，按 `docs/receipt-contract.md` 七组字段回收；
-7. 把 `python conformance/run.py --changelog-gate` 与 `run_adapter --level must` 都挂进 CI，并在清单的 `conformance.ci` 里声明 workflow 路径——**声明「已挂 CI」不算数，A8 只认文件**。
+7. 把 `python conformance/run.py --changelog-base origin/<base>` 与 `run_adapter --level must` 都挂进 CI，并在清单的 `conformance.ci` 里声明 workflow 路径——**声明「已挂 CI」不算数，A8 只认文件**。
 8. **把报告回传**：CI 里把 `--report-json` 的产物放进框架仓的 `compliance/reports/`，并确认 `compliance/registry.json` 有你这一行。一次性接入不等于持续合规：没有回传，看板上就是「缺报」，而不是「绿」。细则见 `docs/compliance-ledger.md`。
 
 ### 4.3 单个任务的最小闭环

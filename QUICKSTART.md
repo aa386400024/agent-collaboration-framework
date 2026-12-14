@@ -99,7 +99,7 @@ python conformance/run.py
 
 ## 6. 一分钟：接进 CI
 
-`.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → 单测 → `run.py --changelog-gate` → 适配层入口自检 → 归档结构化报告。接入项目只需把仓路径与分支过滤改成自己的。
+`.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → 单测 → `run.py --changelog-base`（CI 必须带基线）→ 适配层入口自检 → 归档结构化报告。接入项目只需把仓路径与分支过滤改成自己的。
 
 **接入仓还要多挂一条**（A8 是 must 级）：在清单里声明 `conformance.ci.workflowPath`，并让该 workflow 真的调用 `run_adapter`、且没有 `continue-on-error` 之类的吞失败写法。声明「已挂 CI」不算数，A8 只认文件。
 
@@ -115,8 +115,11 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root . --level m
 ```bash
 python conformance/gen_docs.py            # 改了真相源就先重生成入口件，否则 V18 失败
 python conformance/collect_reports.py     # 动了收件箱或准入清单就重算台账，否则 V19 失败
-python conformance/run.py --changelog-gate
+python conformance/run.py --changelog-gate     # 工作区有未提交改动时用这个
+python conformance/run.py --changelog-base origin/main  # 已经提交了，就与基线比
 ```
+
+干净 checkout（CI、或你刚提交完）下 `--changelog-gate` 读到的是空改动集，V11 会直接判「无法判定」而不是放行——恒真的护栏不是护栏。
 
 改了 `docs/`、`schemas/`、`templates/`、`examples/`、`adapters/`、`conformance/`、`CONTRACTS.md`、`GLOSSARY.md`、`QUICKSTART.md`、`CODEOWNERS` 任一项，就必须同时改 `CHANGELOG.md`，否则 V11 直接失败。改了真相源（契约 / 枚举 / 不变量 / 护栏）还要重跑 `gen_docs.py`，否则 V18 失败——**这两条是「改了东西」与「改动被承认」的分界**。
 

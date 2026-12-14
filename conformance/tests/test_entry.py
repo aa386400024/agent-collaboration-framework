@@ -97,6 +97,53 @@ class TestAdapterLevels(unittest.TestCase):
         self.assertEqual(advisory, [])
 
 
+class TestMachineReadableTemplate(unittest.TestCase):
+    """机读模板也是分发件：它少一个字段，接入方就会照着少写一个字段。"""
+
+    def test_receipt_json_template_is_under_v9(self) -> None:
+        rels = [rel for rel, _, _ in checks.TEMPLATE_TARGETS]
+        self.assertIn("templates/receipt.template.json", rels, "机读回执模板不在 V9 覆盖范围")
+
+    def test_receipt_json_template_carries_model_identity(self) -> None:
+        data = json.loads((ROOT / "templates/receipt.template.json").read_text(encoding="utf-8"))
+        self.assertIn("modelIdentityRef", data, "模板缺 modelIdentityRef：R2 回执照抄必被 INV-30 判违约")
+
+
+class TestChangelogGate(unittest.TestCase):
+    """V11 的两种改动集来源，以及「拿不到改动集」时的行为。
+
+    这里的核心不是「能不能判」，而是「判不了的时候说什么」：恒真的护栏与没有护栏的区别，
+    只在有人真的改坏了规范面时才会显形，而那一刻已经晚了。
+    """
+
+    def _empty_git(self):
+        import subprocess as _sp
+        from unittest import mock
+
+        fake = mock.Mock(returncode=0, stdout="", stderr="")
+        return mock.patch.object(_sp, "run", return_value=fake)
+
+    def test_clean_tree_is_a_failure_not_a_pass(self) -> None:
+        with self._empty_git():
+            report = checks.Report()
+            checks.check_changelog(Registry.load(), report, True, None)
+        self.assertTrue(
+            any(c == "V11" and "无法判定" in m for c, m in report.failures),
+            f"干净工作区下 V11 仍然静默通过：{report.failures}",
+        )
+
+    def test_explicit_base_judges_normally(self) -> None:
+        import subprocess as _sp
+        from unittest import mock
+
+        fake = mock.Mock(returncode=0, stdout="docs/task-contract.md\n", stderr="")
+        with mock.patch.object(_sp, "run", return_value=fake):
+            report = checks.Report()
+            checks.check_changelog(Registry.load(), report, True, "origin/main")
+        self.assertTrue(report.failures, "改了规范面又没改 CHANGELOG，带基线时必须报错")
+        self.assertIn("CHANGELOG.md 未更新", report.failures[0][1])
+
+
 class TestAdapterCiHook(unittest.TestCase):
     def _report(self, manifest: dict, root: Path) -> run_adapter.AdapterReport:
         report = run_adapter.AdapterReport()

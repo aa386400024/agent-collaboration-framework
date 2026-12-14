@@ -117,7 +117,7 @@
 
 - 契约与 schema 的改动必须由契约责任人评审（见 `CODEOWNERS`）；
 - 校验器改动必须同时改文档中的 V 编号说明（`docs/tools.md` §8），否则视为未落地；
-- 准入标准只有一条：`python conformance/run.py --changelog-gate` 全绿 + 反例确实触发预期错误码。
+- 准入标准只有一条：`python conformance/run.py --changelog-base origin/main` 全绿（或本地提交前用 `--changelog-gate`）+ 反例确实触发预期错误码。
 
 ---
 
