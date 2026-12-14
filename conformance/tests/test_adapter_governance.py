@@ -135,6 +135,55 @@ class PolicyAnchorCase(unittest.TestCase):
         self.assertEqual(len(_codes(report, "A10")), 1, report.errors)
 
 
+class CiMountCase(unittest.TestCase):
+    """A8：门禁挂载取证。判据只认正文，不认注释。"""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / ".github" / "workflows").mkdir(parents=True)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _manifest(self, workflow: str | None = ".github/workflows/gate.yml") -> dict:
+        conformance: dict = {}
+        if workflow:
+            conformance["ci"] = {"workflowPath": workflow}
+        return {"conformance": conformance}
+
+    def _write(self, body: str) -> None:
+        (self.root / ".github" / "workflows" / "gate.yml").write_text(body, encoding="utf-8", newline="\n")
+
+    def test_missing_declaration_is_error(self) -> None:
+        report = _report()
+        run_adapter.check_ci(self.root, self._manifest(None), report)
+        self.assertEqual(len(_codes(report, "A8")), 1, report.errors)
+
+    def test_gate_that_swallows_failures_is_error(self) -> None:
+        self._write("jobs:\n  a:\n    steps:\n      - run: python -m conformance.adapter.run_adapter || true\n")
+        report = _report()
+        run_adapter.check_ci(self.root, self._manifest(), report)
+        self.assertEqual(len(_codes(report, "A8")), 1, report.errors)
+
+    def test_explaining_the_pattern_in_a_comment_is_not_a_violation(self) -> None:
+        # 实测踩过：workflow 头顶的说明文字提到 continue-on-error: true，被判成吞失败。
+        # 注释不执行，不该成为证据。
+        self._write(
+            "# 说明：同目录的 full.yml 里有一个按设计非阻断的步骤（continue-on-error: true）\n"
+            "jobs:\n  a:\n    steps:\n      - run: python -m conformance.adapter.run_adapter  # 不要加 || true\n"
+        )
+        report = _report()
+        run_adapter.check_ci(self.root, self._manifest(), report)
+        self.assertEqual(_codes(report, "A8"), [], report.errors)
+
+    def test_command_only_in_a_comment_is_not_evidence(self) -> None:
+        self._write("# 以后可以跑 run_adapter\njobs:\n  a:\n    steps:\n      - run: echo hi\n")
+        report = _report()
+        run_adapter.check_ci(self.root, self._manifest(), report)
+        self.assertEqual(len(_codes(report, "A8")), 1, report.errors)
+
+
 class ExemptionCase(unittest.TestCase):
     """策略豁免：引用必须真实存在、必须到期，过期按原级别阻断。"""
 

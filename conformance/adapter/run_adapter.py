@@ -722,12 +722,31 @@ def check_ci(root: Path, manifest: dict[str, Any], report: AdapterReport) -> Non
         report.error("A8", f"清单声明的 workflow 不存在：{ci['workflowPath']}")
         return
     text = workflow.read_text(encoding="utf-8", errors="replace")
+    code = _yaml_code(text)
     command = str(ci.get("command") or "run_adapter")
-    report.ok("A8", f"{ci['workflowPath']} 未调用 {command}：「已挂 CI」必须能被文件证明", command in text)
-    swallow = "continue-on-error: true" in text or "|| true" in text
+    report.ok("A8", f"{ci['workflowPath']} 未调用 {command}：「已挂 CI」必须能被文件证明", command in code)
+    swallow = "continue-on-error: true" in code or "|| true" in code
     report.ok("A8", f"{ci['workflowPath']} 存在吞掉失败的写法（continue-on-error / || true），门禁形同虚设", not swallow)
     if report.section(before):
         print(f"  PASS  CI 挂载（A8）                ({ci['workflowPath']} 调用 {command})")
+
+
+def _yaml_code(text: str) -> str:
+    """去掉 YAML 注释后的正文。
+
+    A8 此前直接在原始文本里找 `continue-on-error: true`，于是**在注释里解释这个模式**
+    也会被判成吞失败——一次实测里，workflow 头顶的说明文字写了「full.yml 里有个按设计
+    非阻断的步骤（continue-on-error: true）」，门禁当场把这段解释判成违规。
+
+    注释不参与执行，写在注释里的话既不是证据也不是违规。所以判据只认正文：
+    行首 `#` 与行尾 ` #...` 一律剥掉。宁可漏掉「写在注释里但其实是真违规」的情况
+    ——那种情况本身不成立：注释不会执行。
+    """
+    lines = []
+    for raw in text.splitlines():
+        stripped = re.sub(r"(^|\s)#.*$", "", raw)
+        lines.append(stripped)
+    return "\n".join(lines)
 
 
 def partition(report: AdapterReport, level: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>可视化页面随项目接入 · 方案示意（ACF）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f7f5f0; --card:#ffffff; --line:#e9e3d6; --line-soft:#f1ece2;
+    --ink:#14171e; --ink-2:#3a4256; --muted:#7c7a72;
+    --primary:#2f6f5e; --primary-soft:rgba(47,111,94,.08);
+    --warn:#c97b3f; --warn-soft:rgba(201,123,63,.12);
+    --bad:#b06367; --bad-soft:rgba(176,99,103,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Outfit',system-ui,sans-serif;
+    font-size:15px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(900px 420px at 8% -6%, rgba(47,111,94,.05), transparent 70%),
+      radial-gradient(760px 380px at 104% 2%, rgba(201,123,63,.05), transparent 70%);
+    background-repeat:no-repeat;
+  }
+  .wrap{max-width:1024px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);font-weight:600}
+  h1{font-family:'DM Serif Display',serif;font-weight:400;font-size:32px;line-height:1.25;margin:14px 0 0;letter-spacing:-.005em}
+  .lede{margin:16px 0 0;font-size:16px;color:var(--ink-2);max-width:60ch}
+  .lede b{color:var(--ink);font-weight:600}
+  hr.rule{border:0;border-top:1px solid var(--line);margin:44px 0 0}
+  section{padding-top:40px}
+  h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:24px;margin:0 0 6px;letter-spacing:-.005em;display:flex;align-items:center;gap:10px}
+  h2 svg{width:20px;height:20px;flex:none;color:var(--primary)}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 4px 16px -2px rgba(0,0,0,.05)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media (max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+  .statstrip{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 4px 16px -2px rgba(0,0,0,.05)}
+  .stat{flex:1 1 150px;padding:18px 20px;border-right:1px solid var(--line-soft)}
+  .stat:last-child{border-right:0}
+  .stat .n{font-size:28px;font-weight:600;line-height:1.1;letter-spacing:-.02em}
+  .stat .l{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .stat .n.acc{color:var(--primary)}
+  .stat .n.warn{color:var(--warn)}
+  .cap{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#fdfcfa}
+  .dot{width:7px;height:7px;border-radius:50%}
+  .dot.s{background:var(--primary)} .dot.p{background:var(--warn)} .dot.u{background:#c3c0b6}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;padding:0 12px 9px;border-bottom:1px solid var(--line)}
+  td{padding:11px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.mono,code{font-family:'JetBrains Mono',monospace;font-size:12.5px}
+  code{background:var(--primary-soft);color:var(--primary);padding:1px 6px;border-radius:5px;white-space:nowrap}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:stretch}
+  @media (max-width:820px){.steps{grid-template-columns:1fr}}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 18px;position:relative}
+  .step .k{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--primary);letter-spacing:.08em}
+  .step h3{margin:6px 0 6px;font-size:15px;font-weight:600}
+  .step p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.55}
+  .step::after{content:"";position:absolute;right:-11px;top:50%;width:8px;height:8px;border-top:2px solid var(--primary);border-right:2px solid var(--primary);transform:translateY(-50%) rotate(45deg);opacity:.55}
+  .step:last-child::after{display:none}
+  @media (max-width:820px){.step::after{display:none}}
+  .mock{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 16px -2px rgba(0,0,0,.06)}
+  .mock-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+  @media (max-width:820px){.mock-grid{grid-template-columns:1fr;gap:20px}}
+  .mock-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line);background:#fcfbf8}
+  .mock-bar .t{font-weight:600;font-size:14px}
+  .mock-body{padding:18px}
+  .bench{display:grid;grid-template-columns:96px 1fr 46px;gap:12px;align-items:center;padding:5px 0}
+  .bench-label{font-size:13px;color:var(--ink-2)}
+  .bench-track{height:14px;background:#f1ece2;border-radius:6px;overflow:hidden}
+  .bench-fill{height:100%;background:var(--primary);border-radius:6px}
+  .bench-fill.alt{background:#8fb3a8}
+  .bench-val{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);text-align:right}
+  .dimmed{opacity:.45}
+  .note{border-left:2px solid var(--warn);padding:2px 0 2px 14px;color:var(--ink-2);font-size:13.5px}
+  .ok{border-left:2px solid var(--primary);padding:2px 0 2px 14px;color:var(--ink-2);font-size:13.5px}
+  ul.tight{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink-2)}
+  ul.tight li{margin-bottom:5px}
+  ul.tight b{color:var(--ink)}
+  .banner{display:flex;gap:12px;align-items:flex-start;background:var(--warn-soft);border:1px solid rgba(201,123,63,.3);border-radius:14px;padding:14px 16px;font-size:13.5px;color:#6b4526}
+  .banner svg{width:18px;height:18px;flex:none;color:var(--warn);margin-top:2px}
+  footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+  .tagline{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">ACF · 第四轮续 · 方案示意</div>
+  <h1>可视化页面能跟着项目走 —— 但缺的不是页面，是渲染器</h1>
+  <p class="lede">
+    拿 <b>mofang-nestjs</b> 做样本实测：它已经是 ACF 的重度接入方，<b>看板已经存在</b>（<code>web/orchestration/</code>），状态面、哈希链门禁、旁路审计一应俱全。
+    唯一没解决的正是你问的那件事：这套页面是<b>这个项目手写的</b>，下一个接入仓还得从头写一遍。
+  </p>
+
+  <div class="statstrip" style="margin-top:28px">
+    <div class="stat"><div class="n">4,208</div><div class="l">事件日志行数</div></div>
+    <div class="stat"><div class="n">876</div><div class="l">已归档任务</div></div>
+    <div class="stat"><div class="n acc">11</div><div class="l">在途任务</div></div>
+    <div class="stat"><div class="n warn">5</div><div class="l">能力未全支持（3 缺 2 半）</div></div>
+  </div>
+
+  <hr class="rule" />
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3 9L16 3l3 9h3"/></svg>现状与目标的差距，不在页面，在归属</h2>
+    <p class="sub">同样是「接入 ACF → 得到一个能看的页面」，两种做法的边际成本差一个数量级。</p>
+    <div class="grid2">
+      <div class="card">
+        <div class="tagline">现状 · 每个接入仓各自实现</div>
+        <h3 style="margin:8px 0 10px;font-size:16px">手写看板，写一次</h3>
+        <ul class="tight">
+          <li><b>app.js 13.6 KB</b>：状态标签、渲染逻辑全是这个项目的业务代码</li>
+          <li>刷新靠人工跑 <code>pnpm orchestration:snapshot</code>，无自动产物</li>
+          <li><b>data.js 582 KB</b> 提交进仓，diff 噪声大</li>
+          <li>换项目接入 → app.js、styles.css 全部重写</li>
+        </ul>
+      </div>
+      <div class="card" style="border-color:rgba(47,111,94,.35);background:linear-gradient(180deg,var(--primary-soft),transparent 60%)">
+        <div class="tagline" style="color:var(--primary)">目标 · 通用层出渲染器</div>
+        <h3 style="margin:8px 0 10px;font-size:16px">接入即出页面</h3>
+        <ul class="tight">
+          <li>渲染器在 ACF 通用层，<b>随 contracts 包一起 vendor</b></li>
+          <li>接入仓只写<b>一段配置 + 一条命令</b></li>
+          <li>维度取舍<b>由 capabilities 声明驱动</b>，自动降级</li>
+          <li>页面是仓内静态产物，可提交、可做 CI artifact、可推 Pages</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>「跟着走」的完整链路</h2>
+    <p class="sub">关键在于第一步和第二步之间的接缝：接入仓不写渲染逻辑，只声明工件在哪。</p>
+    <div class="steps">
+      <div class="step">
+        <div class="k">STEP 01</div>
+        <h3>接入仓声明</h3>
+        <p>adapter-manifest 已有 <code>directories</code> 与 <code>capabilities</code>；工件位置不用改。</p>
+      </div>
+      <div class="step">
+        <div class="k">STEP 02</div>
+        <h3>导出数据块</h3>
+        <p>导出为 <code>dashboard-data.js</code>（<code>window.ACF_DASHBOARD</code>）。沿用 mofang 已验证的 <code>&lt;script src&gt;</code> 方式 —— 本地双击也能开，绕开 fetch 的 CORS 限制。</p>
+      </div>
+      <div class="step">
+        <div class="k">STEP 03</div>
+        <h3>渲染静态页</h3>
+        <p>零依赖查看器（index.html + app.js + styles.css），单文件自包含，离线可读。</p>
+      </div>
+      <div class="step">
+        <div class="k">STEP 04</div>
+        <h3>落到仓内 / 托管</h3>
+        <p>仓内目录即可用；需要公开则走静态托管，可选脱敏档位。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>维度由能力声明驱动 —— 有真实样本，不是设想</h2>
+    <p class="sub">mofang 清单里声明的六项能力，与快照里实际存在的数据<b>逐项吻合</b>。这说明「页面显示什么」本就该由接入仓的声明决定。</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>能力键</th><th>接入仓声明</th><th>快照里的实际情况</th><th>页面该显示的区块</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">executorSession</td><td><span class="cap"><span class="dot s"></span>supported</span></td><td>2 张 Agent Card</td><td>角色与心跳</td></tr>
+          <tr><td class="mono">gateAssurance</td><td><span class="cap"><span class="dot p"></span>partial</span></td><td>4 条门禁命令</td><td>门禁区块标「部分」</td></tr>
+          <tr><td class="mono">scopeAmendment</td><td><span class="cap"><span class="dot p"></span>partial</span></td><td>有追加次数投影</td><td>范围追加轨迹</td></tr>
+          <tr><td class="mono">timing</td><td><span class="cap"><span class="dot u"></span>unsupported</span></td><td>11 条任务<b>全部没有</b> timing 字段</td><td class="dimmed">周期时间区块 —— 整块不渲染</td></tr>
+          <tr><td class="mono">dependencyResolution</td><td><span class="cap"><span class="dot u"></span>unsupported</span></td><td>无转接记录</td><td class="dimmed">依赖转接区块 —— 整块不渲染</td></tr>
+          <tr><td class="mono">policyPacks</td><td><span class="cap"><span class="dot u"></span>unsupported</span></td><td><code>policies: []</code></td><td class="dimmed">策略命中区块 —— 整块不渲染</td></tr>
+        </tbody>
+      </table>
+      <div class="note" style="margin-top:18px">
+        这三块「不渲染」不是省事，是<b>诚实</b>：ACF 侧的校验器目前 <code>0</code> 行代码消费 <code>capabilities</code>（清单 schema 第 312 行却已承诺「计入落地缺口」）。页面若照实渲染，就等于替一个从未实现的机制背书。
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>看板长什么样（真实数据）</h2>
+    <p class="sub">下面这张是<b>示意线框</b>，数字取自 mofang 当前的快照（生成于 2026-12-13T16:58:47Z）。</p>
+    <div class="mock">
+      <div class="mock-bar">
+        <div class="t">编排队列 · 只读视图</div>
+        <div class="tagline">autoLoop 开启 ｜ 返修上限 2 ｜ 已归档 876</div>
+      </div>
+      <div class="mock-body">
+        <div class="mock-grid">
+          <div>
+            <div class="tagline" style="margin-bottom:8px">在途队列 11</div>
+            <div class="bench"><span class="bench-label">就绪 ready</span><div class="bench-track"><div class="bench-fill" style="width:100%"></div></div><span class="bench-val">7</span></div>
+            <div class="bench"><span class="bench-label">待立项 backlog</span><div class="bench-track"><div class="bench-fill alt" style="width:57%"></div></div><span class="bench-val">4</span></div>
+            <div class="bench"><span class="bench-label">执行中 working</span><div class="bench-track"><div class="bench-fill" style="width:0%"></div></div><span class="bench-val">0</span></div>
+            <div class="bench"><span class="bench-label">待输入</span><div class="bench-track"><div class="bench-fill" style="width:0%"></div></div><span class="bench-val">0</span></div>
+            <div class="bench"><span class="bench-label">死信</span><div class="bench-track"><div class="bench-fill" style="width:0%"></div></div><span class="bench-val">0</span></div>
+          </div>
+          <div>
+            <div class="tagline" style="margin-bottom:8px">存量与台账</div>
+            <div class="bench"><span class="bench-label">事件</span><div class="bench-track"><div class="bench-fill" style="width:100%"></div></div><span class="bench-val">4,208</span></div>
+            <div class="bench"><span class="bench-label">已归档</span><div class="bench-track"><div class="bench-fill alt" style="width:100%"></div></div><span class="bench-val">876</span></div>
+            <div class="bench"><span class="bench-label">改进台账</span><div class="bench-track"><div class="bench-fill" style="width:100%"></div></div><span class="bench-val">90</span></div>
+            <div class="bench"><span class="bench-label">工具契约</span><div class="bench-track"><div class="bench-fill alt" style="width:100%"></div></div><span class="bench-val">7</span></div>
+            <div class="bench"><span class="bench-label">交付包</span><div class="bench-track"><div class="bench-fill" style="width:14%"></div></div><span class="bench-val">1</span></div>
+          </div>
+        </div>
+        <div class="dimmed" style="margin-top:16px;padding:11px 14px;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:var(--muted)">
+          周期时间区块 · 依赖转接区块 · 策略命中区块 —— 因 capabilities 声明为 unsupported，整块不渲染
+        </div>
+      </div>
+    </div>
+    <div class="ok" style="margin-top:16px">
+      现有手写页面已经做到「只读、不写文件、开关走 CLI」—— 这条纪律通用渲染器必须原样继承，且应写进 ACF 契约，而不是只写在页面注释里。
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M12 8v4M12 16h.01"/></svg>三条必须写进设计的硬约束</h2>
+    <div class="grid3">
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">只读</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink-2)">页面不得写本地文件、不得持有开关。自治开关经 CLI 切换——与门禁不可绕过（INV-22）同源。</p>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">脱敏档位</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink-2)">若要发公网：内部完整视图（标题 / 路径 / 死信原因）与公开统计视图（只出分布与计数）必须分开。</p>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:15px">生成物纪律</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink-2)">页面标「生成物，勿手改」，并有一条门禁保证它与快照一致——否则看板就是第二套状态真相源。</p>
+      </div>
+    </div>
+    <div class="banner" style="margin-top:18px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+      <div>
+        <b>发布到公网前必须单独确认。</b>mofang 的任务标题是业务内容（如「交卷与判分」「解析音频补时长与句级时间轴」），回执、提交 SHA、改进台账条目同样敏感；而该仓<b>本身是私有的</b>。本轮示意页只作本地讨论，未做任何部署。
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>还没定的事</h2>
+    <div class="card">
+      <ul class="tight">
+        <li><b>通用渲染器落在哪一层</b>：放 ACF 通用层（随 contracts 包 vendor）还是放接入仓？前者才谈得上「跟着走」，后者只是把 mofang 的做法复制一份。</li>
+        <li><b>导出由谁实现</b>：ACF 提供通用导出器（读 schema 契约），还是接入仓自己导出？事件日志怎么写属接入方的运行时职责，ACF 越界就会变成运行时。</li>
+        <li><b>与现有页面的关系</b>：通用渲染器看到的数据<b>多于</b>现有页面——索引里有 <code>dependsOn</code> 而快照没投影；改进台账 <code>improvement-log.json</code> 有 90 条而快照只带 6 条。是替换还是并存，要先定。</li>
+        <li><b>通用维度清单要多细</b>：mofang 的 3 项 unsupported + 2 项 partial 会直接暴露这件事，第一批接入方就是试金石。</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span>示意稿 · 非产品实现</span>
+    <span>数据源：mofang-nestjs 编排快照（2026-12-13T16:58:47Z）</span>
+    <span>ACF framework 2.8.0</span>
+  </footer>
+</div>
+</body>
+</html>
