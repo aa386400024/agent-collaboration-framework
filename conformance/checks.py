@@ -1,11 +1,12 @@
 """全部静态检查与不变量实现。每个函数只报问题，不打印、不退出。
 
-错误码（与 docs/tools.md §8 一一对应）：
+错误码（与 docs/tools.md §8 一一对应；编号真相源是 conformance/guard-registry.json）：
   V1 任务单契约校验      V2 状态平面契约校验    V3 工件指针存在性
   V4 相对链接可达        V5 编码一致性          V6 工具契约校验
   V7 其余契约校验        V8 不变量              V9 模板↔schema 漂移
-  V10 README 索引覆盖    V11 CHANGELOG 同步      V12 版本三轴一致
+  V10 README 索引覆盖    V11 CHANGELOG 同步与顺序  V12 版本三轴一致
   V13 事件日志重放幂等   V14 枚举镜像一致
+  V16 通用层中性占位     V17 护栏编号自洽        （V15 适配层合规在 conformance/adapter）
 """
 
 from __future__ import annotations
@@ -33,16 +34,27 @@ from .acf_core import (
 class Report:
     failures: list[tuple[str, str]] = field(default_factory=list)
     checks: int = 0
+    # 每个错误码执行了多少次检查：--report-json 用它回答"这轮到底验了什么"
+    code_counts: dict[str, int] = field(default_factory=dict)
 
     def check(self, code: str, ok: bool, message: str) -> bool:
         self.checks += 1
+        self.code_counts[code] = self.code_counts.get(code, 0) + 1
         if not ok:
             self.failures.append((code, message))
         return ok
 
     def fail(self, code: str, message: str) -> None:
         self.checks += 1
+        self.code_counts[code] = self.code_counts.get(code, 0) + 1
         self.failures.append((code, message))
+
+    def absorb(self, other: "Report") -> None:
+        """把子报告的计数与失败并入本报告（分段统计不丢）。"""
+        self.checks += other.checks
+        for code, count in other.code_counts.items():
+            self.code_counts[code] = self.code_counts.get(code, 0) + count
+        self.failures.extend(other.failures)
 
 
 TEXT_SUFFIXES = {".md", ".json", ".jsonl", ".yaml", ".yml", ".py", ".txt"}
@@ -515,6 +527,168 @@ def check_changelog(reg: Registry, rep: Report, enabled: bool, base: str | None 
     governed = [p for p in changed if p.split("/")[0] in {"docs", "schemas", "templates", "examples", "adapters", "conformance"} or p in {"CODEOWNERS", "CONTRACTS.md", "GLOSSARY.md", "QUICKSTART.md"}]
     has_entry = "CHANGELOG.md" in changed
     rep.check("V11", not governed or has_entry, f"改动触及规范面但 CHANGELOG.md 未更新：{governed[:5]}")
+
+
+def _changelog_versions() -> list[tuple[tuple[int, ...], str, int]]:
+    """按出现顺序取 CHANGELOG 的 `## [x.y.z]` 标题：((major, minor, patch), 原文, 行号)。"""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    out: list[tuple[tuple[int, ...], str, int]] = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        m = re.match(r"^##\s+\[([0-9]+)\.([0-9]+)\.([0-9]+)\]", line)
+        if m:
+            out.append(((int(m.group(1)), int(m.group(2)), int(m.group(3))), line.strip(), lineno))
+    return out
+
+
+def check_changelog_order(reg: Registry, rep: Report) -> None:
+    """V11：条目必须按版本倒序。
+
+    顺序错乱的代价不在读，而在 diff：最新版本若被埋在中段，评审时的第一屏就看不到
+    这次到底改了什么，回滚点也失去"从上往下就是由新到旧"这条默认约定。
+    """
+    entries = _changelog_versions()
+    rep.check("V11", bool(entries), "CHANGELOG.md 里没有任何 `## [x.y.z]` 条目")
+    for index in range(1, len(entries)):
+        previous = entries[index - 1]
+        current = entries[index]
+        rep.check(
+            "V11",
+            current[0] < previous[0],
+            f"CHANGELOG 条目必须按版本倒序：第 {current[2]} 行的 {current[1]} 排在 {previous[1]} 之后"
+            "（版本号更大者必须更靠上）",
+        )
+
+
+# ---------------------------------------------------------------- 中性占位（V16）
+
+NEUTRALITY_RULES = ROOT / "conformance/neutrality-rules.json"
+
+
+def _load_neutrality() -> dict[str, Any]:
+    data = load_json(NEUTRALITY_RULES)
+    if not isinstance(data.get("rules"), list) or not data["rules"]:
+        raise ValueError("neutrality-rules.json 缺 rules")
+    for index, rule in enumerate(data["rules"], 1):
+        if not rule.get("id") or not rule.get("pattern"):
+            raise ValueError(f"neutrality-rules.json 第 {index} 条规则缺 id 或 pattern")
+        re.compile(rule["pattern"])  # 编译失败即规则本身坏了，必须当场抛
+    return data
+
+
+def neutrality_scan(path: Path, rules: dict[str, Any]) -> list[tuple[str, str]]:
+    """对一个文件做中性占位扫描，返回 (rule_id, 说明) 列表。非文本文件跳过。"""
+    if path.suffix.lower() not in TEXT_SUFFIXES:
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return []
+    out: list[tuple[str, str]] = []
+    for rule in rules["rules"]:
+        match = re.search(rule["pattern"], text, flags=re.M)
+        if not match:
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        out.append((rule["id"], f"命中「{rule.get('name') or rule['id']}」：{match.group(0)!r}"))
+    return out
+
+
+def check_neutrality(reg: Registry, rep: Report) -> None:
+    """V16：通用层契约面不出现项目特定取值。
+
+    这条规则从 v2.0.0 就写在 README 的硬不变量里，但一直没有闸门兜着——规则自己
+    不被闸门覆盖，是本项目最容易被读者指出的自相矛盾。本检查把它变成可执行断言：
+    判据是形态（项目名 / 项目目录 / 工具链命令 / 绝对路径），不是列举名单。
+
+    `reviews/` 与 `CHANGELOG.md` 不参与：前者是历史证据，后者是发版记录，两者都要
+    保留真实数字与真实接入方名称，把它们抹掉等于销毁证据。
+    """
+    rules = _load_neutrality()
+    roots: list[str] = list(rules.get("roots") or [])
+    rep.check("V16", bool(roots), "neutrality-rules.json 未声明扫描根（roots）")
+    for root in roots:
+        base = ROOT / root
+        if not base.exists():
+            rep.fail("V16", f"中性占位扫描根不存在：{root}")
+            continue
+        files = [base] if base.is_file() else sorted(p for p in base.rglob("*") if p.is_file())
+        for path in files:
+            hits = neutrality_scan(path, rules)
+            if not hits:
+                rep.check("V16", True, f"{rel(path)} 无项目特定取值")
+                continue
+            for rule_id, message in hits:
+                rep.fail("V16", f"{rel(path)} {message}")
+
+
+# ---------------------------------------------------------------- 护栏编号自洽（V17）
+
+GUARD_REGISTRY = ROOT / "conformance/guard-registry.json"
+GUARD_DOCS = ("docs/tools.md", "conformance/README.md")
+
+
+def _registry_guard_ids() -> list[str]:
+    data = load_json(GUARD_REGISTRY)
+    return [g["id"] for g in data.get("guards", [])]
+
+
+def check_guard_registry(reg: Registry, rep: Report) -> None:
+    """V17：护栏编号在「注册表 / 实现 / 文档表格 / 范围声明」四处必须同一口径。
+
+    起因很具体：正文 §6 写 15 类（V1–V15），目录导览与 conformance/README 写 V1–V14，
+    而 checks.py 里根本没有 V15 的实现。三套口径同时存在时，"到底有几条护栏"这个问题
+    连维护者自己都要数一遍。这类漂移不可能靠自觉维持，只能靠逐值比对。
+    """
+    try:
+        data = load_json(GUARD_REGISTRY)
+    except (OSError, ValueError) as exc:
+        rep.fail("V17", f"护栏编号注册表不可读：{exc}")
+        return
+
+    guards = data.get("guards") or []
+    reserved = [entry["id"] for entry in data.get("reserved") or []]
+    ids = [entry.get("id") for entry in guards]
+    expected = [f"V{i}" for i in range(1, len(ids) + 1)]
+    rep.check("V17", ids == expected, f"护栏编号必须从 V1 连续编号到 V{len(ids)}，实为 {ids}")
+
+    for entry in guards:
+        for path in entry.get("impl") or []:
+            rep.check("V17", (ROOT / path).is_file(), f"{entry.get('id')} 声明的实现文件不存在：{path}")
+        for path in entry.get("data") or []:
+            rep.check("V17", (ROOT / path).is_file(), f"{entry.get('id')} 声明的数据文件不存在：{path}")
+
+    # 实现侧产出的错误码不得超出注册表
+    checks_text = (ROOT / "conformance/checks.py").read_text(encoding="utf-8")
+    emitted = set(re.findall(r'"(V[0-9]+)"', checks_text))
+    stray = sorted(emitted - set(ids) - set(reserved))
+    rep.check("V17", not stray, f"conformance/checks.py 产出了注册表未登记的编号：{stray}")
+
+    adapter_entry = next((entry for entry in guards if entry.get("id") == "V15"), None)
+    if adapter_entry is not None:
+        adapter_text = (ROOT / "conformance/adapter/run_adapter.py").read_text(encoding="utf-8")
+        subcodes = sorted(set(re.findall(r'"(A[0-9])"', adapter_text)))
+        declared = sorted(adapter_entry.get("subcodes") or [])
+        rep.check("V17", subcodes == declared, f"V15 的子码在实现与注册表不一致：实现 {subcodes}，注册表 {declared}")
+
+    # 文档表格里的编号行必须与注册表逐值一致
+    for doc in GUARD_DOCS:
+        text = (ROOT / doc).read_text(encoding="utf-8")
+        rows = [m for m in re.findall(r"^\|\s*(V[0-9]+)\s*\|", text, flags=re.M)]
+        rep.check("V17", rows == ids, f"{doc} 的护栏编号表与注册表不一致：文档 {rows}，注册表 {ids}")
+
+    # 所有「V1–Vn」范围声明必须落在最后一号上
+    last = ids[-1] if ids else "V0"
+    for path in sorted(ROOT.rglob("*.md")):
+        if any(part in {".git", "node_modules", ".venv"} for part in path.parts):
+            continue
+        name = rel(path)
+        if name in {"CHANGELOG.md"} or name.startswith("reviews/"):
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for claimed in set(re.findall(r"V1\s*[–\-—~]\s*V([0-9]+)", line)):
+                # 同一行里另写了末号（如「V1–V14 与 V16–V17」）时不算区间声明错位
+                ok = f"V{claimed}" == last or last in line
+                rep.check("V17", ok, f"{name}:{lineno} 声称护栏区间到 V{claimed}，注册表最后一号是 {last}")
 
 
 # ---------------------------------------------------------------- 不变量
@@ -1051,8 +1225,11 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("编码一致性", check_encoding),
     ("README 索引覆盖", check_readme),
     ("版本三轴一致", check_versions),
+    ("CHANGELOG 条目顺序", check_changelog_order),
     ("样例枚举值采信真相源", check_enum_pointers),
     ("规范正文条款锚点一致", check_normative_docs),
+    ("通用层中性占位", check_neutrality),
+    ("护栏编号自洽", check_guard_registry),
 ]
 
 

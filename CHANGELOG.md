@@ -14,40 +14,39 @@
 
 ---
 
-## [2.1.0] - 2026-11-23
+## [2.2.2] - 2026-12-14
 
-**把“任务为什么慢、为什么卡、旧任务怎么退场”从口头经验变成契约。** 本版只新增可选字段与新增契约，不删除既有字段，属向后兼容的次版本升级；旧任务缺省 `riskClass` 按 `R1` 处理，旧索引缺省 `timing` / `dependencyResolutions` 视为未启用对应观测。
+**契约零变更，补的是护栏自己的覆盖面。** 上一版把 V15 接到真实接入仓后留下的三处口径缺口，这次一次收掉：规则写在文档里但没进闸门、编号在三处文档里各说一套、示例清单在自己的仓库里跑不通。
 
-### 新增契约（1 份）
+### 新增护栏（2 条，总计 17 类）
 
-- `schemas/executor-session.schema.json` 1.0.0：执行器会话心跳契约。把“派发后是否真的在干活”从窗口 PID / 焦点推断改为 `starting → active → blocked → completed|failed|lost|canceled` 的可观测会话；`heartbeatAt` 与 `leaseExpiresAt` 必须自洽，终态必须写 `terminalAt`。运行态观测不替代任务事件日志。
+- **V16 通用层中性占位**：判据在 `conformance/neutrality-rules.json`（数据面），实现是 `checks.check_neutrality`。四类形态一律报错——项目标识、项目目录布局、项目工具链命令、本机绝对路径；`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录豁免，不参与扫描。**"通用层不出现项目特定取值"这条硬不变量从 v2.0.0 写到现在，第一次有了机检。**
+- **V17 护栏编号自洽**：编号真相源改为 `conformance/guard-registry.json`，由 `checks.check_guard_registry` 逐值比对四处口径——注册表、实现侧产出的错误码、`docs/tools.md` §8 与 `conformance/README.md` 的编号表、全仓「V1–Vn」范围声明。三套编号同时存在的那类漂移，从"靠自觉"变成"过不去"。
 
-### 升级契约（2 份）
+### 修复
 
-- `schemas/task-sheet.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`（R0/R1/R2）、`riskRationale`、`gateProfile`，用于按风险选择门禁档；新增 `supersedes` / `supersededBy`，用于返修链之外的取代关系；`baselineRef` 明确优先记录任务分支切出点 / merge-base，禁止用登记动作后的移动 HEAD 冒充基线。
-- `schemas/task-state-index.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`、`dependencyResolutions`（上游 failed/canceled/rejected 时的显式转接）、`timing`（queued / dispatched / firstProgress / receipt / verified / merged 与分段耗时）；归档仍只收终态与工件指针。
+- **示例清单可跑通**：`examples/example-adapter-manifest.json` 原先指向不存在的 `docs/worklog`、`state/journal.jsonl` 与策略包，QUICKSTART 的第一条命令一跑就是 3 个 error。现在它指向新增的 `examples/adapter-demo/`（1 张任务单 / 6 条事件 / 1 份回执 / 1 个策略包 / 1 个投影索引），在仓库根直接 `0 error` 通过，并由 `TestGuardSelfChecks` 固化成端到端回归。
+- **README 版本口径**：顶部标注从 2.2.0 更正为与 `versions.json`、`run.py` 输出一致的版本号。
+- **CHANGELOG 条目顺序**：`[2.1.0]` 原先排在 `[2.2.1]` / `[2.2.0]` 之前，破坏"从上往下即由新到旧"。V11 新增顺序校验，同类错乱以后会当场失败。
+- **V 编号口径统一为 V1–V17**：README、GLOSSARY、NON-GOALS、`conformance/README.md` 原先并存 V1–V14 / V1–V15 两套写法，现统一；`checks.py` 的错误码表头同步补齐。
 
-### 新增不变量（5 条，总计 21 条）
+### 增强
 
-- **INV-17 风险分级可判定**：`riskClass` 必须在枚举内；R2 必须写 `riskRationale`；显式 `gateProfile` 不得为空。
-- **INV-18 取代关系双向闭合**：`A.supersedes` 含 B ⇒ `B.supersededBy=A`，且 B 处于终态；双方任务单必须同时在场。
-- **INV-19 上游被取代时依赖必须转接**：上游 failed/canceled/rejected 且有 `supersededBy` 时，下游必须记录 `basis=superseded` 且 `resolvedTo=后继任务`。
-- **INV-20 周期时间单调且分段非负**：timing 各观测点不得倒退，`stageDurationsMs` / `totalMs` 不得为负。
-- **INV-21 执行器会话心跳与租约自洽**：`startedAt ≤ heartbeatAt ≤ leaseExpiresAt`；终态必须写 `terminalAt` 且不早于最后心跳。
+- **`--report-json`**：`run.py` 与 `conformance/adapter/run_adapter.py` 都支持输出结构化结果（检查项总数、各护栏命中数、fixtures 通过数、不变量覆盖、退出码、失败明细）。CI 归档、趋势对比与接入方回传从此读同一份形状，而不是从文本里抠数字。
+- **适配层分段计数**：一段固定计一项检查，`总计：检查项 N` 与报告里列的段数不再对不上；顺带保留"只看本段新增 error"的判据。
+- **反例归因测试**：新增 `TestCounterexampleAttribution`，把不变量求值摘掉后逐个核对反例登记的不变量码是否随之消失——反例只证明"有东西被拦下"，这一层才证明"是这条规则拦下的"。
+- **文档口径补齐**：README §6 写清 `36 / 18 / 49` 三个数字的关系（登记条目数 / 分组目录数 / fixtures 总数），`conformance/README.md` 的单测条数与实际对齐。
 
-### 规范新增
+### 验证
 
-- `docs/task-contract.md` §3.7–§3.9：风险分级、`gateProfile`、`supersedes` / `supersededBy` 字段口径；`baselineRef` 改为分支切出点语义。
-- `docs/acceptance.md` §1：新增按 `riskClass` 选择门禁档的原则；五类核对不因档位降低而减少，只调整证据深度与执行范围。
-- `docs/state-machine.md` §5 规则 4 / 规则 13：`baselineRef` 用切出点；上游被取代时下游依赖按后继任务转接，禁止静默阻塞或连带取消。
-- `docs/autonomous-loop.md` §8.3：执行器会话必须 ack、心跳、进度、取消确认；无心跳按租约判 `lost` 并回收，不得把窗口存活当执行存活。
-- `docs/reliability.md` §9：新增周期时间分段与 P50/P95 观测口径，明确排队、派发、执行、验收、CI、合并六段的分母。
+- 框架侧：`python conformance/run.py` 全绿，fixtures 49/49（13 正例 + 36 反例，含新增中性占位反例），不变量 28/28，单测 49 项全 OK。
+- 适配层：`python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .` → `0 error / 0 warn`。
+- 新增反例：`invalid/neutrality-project-values/`（字段全合规、只在取值上违例），确保 V16 拦的是"取值脏"而不是"字段缺"。
 
 ### 兼容性
 
-- 旧任务单无需回填新字段；适配层在读取时按默认值处理。
-- 新字段均为可选，唯一新增必填约束只在“声明了对应关系/会话时”生效（`supersededBy` 与 `supersedes` 双向闭合、executor-session 心跳自洽）。
-- 适配层若不支持 `executor-session`，必须在能力声明中显式标注 `executorSession: unsupported`，不得静默假装支持。
+契约与枚举零变更：`schemas/**` 的 `$id` 与 `contract-enums.json` 的 `schemaVersion` 均未动，已有接入方无需改任何数据。唯一的行为变化是**通用层新增两条静态检查**，它们只校验本仓自身，不对接入仓生效。
+
 
 ---
 
@@ -148,6 +147,43 @@
 
 - 新增 `conformance/normative-anchors.json` 与 `check_normative_docs`（V7）：把规范正文里的**可执行条款**登记成语义锚点（当前三组：`docs/reliability.md` §4.1 非失败事实、§5.1 half-open 冷却期「只放一次试探」、`docs/receipt-contract.md` §3.1 `changedFiles.commits`），逐条断言正文仍含该措辞。条款被改写或删除即失败并提示「同步更新清单」，堵住「正文改了、CI 仍全绿」的漂移。清单缺失、JSON 坏、`anchors` 为空同样判失败——删清单绕不过去。
 - 闸门补面：`.github/workflows/contracts.yml` 的 push 路径（`push` 到 `main`）改为 `--changelog-base "${{ github.event.before }}"`，与 PR 一样执行 CHANGELOG 同步判据；`before` 为全零（首推 / 强推无基线）时回落全量结构闸门并跳过比对。
+
+---
+
+## [2.1.0] - 2026-11-23
+
+**把“任务为什么慢、为什么卡、旧任务怎么退场”从口头经验变成契约。** 本版只新增可选字段与新增契约，不删除既有字段，属向后兼容的次版本升级；旧任务缺省 `riskClass` 按 `R1` 处理，旧索引缺省 `timing` / `dependencyResolutions` 视为未启用对应观测。
+
+### 新增契约（1 份）
+
+- `schemas/executor-session.schema.json` 1.0.0：执行器会话心跳契约。把“派发后是否真的在干活”从窗口 PID / 焦点推断改为 `starting → active → blocked → completed|failed|lost|canceled` 的可观测会话；`heartbeatAt` 与 `leaseExpiresAt` 必须自洽，终态必须写 `terminalAt`。运行态观测不替代任务事件日志。
+
+### 升级契约（2 份）
+
+- `schemas/task-sheet.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`（R0/R1/R2）、`riskRationale`、`gateProfile`，用于按风险选择门禁档；新增 `supersedes` / `supersededBy`，用于返修链之外的取代关系；`baselineRef` 明确优先记录任务分支切出点 / merge-base，禁止用登记动作后的移动 HEAD 冒充基线。
+- `schemas/task-state-index.schema.json` 1.1.0 → **1.2.0**：新增 `riskClass`、`dependencyResolutions`（上游 failed/canceled/rejected 时的显式转接）、`timing`（queued / dispatched / firstProgress / receipt / verified / merged 与分段耗时）；归档仍只收终态与工件指针。
+
+### 新增不变量（5 条，总计 21 条）
+
+- **INV-17 风险分级可判定**：`riskClass` 必须在枚举内；R2 必须写 `riskRationale`；显式 `gateProfile` 不得为空。
+- **INV-18 取代关系双向闭合**：`A.supersedes` 含 B ⇒ `B.supersededBy=A`，且 B 处于终态；双方任务单必须同时在场。
+- **INV-19 上游被取代时依赖必须转接**：上游 failed/canceled/rejected 且有 `supersededBy` 时，下游必须记录 `basis=superseded` 且 `resolvedTo=后继任务`。
+- **INV-20 周期时间单调且分段非负**：timing 各观测点不得倒退，`stageDurationsMs` / `totalMs` 不得为负。
+- **INV-21 执行器会话心跳与租约自洽**：`startedAt ≤ heartbeatAt ≤ leaseExpiresAt`；终态必须写 `terminalAt` 且不早于最后心跳。
+
+### 规范新增
+
+- `docs/task-contract.md` §3.7–§3.9：风险分级、`gateProfile`、`supersedes` / `supersededBy` 字段口径；`baselineRef` 改为分支切出点语义。
+- `docs/acceptance.md` §1：新增按 `riskClass` 选择门禁档的原则；五类核对不因档位降低而减少，只调整证据深度与执行范围。
+- `docs/state-machine.md` §5 规则 4 / 规则 13：`baselineRef` 用切出点；上游被取代时下游依赖按后继任务转接，禁止静默阻塞或连带取消。
+- `docs/autonomous-loop.md` §8.3：执行器会话必须 ack、心跳、进度、取消确认；无心跳按租约判 `lost` 并回收，不得把窗口存活当执行存活。
+- `docs/reliability.md` §9：新增周期时间分段与 P50/P95 观测口径，明确排队、派发、执行、验收、CI、合并六段的分母。
+
+### 兼容性
+
+- 旧任务单无需回填新字段；适配层在读取时按默认值处理。
+- 新字段均为可选，唯一新增必填约束只在“声明了对应关系/会话时”生效（`supersededBy` 与 `supersedes` 双向闭合、executor-session 心跳自洽）。
+- 适配层若不支持 `executor-session`，必须在能力声明中显式标注 `executorSession: unsupported`，不得静默假装支持。
 
 ---
 

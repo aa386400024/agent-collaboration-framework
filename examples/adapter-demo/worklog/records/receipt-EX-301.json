@@ -1,0 +1,68 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:receipt:1.0.0",
+  "taskId": "EX-301",
+  "contextId": "demo-context",
+  "type": "implementation",
+  "baselineRef": "<baseline-ref>",
+  "dependsOn": [],
+  "policyRefs": ["POLPACK-demo-governance#POL-01"],
+  "finalStatus": "completed",
+  "changedFiles": {
+    "added": ["examples/adapter-demo/state/journal.jsonl"],
+    "modified": ["examples/adapter-demo/state/task-state-index.json"],
+    "deleted": [],
+    "deletionChecks": []
+  },
+  "artifactRefs": {
+    "taskSheet": "<adapter-root>/worklog/task-sheet-EX-301.md",
+    "deliveryRecord": null,
+    "reply": null,
+    "others": []
+  },
+  "gateResults": [
+    {
+      "command": "python conformance/run.py",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "specFiles": null,
+      "machine": "DEMO",
+      "wallClock": "3.1s",
+      "note": "全量契约校验"
+    },
+    {
+      "command": "python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "specFiles": null,
+      "machine": "DEMO",
+      "wallClock": "0.6s",
+      "note": "适配层合规"
+    }
+  ],
+  "reproNotes": "在仓库根依次执行 gateResults 里的两条命令即可复现；样例数据全部为通用占位。",
+  "scopeCheck": "in-scope",
+  "parallelArtifactsExcluded": true,
+  "noOutscopeRefactor": true,
+  "contractChecks": [
+    {
+      "item": "task-sheet 必填字段",
+      "result": "pass",
+      "note": null
+    }
+  ],
+  "fieldAlignment": {
+    "result": "aligned",
+    "note": null
+  },
+  "backlogItems": [],
+  "openQuestions": [],
+  "manualReviewList": [],
+  "deviationTable": [],
+  "deviationAbsent": true,
+  "reviewVerdict": "passed",
+  "verdictRationale": "五类核对全清，门禁证据完整。",
+  "failureReasonCode": null,
+  "cancellationReason": null
+}

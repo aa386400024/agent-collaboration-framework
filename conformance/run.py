@@ -5,6 +5,7 @@
     python conformance/run.py --changelog-gate           # 追加「改动是否更新 CHANGELOG」（读工作区）
     python conformance/run.py --changelog-base origin/main  # CI：与基线比对改动集
     python conformance/run.py --verbose                  # 打印每条失败消息
+    python conformance/run.py --report-json out.json     # 结构化结果（CI 归档 / 趋势对比 / 回传）
 
 CI 与本地使用同一条命令：本地不通过就不许提交。
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -128,7 +130,10 @@ def _run_fixtures(registry: Registry, verbose: bool) -> tuple[int, checks.Report
     expected: dict[str, dict] = {}
     if EXPECTED.exists():
         expected = load_json(EXPECTED).get("fixtures", {})
-    entries = [p for p in sorted(FIXTURES.rglob("*")) if p.is_file() or p.is_dir()]
+    try:
+        neutrality_rules = checks._load_neutrality()
+    except (OSError, ValueError):
+        neutrality_rules = {"rules": []}
     roots: list[Path] = []
     for base in (FIXTURES / "valid", FIXTURES / "invalid"):
         if not base.is_dir():
@@ -149,6 +154,10 @@ def _run_fixtures(registry: Registry, verbose: bool) -> tuple[int, checks.Report
         facts = facts_from_dir(root, registry)
         for code, message in checks.invariants(registry, facts):
             local.fail(code, message)
+        # 反例目录也走中性占位判定：坏样本可以脏，但"脏"必须是它登记的那一个维度
+        for path in files:
+            for rule_id, message in checks.neutrality_scan(path, neutrality_rules):
+                local.fail("V16", f"{rel(path)} {message}")
 
         is_invalid = "invalid" in root.parts
         exp = expected.get(key)
@@ -193,12 +202,57 @@ def _invariant_coverage() -> tuple[int, int]:
     return len(set(ids)), len(set(ids) & emitted)
 
 
+def _build_report(
+    registry: Registry,
+    stages: list[dict],
+    total: checks.Report,
+    fixture_total: int,
+    fixture_report: checks.Report,
+    fixture_failed: list[str],
+    declared_invariants: int,
+    covered_invariants: int,
+    exit_code: int,
+    changelog_base: str | None,
+    changelog_gate: bool,
+) -> dict:
+    """结构化结果：CI 归档、趋势对比与接入方回传同一份形状。
+
+    文本输出是给人读的，这一份是给机器读的：两边字段必须来自同一次运行，
+    否则"报告说绿、退出码是红"这种分歧迟早会发生。
+    """
+    versions = registry.versions
+    return {
+        "tool": "acf-conformance",
+        "reportVersion": "1.0.0",
+        "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "frameworkVersion": (versions.get("framework") or {}).get("version"),
+        "enumsVersion": (versions.get("enums") or {}).get("version"),
+        "contracts": len(SCHEMA_FILES),
+        "checks": total.checks,
+        "failures": len(total.failures),
+        "result": "PASS" if exit_code == 0 else "FAIL",
+        "exitCode": exit_code,
+        "changelogGate": {"enabled": changelog_gate, "base": changelog_base},
+        "stages": stages,
+        "fixtures": {
+            "total": fixture_total,
+            "passed": fixture_total - len(fixture_failed),
+            "failed": fixture_failed,
+            "checks": fixture_report.checks,
+        },
+        "invariants": {"declared": declared_invariants, "covered": covered_invariants},
+        "guards": {k: total.code_counts[k] for k in sorted(total.code_counts, key=lambda c: (len(c), c))},
+        "failures_detail": [{"code": code, "message": message} for code, message in total.failures],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ACF 契约校验")
     parser.add_argument("--verbose", action="store_true", help="打印全部失败消息")
     parser.add_argument("--changelog-gate", action="store_true", help="启用 CHANGELOG 同步闸门（本地/CI 均可用）")
     parser.add_argument("--changelog-base", default=None, metavar="REF", help="CI 用：与该基线比对改动集（如 origin/main），避免干净 checkout 下恒真")
     parser.add_argument("--fixtures-only", action="store_true", help="只跑 fixtures")
+    parser.add_argument("--report-json", default=None, metavar="PATH", help="把结构化结果写到该路径（支持仓外绝对路径）")
     args = parser.parse_args(argv)
 
     print("ACF conformance")
@@ -209,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
 
     total = checks.Report()
-    stage = checks.Report()
+    stages: list[dict] = []
     if not args.fixtures_only:
         print("[1] 静态检查")
         for label, fn in checks.STATIC_CHECKS:
@@ -219,19 +273,18 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:  # 检查器自身异常必须显式失败，不静默跳过
                 local.fail("V0", f"检查器异常：{type(exc).__name__}: {exc}")
             _print_block(label, local, args.verbose)
-            total.checks += local.checks
-            total.failures.extend(local.failures)
+            total.absorb(local)
+            stages.append({"id": label, "checks": local.checks, "failures": len(local.failures)})
 
         local = checks.Report()
         checks.check_changelog(registry, local, args.changelog_gate or bool(args.changelog_base), args.changelog_base)
         _print_block("CHANGELOG 同步（闸门开关）", local, args.verbose)
-        total.checks += local.checks
-        total.failures.extend(local.failures)
+        total.absorb(local)
+        stages.append({"id": "CHANGELOG 同步（闸门开关）", "checks": local.checks, "failures": len(local.failures), "enabled": args.changelog_gate or bool(args.changelog_base)})
 
     print("[2] fixtures（正例必须全绿 / 反例必须触发预期错误码）")
-    count, fixture_report, _ = _run_fixtures(registry, args.verbose)
-    total.checks += fixture_report.checks
-    total.failures.extend(fixture_report.failures)
+    count, fixture_report, fixture_failed = _run_fixtures(registry, args.verbose)
+    total.absorb(fixture_report)
 
     declared, covered = _invariant_coverage()
     print("[3] 不变量落地覆盖")
@@ -242,14 +295,36 @@ def main(argv: list[str] | None = None) -> int:
     print()
     failures = len(total.failures)
     print(f"总计：检查项 {total.checks}，失败 {failures}")
+    exit_code = 0
     if failures:
         for code, message in total.failures if args.verbose else total.failures[:8]:
             print(f"  [{code}] {message}")
         if not args.verbose and failures > 8:
             print(f"  …… 其余 {failures - 8} 条加 --verbose 查看")
-        return 1
-    print("结果：PASS（契约面自洽、样例合规、正例全绿、反例全部被拦截）")
-    return 0
+        exit_code = 1
+    else:
+        print("结果：PASS（契约面自洽、样例合规、正例全绿、反例全部被拦截）")
+
+    if args.report_json:
+        payload = _build_report(
+            registry,
+            stages,
+            total,
+            count,
+            fixture_report,
+            fixture_failed,
+            declared,
+            covered,
+            exit_code,
+            args.changelog_base,
+            args.changelog_gate,
+        )
+        out = Path(args.report_json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"结构化报告：{out}")
+
+    return exit_code
 
 
 if __name__ == "__main__":

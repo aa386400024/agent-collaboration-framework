@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 2.2.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
+> 版本 2.2.2 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + CI
 > 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
 
 ---
@@ -45,7 +45,9 @@
 - 契约层说：`baselineRef` 是字符串，`status` 只能取枚举里的十个值；
 - 适配层说：本项目的版本锚点取哪个版本控制标识，闸门命令是什么。
 
-**硬不变量**：通用层不出现任何项目特定取值。目录名、命令、工具名称、业务实体、真实任务标识一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
+**硬不变量**：通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/` 与根治理件）不出现任何项目特定取值。项目标识、目录布局、工具链命令、锁文件名、本机绝对路径一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
+>
+> 这条规则自 v2.2.2 起由 **V16（通用层中性占位）** 机检兜底，判据是形态而非黑名单；`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录不参与扫描——把真实数字与接入方名称从证据里抹掉，等于销毁证据。
 
 ---
 
@@ -72,7 +74,7 @@ agent-collaboration-framework/
 │   ├── context-and-memory.md  # 上下文隔离与记忆分层
 │   ├── security-and-policy.md # 权限、策略与审计链
 │   ├── human-in-the-loop.md   # 人在环模式、升级消息与审批节点
-│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V14 护栏
+│   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V17 护栏
 │   ├── autonomous-loop.md     # 环上循环、返修限次、死信、夜间交付包
 │   ├── evolution.md           # 四级演进路线与仓库边界
 │   └── rfc/
@@ -106,6 +108,10 @@ agent-collaboration-framework/
 ├── adapters/                  # 适配层规范（只定义映射项，不含取值）
 │   └── README.md
 ├── examples/                  # 中性占位样例（全部过 schema 校验）
+│   ├── adapter-demo/          # 最小可跑闭环：1 张任务单 + 6 条事件 + 1 份回执 + 1 个策略包 + 投影索引
+│   │   ├── worklog/           # task-sheet-EX-301.md 与 records/receipt-EX-301.json
+│   │   ├── state/             # journal.jsonl 与由它投影出的 task-state-index.json
+│   │   └── policies/          # demo-governance.policy.json
 │   ├── example-task-state-index.json
 │   ├── example-state-event.json
 │   ├── example-tool-contract.json
@@ -126,11 +132,13 @@ agent-collaboration-framework/
 │   └── evidence/              # 审查脚本与原始输出
 └── conformance/               # 契约校验器（本仓的可执行部分）
     ├── run.py                 # 入口：静态检查 + fixtures + 不变量 + CHANGELOG 闸门
-    ├── checks.py              # V1–V14 检查实现与 28 条不变量求值
+    ├── checks.py              # V1–V14 / V16 / V17 检查实现与 28 条不变量求值
     ├── acf_core.py            # schema 注册表、frontmatter/journal 加载器
     ├── state_projection.py    # 事件日志 → 状态索引的纯函数投影
     ├── rebuild_index.py       # 投影重建 CLI
-    ├── expected.json          # 35 个反例的预期错误码
+    ├── expected.json          # 36 个反例的预期错误码
+    ├── guard-registry.json    # 护栏编号真相源（V1–V17），V17 逐值比对文档与代码
+    ├── neutrality-rules.json  # V16 的判据数据：项目标识 / 目录布局 / 工具链命令 / 绝对路径
     ├── adapter/               # 适配层合规入口：吃真实 journal / index / 回执 / 清单 / 策略包
     ├── tests/                 # 单测：锁定 if/then 空真、枚举镜像、投影确定性等易回归判定
     ├── README.md              # 校验器用法、fixtures 约定、新增检查流程
@@ -149,16 +157,18 @@ agent-collaboration-framework/
 python conformance/run.py            # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose  # 打印每一项，含通过项
 python conformance/run.py --changelog-gate  # CI 用：改动规范面必须同时改 CHANGELOG
+python conformance/run.py --report-json out.json      # 结构化结果：CI 归档 / 趋势对比 / 回传
 python -m unittest discover -s conformance/tests -v  # 校验器单测
-python -m conformance.adapter.run_adapter --manifest <接入仓清单> --root <接入仓>  # 适配层合规
+python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .  # 适配层合规（仓内可直接跑通）
 ```
 
 依赖只有 python 3.11+ 与 `jsonschema`、`pyyaml`，版本钉在 `requirements.txt`：`pip install -r requirements.txt` 后即可在干净环境复现同一组数字。闸门输出的三类数字是本仓的交付证据：**检查项总数**、**失败项**、**fixtures 通过数**。
 
 ### 4.2 接入一个项目
 
+0. 先让仓内的示例闭环跑绿，再换自己的取值——`python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .` 应为 `0 error`；三件套（清单 / 状态面 / 单据）都在 `examples/adapter-demo/`，见 `QUICKSTART.md` §1；
 1. 读 `docs/roles.md`，确认角色分工与验收独立性要求；
-2. 按 `adapters/README.md` 声明八类映射项，并落成 `adapter-manifest` 清单（形状见 `examples/example-adapter-manifest.json`）；清单是框架侧能读到的唯一落地声明，未声明的能力按 `unsupported` 处理；
+2. 按 `adapters/README.md` 声明八类映射项，并落成 `adapter-manifest` 清单（形状见 `examples/example-adapter-manifest.json`，可运行数据见 `examples/adapter-demo/`）；清单是框架侧能读到的唯一落地声明，未声明的能力按 `unsupported` 处理；
 3. 复制 `templates/task-sheet.template.md` 立项，`frontmatter` 即 schema 实例；
 4. 复制 `templates/receipt.template.md`（人读）与 `templates/receipt.template.json`（机读）；
 5. 每次状态变化向 `state/journal.jsonl` 追加一条事件，用 `python conformance/rebuild_index.py` 重建索引；
@@ -217,11 +227,13 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 
 ## 6. 护栏与不变量
 
-15 类机读护栏（V1–V15，逐条说明见 `docs/tools.md` §8）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步、版本三轴、事件日志重放幂等、枚举镜像、适配层合规。
+17 类机读护栏（V1–V17，逐条说明见 `docs/tools.md` §8，编号真相源是 `conformance/guard-registry.json`）：任务单契约、状态平面、工件指针、相对链接、编码、工具契约、其余契约族、不变量、模板漂移、README 覆盖、CHANGELOG 同步与顺序、版本三轴、事件日志重放幂等、枚举镜像、适配层合规、通用层中性占位、护栏编号自洽。
+
+最后两条是**护栏自身的护栏**：V16 管「通用层有没有悄悄混进某个项目的取值」，V17 管「编号口径有没有再次分裂成三套」。判据写进代码而不是写进 README 的原因很朴素——规则自己不被闸门覆盖，是最容易被第一个读者指出的自相矛盾。
 
 28 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；v2.1.0 未发版批次再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）；v2.2.0 新增 5 条：scope 原地追加只增不减（INV-24）、重签发必须声明范围关系（INV-25）、scope 匹配语义与条目形式一致（INV-26）、验收与驳回事件必须携带机读结论（INV-27）、索引追加次数与任务单一致（INV-28）。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的 35 个登记反例由 `conformance/expected.json` 给出预期错误码。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的单测锁定。
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的反例由 `conformance/expected.json` 给出预期错误码。三个数字容易对不上，这里先说清口径：**36 = `expected.json` 的登记条目数**（一条可以覆盖一个目录里的多个文件），**18 = `fixtures/invalid/` 的分组目录数**（目录型反例以 `/` 结尾），**49 = fixtures 总数 = 13 个正例 + 36 个反例**。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的单测锁定。
 
 ---
 
@@ -252,7 +264,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | `GLOSSARY.md` | 术语定义（任务单、回执、交付记录、投影、死信、不变量…） |
 | `QUICKSTART.md` | 10 分钟接入路径与最小闭环 |
 | `CODEOWNERS` | 契约、校验器、治理件的责任人 |
-| `conformance/README.md` | 校验器用法、V1–V14 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
+| `conformance/README.md` | 校验器用法、V1–V17 错误码、fixtures 约定、新增检查流程、单测与 V4 覆盖边界 |
 | `NON-GOALS.md` | 非目标清单：11 项明确不做的事、边界与替代路径 |
 | `reviews/2026-11-16-缺陷闭环台账.md` | 审查 26 条缺陷的逐条闭环证据与残留归属 |
 | `docs/rfc/RFC-0001-event-sourced-state.md` | 状态平面改为事件溯源的决策记录 |

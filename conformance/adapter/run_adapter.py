@@ -58,6 +58,11 @@ class AdapterReport:
     def warn(self, code: str, message: str) -> None:
         self.warnings.append((code, message))
 
+    def section(self, before: int) -> bool:
+        """收口一段：本段固定计 1 项检查，只有本段新增 error 才算失败。"""
+        self.checks += 1
+        return len(self.errors) == before
+
 
 # ---------------------------------------------------------------- 路径与匹配
 
@@ -220,8 +225,7 @@ def check_manifest_shape(registry: Registry, manifest: dict[str, Any], report: A
     before = len(report.errors)
     for err in registry.validate("adapter-manifest", manifest):
         report.error("A1", f"manifest 不满足 adapter-manifest：{err}")
-    report.checks += 1
-    if section_ok(report, before):
+    if report.section(before):
         print(f"  PASS  清单契约                     ({manifest.get('projectId')} / {manifest.get('frameworkVersionRange')})")
 
 
@@ -256,7 +260,8 @@ def check_journal(registry: Registry, root: Path, manifest: dict[str, Any], repo
     stats["events"] = len(events)
     tolerance = (manifest.get("legacyTolerance") or {}).get("verdictBefore")
     seqs = [e.get("eventSeq") for e in events if isinstance(e, dict)]
-    report.ok("A3", "eventSeq 必须严格递增且唯一", seqs == sorted(set(seqs)))
+    if seqs != sorted(set(seqs)):
+        report.error("A3", "eventSeq 必须严格递增且唯一")
 
     verdict_types = {"verified", "rejected"}
     for event in events:
@@ -281,7 +286,7 @@ def check_journal(registry: Registry, root: Path, manifest: dict[str, Any], repo
             report.error("INV-27", f"{journal_rel} 的 {event.get('eventId')} verdict.result={verdict.get('result')} 非法")
         if event.get("type") == "rejected" and not str(verdict.get("failureReasonCode") or "").strip():
             report.error("INV-27", f"{journal_rel} 的 {event.get('eventId')} 驳回事件缺 failureReasonCode")
-    print(f"  {'PASS' if section_ok(report, before) else 'FAIL'}  事件日志                       ({stats['events']} 条，严格校验 {stats['strict_verdict']} 条，历史容忍 {stats['legacy_verdict']} 条)")
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  事件日志                       ({stats['events']} 条，严格校验 {stats['strict_verdict']} 条，历史容忍 {stats['legacy_verdict']} 条)")
     return stats
 
 
@@ -302,9 +307,10 @@ def check_index(registry: Registry, root: Path, manifest: dict[str, Any], report
     archived = data.get("archivedTasks") or []
     active_ids = {t.get("taskId") for t in tasks}
     dup = [t.get("taskId") for t in tasks if t.get("taskId") in {a.get("taskId") for a in archived}]
-    report.ok("A4", f"同一 taskId 不得同时出现在 tasks 与 archivedTasks：{dup}", not dup)
+    if dup:
+        report.error("A4", f"同一 taskId 不得同时出现在 tasks 与 archivedTasks：{dup}")
     long_running = [t for t in tasks if t.get("status") in {"working", "submitted"}]
-    print(f"  {'PASS' if section_ok(report, before) else 'FAIL'}  状态索引                       (活跃 {len(tasks)}，归档 {len(archived)}，{len(active_ids)} 个 taskId)")
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  状态索引                       (活跃 {len(tasks)}，归档 {len(archived)}，{len(active_ids)} 个 taskId)")
     if long_running:
         report.warn("A4", f"仍有 {len(long_running)} 个任务处于 working/submitted：核对是否租约已失效")
     return {"tasks": tasks, "archived": archived}
@@ -375,7 +381,7 @@ def check_sheets(
             elif meta.get("supersedeScope") in {"narrowed", "disjoint"} and not str(meta.get("supersedeScopeRationale") or "").strip():
                 report.error("INV-25", f"{rel} 范围改为 {meta.get('supersedeScope')} 但缺 supersedeScopeRationale")
 
-    print(f"  {'PASS' if section_ok(report, before) else 'FAIL'}  任务单                         ({len(sheets)} 张，历史跳过 {skipped} 张)")
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  任务单                         ({len(sheets)} 张，历史跳过 {skipped} 张)")
 
     # INV-28：索引声明的追加次数必须等于任务单条数
     by_id = {s.get("taskId"): s for s in sheets}
@@ -419,7 +425,7 @@ def check_receipts(root: Path, manifest: dict[str, Any], report: AdapterReport) 
         verdict = data.get("reviewVerdict")
         if verdict == "passed" and data.get("scopeCheck") not in (None, "in-scope"):
             report.error("A6", f"{rel} 判 passed 但 scopeCheck={data.get('scopeCheck')}")
-    print(f"  {'PASS' if section_ok(report, before) else 'FAIL'}  回执                           ({count} 份，历史跳过 {legacy} 份)")
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  回执                           ({count} 份，历史跳过 {legacy} 份)")
     return count
 
 
@@ -455,7 +461,7 @@ def check_policies(registry: Registry, root: Path, manifest: dict[str, Any], rep
                     report.error("A7", message)
                 else:
                     report.warn("A7", message)
-    print(f"  {'PASS' if section_ok(report, before) else 'FAIL'}  策略断言                       ({len(packs)} 个包，{evaluated} 次求值，{hits} 次命中)")
+    print(f"  {'PASS' if report.section(before) else 'FAIL'}  策略断言                       ({len(packs)} 个包，{evaluated} 次求值，{hits} 次命中)")
     return hits
 
 
@@ -562,12 +568,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=".", help="接入仓根目录（默认当前目录）")
     parser.add_argument("--since", default=None, help="只校验该时间之后的变更（ISO 8601）")
     parser.add_argument("--report-only", action="store_true", help="只出报告，不因 error 返回非零")
+    parser.add_argument("--report-json", default=None, metavar="PATH", help="把结构化结果写到该路径（支持仓外绝对路径）")
     args = parser.parse_args(argv)
     since = parse_dt(args.since) if args.since else None
     report = evaluate(Path(args.manifest), Path(args.root), since)
-    if args.report_only:
-        return 0
-    return 0 if not report.errors else 1
+    exit_code = 0 if args.report_only or not report.errors else 1
+    if args.report_json:
+        payload = {
+            "tool": "acf-adapter-conformance",
+            "reportVersion": "1.0.0",
+            "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "manifest": str(Path(args.manifest)),
+            "root": str(Path(args.root)),
+            "checks": report.checks,
+            "errors": len(report.errors),
+            "warnings": len(report.warnings),
+            "result": "PASS" if not report.errors else "FAIL",
+            "exitCode": exit_code,
+            "errors_detail": [{"code": code, "message": message} for code, message in report.errors],
+            "warnings_detail": [{"code": code, "message": message} for code, message in report.warnings],
+        }
+        out = Path(args.report_json)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"结构化报告：{out}")
+    return exit_code
 
 
 if __name__ == "__main__":

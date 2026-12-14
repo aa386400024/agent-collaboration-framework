@@ -42,7 +42,7 @@
 | --- | --- |
 | 不变量（invariant） | 必须恒成立的结构性条件，编号 INV-01…INV-16，目在 `schemas/invariants.yaml` |
 | 反例（counterexample fixture） | `conformance/fixtures/invalid/` 下的违规样例；必须触发登记的预期错误码才算通过 |
-| 护栏（guard） | V1–V14 十四类机读检查；编号与 `docs/tools.md` §8 一一对应 |
+| 护栏（guard） | V1–V17 十七类机读检查；编号真相源是 `conformance/guard-registry.json`，与 `docs/tools.md` §8 逐值对应（由 V17 校验） |
 | 闸门（gate） | 一次交付前必须跑通的检查集合；本仓的闸门是 `python conformance/run.py` |
 | 投影（projection） | 由事件日志重建索引的过程；`projection` 块记录 `journalPointer` / `lastEventSeq` / `rebuiltAt` |
 | 重建幂等 | 同一日志重建两次，除 `rebuiltAt` 外逐字节一致（INV-15 / INV-16） |

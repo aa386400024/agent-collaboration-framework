@@ -1,0 +1,51 @@
+{
+  "fileKind": "neutrality-rules",
+  "schemaVersion": "1.0.0",
+  "description": "V16 的数据面：通用层契约面出现下列形态的取值即报错。规则表达的是「项目特定」的形态，不是列举接入方名字——列举会随接入方增加而失效，形态判断才是可维护的判据。",
+  "roots": [
+    "examples",
+    "templates",
+    "schemas",
+    "adapters",
+    "docs",
+    "README.md",
+    "QUICKSTART.md",
+    "CONTRACTS.md",
+    "GLOSSARY.md",
+    "NON-GOALS.md"
+  ],
+  "exempt": [
+    "CHANGELOG.md",
+    "reviews/"
+  ],
+  "rules": [
+    {
+      "id": "N-01",
+      "name": "项目标识",
+      "pattern": "mofang|xinsu|xin_su|xin-su|psyguard",
+      "why": "业务实体与项目名只允许出现在适配层清单与适配仓，不得进入通用层正文与样例。"
+    },
+    {
+      "id": "N-02",
+      "name": "项目目录布局",
+      "pattern": "docs/worklog|docs/team/",
+      "why": "具体项目的目录布局属适配层取值；通用层只描述「任务单根 / 回执根 / 状态面路径」这类映射角色。"
+    },
+    {
+      "id": "N-03",
+      "name": "项目命令与工具链",
+      "pattern": "scripts/orchestration/|\\.orchestration\\.lock|(^|[`\\s\"'(])(pnpm|npm run|npx|yarn)[\\s`]",
+      "why": "命令、包管理器、锁文件是接入方的工具链选择；通用层样例若钉死它们，换一个技术栈的接入方就得先改样例才敢用。"
+    },
+    {
+      "id": "N-04",
+      "name": "本机绝对路径",
+      "pattern": "(^|[`\\s\"'(])(/Users/|/home/|/opt/|/var/)|[A-Za-z]:\\\\",
+      "why": "硬编码绝对路径在任何机器上都不成立，还会顺带泄露作者的工作目录。"
+    }
+  ],
+  "limits": [
+    "只判断形态，不判断「这个编号/目录名恰好真实存在」——后者靠 review，机器做不到也不该假装做到。",
+    "conformance/fixtures/ 不参与本静态扫描，改由 fixtures 逐个单元求值：反例目录本身就是要放坏样本的地方，否则反例机制会被自己的中立性检查掐死。"
+  ]
+}

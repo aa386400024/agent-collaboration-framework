@@ -11,6 +11,8 @@
 python conformance/run.py                    # 全量：静态检查 + fixtures + 不变量
 python conformance/run.py --verbose          # 逐项打印（含通过项），用于取证
 python conformance/run.py --changelog-gate   # 额外启用 V11：改规范面必须同带 CHANGELOG
+python conformance/run.py --report-json out.json                    # 结构化结果（CI 归档 / 趋势对比）
+python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .  # 仓内示例，应 0 error
 python -m unittest discover -s conformance/tests -v   # 校验器单测
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>   # 适配层合规（校真实数据）
 python conformance/rebuild_index.py --journal state/journal.jsonl --out state/index.json
@@ -22,6 +24,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `--verbose` | 打印每一项检查与 fixtures 明细 |
 | `--changelog-gate` | 启用 V11（读工作区 `git status`，见 §6 的实现边界） |
 | `--changelog-base REF` | CI 用：以 `git diff REF...HEAD` 取改动集做 V11，避免干净 checkout 下恒真 |
+| `--report-json PATH` | 输出结构化结果：检查项总数、各护栏命中数、fixtures 通过数、不变量覆盖、退出码、失败明细；支持仓外绝对路径 |
 | `--stamp`（rebuild） | 写入 `projection.rebuiltAt`；不加时该字段为 `null`，便于逐字节比对 |
 
 输出读法：`检查项 N，失败 M`、`fixtures：X/Y 通过`、`不变量落地覆盖 28/28`。退出码非 0 表示有失败项。
@@ -33,20 +36,22 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | 文件 | 职责 |
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
-| `checks.py` | V1–V14 的实现与 `invariants()`（28 条不变量的函数注册表） |
+| `checks.py` | V1–V14、V16、V17 的实现与 `invariants()`（28 条不变量的函数注册表） |
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 35 个反例的**预期错误码**与理由 |
+| `expected.json` | 36 个反例的**预期错误码**与理由 |
 | `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
+| `guard-registry.json` | 护栏编号真相源：连续编号、实现文件、V15 子码；V17 逐值比对文档表格与「V1–Vn」范围声明 |
+| `neutrality-rules.json` | V16 的数据面：项目标识 / 项目目录布局 / 项目工具链命令 / 本机绝对路径四类形态规则 |
 | `tests/` | 校验器单测：锁定易回归判定，不替代 fixtures |
 | `fixtures/valid/` | 必须全绿的正例单元 |
 | `fixtures/invalid/` | 必须**触发**预期错误码的反例单元 |
 
 ---
 
-## 3. V1–V15 错误码
+## 3. V1–V17 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -65,6 +70,8 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V13 | 重放幂等 | 日志重建结果与提交索引不一致（INV-15 的机读入口） |
 | V14 | 枚举镜像 | schema 枚举 / 模式与 `contract-enums.json` 不逐值一致 |
 | V15 | 适配层合规 | 接入仓清单、真实事件 `verdict`、范围语义、回执必备组、策略断言不合规（见 `docs/adapter-conformance.md`） |
+| V16 | 通用层中性占位 | 通用层契约面出现项目标识、项目目录布局、项目工具链命令或本机绝对路径（`reviews/` 与 `CHANGELOG.md` 例外） |
+| V17 | 护栏编号自洽 | 注册表编号不连续、实现产出注册表外的码、文档编号表或「V1–Vn」范围声明与注册表不一致 |
 
 ---
 
@@ -80,14 +87,14 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 5. 新增一条检查的正确顺序
 
-1. `docs/tools.md` §8 登记编号与判据；
-2. `checks.py` 写函数并挂进 `STATIC_CHECKS`；
-3. `examples/` 或 `fixtures/` 补正例；
-4. `fixtures/invalid/` + `expected.json` 补反例；
+1. 在 `conformance/guard-registry.json` 登记编号与实现文件（编号必须连续）；
+2. 在 `fixtures/invalid/` 写反例，并在 `expected.json` 登记 `codes` 与 `why`——**反例先于实现**，否则很容易写出一个永远为真的判定；
+3. `checks.py` 写函数并挂进 `STATIC_CHECKS`；
+4. 同步 `docs/tools.md` §8 与本文件 §3 的编号表；若是新不变量，同时改 `schemas/invariants.yaml`；
 5. `python conformance/run.py` 全绿，把真实数字写进交付记录；
 6. 若新增/修改的判定容易被后续重构改坏（条件分支、路径解析、排序、CLI 参数），在 `tests/` 补一条单测。
 
-顺序颠倒（先写检查再补文档）会造成"代码有、规范无"，V10/V11 迟早会把这类漂移挑出来。
+顺序颠倒（先写实现再补反例）会得到一个"拦不住任何东西但显示 PASS"的护栏；先写实现再补文档则会造出"代码有、规范无"。前者 `TestCounterexampleAttribution` 抓，后者 V17 抓。
 
 ---
 
@@ -105,7 +112,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ## 7. 单测（`tests/`）
 
-`tests/test_checks.py` 35 条，覆盖 fixtures 覆盖不到的"判据本身"：
+`tests/test_checks.py` 49 条，覆盖 fixtures 覆盖不到的"判据本身"：
 
 | 用例组 | 锁定的判定 |
 | --- | --- |
@@ -117,6 +124,8 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `TestV22ScopeAndVerdict` | 追加必须真加条目（INV-24）、重签发必带范围关系（INV-25）、prefix 禁通配（INV-26）、验收必带 verdict（INV-27）、修订次数投影一致（INV-28）；含正例防误判 |
 | `TestAdapterRunner` | 适配层语义：prefix/exact/glob 三种覆盖判定、策略断言命中与违规、框架版本区间不匹配必失败 |
 | `TestCounterexamples` | 每个反例单元都已登记 `codes` + `why`（零触发守卫的前置条件） |
+| `TestGuardSelfChecks` | 中性占位能拦住项目取值、护栏编号三处一致、CHANGELOG 倒序、示例清单在仓内跑通、`--report-json` 字段齐全 |
+| `TestCounterexampleAttribution` | 反例归因：每个反例登记的不变量码必须来自 `invariants()`，否则说明它绿得不明不白 |
 | `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |
 
 单测**不替代** fixtures：fixtures 证明"护栏能拦住已知坏样本"，单测证明"护栏的判据没被改坏"。两者任一失败都算闸门失败；CI 依次执行。

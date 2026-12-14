@@ -74,6 +74,17 @@
 
 只能改 `contract-enums.json`，然后逐处同步镜像（schema 的 `enum`、文档表格、样例值）。V14 会逐值比对，漏一处即失败。**不要**为了跑绿去改镜像以外的判定逻辑。
 
+### 新增不变量 / 护栏的硬规定（不是惯例）
+
+顺序固定为：**先写反例 → 再写判定 → 最后改文档**。任何一环缺失都视为未落地：
+
+1. `conformance/fixtures/invalid/<族>/` 加一个反例，并在 `conformance/expected.json` 登记 `codes` 与 `why`；
+2. `chemas/invariants.yaml` 登记不变量，`conformance/checks.py` 写求值，`run.py` 的「不变量落地覆盖」必须 28/28 → N/N；
+3. 新增护栏编号先登记 `conformance/guard-registry.json`，再写实现，最后同步 `docs/tools.md` §8 与 `conformance/README.md` 的编号表——V17 会逐值比对这四处，顺序颠倒当场失败；
+4. 判据本身容易被重构改坏时（条件分支、路径解析、排序、CLI 参数），在 `conformance/tests/` 补一条单测。
+
+**为什么反例优先**：反例是唯一能证明"这条护栏真的在拦"的东西。先写判定再补反例，很容易写出一个永远为真的判定——它和"没有护栏"在效果上没有区别，但看起来是绿的。`TestCounterexampleAttribution` 会在摘掉不变量求值后逐个核对反例是否随之失效，专门抓这种"绿得不明不白"。
+
 ### 3.4 改不变量
 
 1. 先改 `schemas/invariants.yaml`（`id` / `title` / `applies` / `rule` / `rationale` / `implementation` / `counterexample`）；

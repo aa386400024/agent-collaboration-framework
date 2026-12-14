@@ -1,6 +1,11 @@
 name: contracts
 
-# 契约闸门：每次 push / PR 都跑同一条本地命令，保证"本地能过、CI 也能过"。
+# 契约闸门：本地与 CI 跑同一条命令，但**改动集来源不同**，两条结论不能互相替代：
+#   - 本地不带参数时 V11 读 `git status --porcelain`（只看见未提交改动）；
+#   - CI 用 `--changelog-base <基线>` 改成与基线比对。
+# 因此"本地全绿"只等于"契约面自洽"，不等于"这次提交能过 CI"。
+# 复现 CI 结论请在本机跑：python conformance/run.py --changelog-base HEAD~1
+#
 # 规则正文见 docs/tools.md §8；校验器用法见 conformance/README.md。
 
 on:
@@ -34,17 +39,33 @@ jobs:
       - name: 校验器单测（判据回归）
         run: python -m unittest discover -s conformance/tests -v
 
+      - name: 适配层入口自检（示例清单必须跑通，否则接入方第一步就红）
+        run: |
+          python -m conformance.adapter.run_adapter \
+            --manifest examples/example-adapter-manifest.json --root . \
+            --report-json "$RUNNER_TEMP/adapter-report.json"
+
       - name: 契约闸门（PR：与目标分支比对改动集，检查 CHANGELOG 同步）
         if: github.event_name == 'pull_request'
-        run: python conformance/run.py --verbose --changelog-base "origin/${{ github.base_ref }}"
+        run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "origin/${{ github.base_ref }}"
 
       - name: 契约闸门（push：对上一版比对改动集，同样检查 CHANGELOG 同步）
         if: github.event_name != 'pull_request' && github.event.before != '0000000000000000000000000000000000000000'
-        run: python conformance/run.py --verbose --changelog-base "${{ github.event.before }}"
+        run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json" --changelog-base "${{ github.event.before }}"
 
       - name: 契约闸门（push：无基线（首推 / 强推）时跳过 CHANGELOG 比对）
         if: github.event_name != 'pull_request' && github.event.before == '0000000000000000000000000000000000000000'
-        run: python conformance/run.py --verbose
+        run: python conformance/run.py --verbose --report-json "$RUNNER_TEMP/acf-report.json"
+
+      - name: 归档结构化报告（趋势对比与接入方回传读同一份形状）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acf-report
+          path: |
+            ${{ runner.temp }}/acf-report.json
+            ${{ runner.temp }}/adapter-report.json
+          if-no-files-found: warn
 
       - name: 事件日志重建幂等（独立取证）
         run: |

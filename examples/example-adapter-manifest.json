@@ -4,25 +4,26 @@
   "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.0.0",
   "projectId": "demo-service",
   "frameworkVersionRange": ">=2.2.0 <3.0.0",
-  "vendoredContracts": "contracts/agent-collaboration-framework/2.2.0",
+  "vendoredContracts": "contracts/agent-collaboration-framework/2.2.2",
+  "description": "中性占位清单：目录与命令都指向本仓 examples/adapter-demo，因此在任何一份 checkout 上都能直接跑通。接入方复制这份清单后，只需把 directories / statePlane / gates 换成自己的取值。",
   "directories": {
-    "taskSheets": "docs/worklog",
-    "deliveryRecords": "docs/worklog/completed",
-    "receipts": "docs/worklog/records",
-    "stateIndex": "docs/team/agent-orchestration/task-state-index.json",
-    "stateJournal": "docs/team/agent-orchestration/state/journal.jsonl",
-    "artifacts": "artifacts"
+    "taskSheets": "examples/adapter-demo/worklog",
+    "deliveryRecords": "examples/adapter-demo/worklog/records",
+    "receipts": "examples/adapter-demo/worklog/records",
+    "stateIndex": "examples/adapter-demo/state/task-state-index.json",
+    "stateJournal": "examples/adapter-demo/state/journal.jsonl",
+    "artifacts": "examples/adapter-demo/artifacts"
   },
   "statePlane": {
-    "journal": "docs/team/agent-orchestration/state/journal.jsonl",
-    "index": "docs/team/agent-orchestration/task-state-index.json",
+    "journal": "examples/adapter-demo/state/journal.jsonl",
+    "index": "examples/adapter-demo/state/task-state-index.json",
     "writer": "single-writer",
-    "lock": ".orchestration.lock",
-    "rebuildCommand": "node scripts/orchestration/cli.mjs events rebuild"
+    "lock": null,
+    "rebuildCommand": "python conformance/rebuild_index.py --journal examples/adapter-demo/state/journal.jsonl --out examples/adapter-demo/state/task-state-index.json"
   },
   "conformance": {
-    "command": "node scripts/orchestration/cli.mjs validate",
-    "ciHook": "orchestration-validate",
+    "command": "python conformance/run.py",
+    "ciHook": "conformance",
     "unknownEnumPolicy": "tolerant"
   },
   "tools": [
@@ -49,20 +50,20 @@
   ],
   "gates": [
     {
-      "command": "pnpm lint:fast",
-      "check": "静态检查无回归",
+      "command": "python conformance/run.py",
+      "check": "契约面自洽、样例合规、正例全绿、反例全部被拦截",
       "threshold": "PASS"
     },
     {
-      "command": "pnpm orchestration:validate",
-      "check": "任务单与状态契约校验通过",
+      "command": "python -m unittest discover -s conformance/tests",
+      "check": "校验器判据回归",
       "threshold": "PASS"
     }
   ],
   "policies": [
     {
       "packId": "POLPACK-demo-governance",
-      "path": "docs/team/policies/demo-governance.policy.json",
+      "path": "examples/adapter-demo/policies/demo-governance.policy.json",
       "severity": "error"
     }
   ],
@@ -75,9 +76,9 @@
     "policyPacks": "supported"
   },
   "legacyTolerance": {
-    "verdictBefore": 120,
-    "taskSheetBefore": "2026-11-20T00:00:00+08:00",
+    "verdictBefore": 0,
+    "taskSheetBefore": null,
     "receiptBefore": null,
-    "note": "2026-11-20 之前的事件未携带 verdict；自 eventSeq 121 起强制，债务随归档逐批清偿。"
+    "note": "示例数据本身没有历史债务：verdictBefore 取 0，示例日志里的验收事件必须自带 payload.verdict。真实接入方按自己的契约切换时点填写，且必须在切点之后一律按 error 处理。"
   }
 }

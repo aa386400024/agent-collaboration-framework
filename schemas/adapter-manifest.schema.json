@@ -30,7 +30,7 @@
     "projectId": {
       "type": "string",
       "minLength": 1,
-      "description": "项目标识，例如 mofang-nestjs；同一仓库内唯一。"
+      "description": "项目标识，例如 demo-service；同一仓库内唯一。取值由适配层决定，通用层不预设命名。"
     },
     "frameworkVersionRange": {
       "type": "string",

@@ -1,9 +1,9 @@
 {
   "fileKind": "contract-versions",
   "framework": {
-    "version": "2.2.1",
-    "releasedAt": "2026-12-09",
-    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.2.1 仅修校验器，契约与枚举零变更"
+    "version": "2.2.2",
+    "releasedAt": "2026-12-14",
+    "scope": "规范 + 机读契约 + 可执行校验（conformance）+ 适配层合规校验（adapter conformance）；2.2.2 只加护栏与修文档：契约与枚举零变更，新增 V16 中性占位与 V17 护栏编号自洽两条机检，并把示例清单改造成仓内可直接跑通的闭环"
   },
   "enums": {
     "path": "schemas/contract-enums.json",

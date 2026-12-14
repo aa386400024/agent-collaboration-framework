@@ -502,6 +502,110 @@ class TestCounterexamples(RegistryCase):
         self.assertEqual(bad, [], f"登记项必须同时写 codes 与 why：{bad}")
 
 
+class TestGuardSelfChecks(RegistryCase):
+    """V16 / V17 / V11 与适配层样例：这几条判据本身就是护栏，改坏后没人会立刻发现，必须钉死。"""
+
+    def test_neutrality_catches_project_toolchain_and_layout(self) -> None:
+        rules = checks._load_neutrality()
+        with tempfile.TemporaryDirectory() as tmp:
+            dirty = Path(tmp) / "sample.json"
+            dirty.write_text('{"dirs": {"taskSheets": "docs/worklog"}, "gate": "pnpm lint:fast"}', encoding="utf-8")
+            hits = checks.neutrality_scan(dirty, rules)
+            clean = Path(tmp) / "clean.json"
+            clean.write_text('{"dirs": {"taskSheets": "worklog"}, "gate": "python conformance/run.py"}', encoding="utf-8")
+            clean_hits = checks.neutrality_scan(clean, rules)
+        self.assertTrue(hits, "项目目录布局与包管理器命令都没被拦下")
+        self.assertEqual(clean_hits, [], f"中性取值被误判：{clean_hits}")
+
+    def test_neutrality_rules_all_compile(self) -> None:
+        rules = checks._load_neutrality()
+        self.assertTrue(rules["rules"], "中性占位规则集为空")
+        self.assertTrue(rules.get("roots"), "中性占位扫描根为空")
+
+    def test_guard_registry_matches_doc_tables(self) -> None:
+        """注册表、实现、文档表格三处编号必须同一口径——这正是 P1-5 那类漂移的根因。"""
+        ids = checks._registry_guard_ids()
+        self.assertEqual(ids, [f"V{i}" for i in range(1, len(ids) + 1)], "护栏编号必须连续")
+        for doc in checks.GUARD_DOCS:
+            text = (ROOT / doc).read_text(encoding="utf-8")
+            rows = checks.re.findall(r"^\|\s*(V[0-9]+)\s*\|", text, flags=checks.re.M)
+            self.assertEqual(rows, ids, f"{doc} 的编号表与 guard-registry.json 不一致")
+        report = checks.Report()
+        checks.check_guard_registry(self.registry, report)
+        self.assertEqual(report.failures, [], f"护栏编号自洽检查未通过：{report.failures[:3]}")
+
+    def test_changelog_is_reverse_chronological(self) -> None:
+        report = checks.Report()
+        checks.check_changelog_order(self.registry, report)
+        self.assertEqual(report.failures, [], f"CHANGELOG 条目顺序错乱：{report.failures}")
+
+    def test_adapter_demo_runs_clean_from_repo_root(self) -> None:
+        """examples/example-adapter-manifest.json 必须在仓内直接跑通——它是接入方的第一条命令。"""
+        import contextlib
+        import io
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            report = run_adapter.evaluate(ROOT / "examples/example-adapter-manifest.json", ROOT)
+        self.assertEqual(report.errors, [], f"示例清单跑出 error：{report.errors[:3]}")
+        self.assertEqual(report.warnings, [], f"示例清单跑出 warn：{report.warnings[:3]}")
+        self.assertGreaterEqual(report.checks, 7, "示例清单的检查项少于七段（有段被静默跳过）")
+
+    def test_report_json_has_contract_shape(self) -> None:
+        """--report-json 是 CI 与接入方共用的机器面，字段缺一个就等于没有。"""
+        from conformance import run as run_cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "report.json"
+            with contextlib_silence():
+                code = run_cli.main(["--report-json", str(out), "--fixtures-only"])
+            payload = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(code, 0, "只跑 fixtures 时不应失败")
+        for key in ("tool", "frameworkVersion", "checks", "failures", "result", "exitCode", "fixtures", "guards"):
+            self.assertIn(key, payload, f"报告缺字段 {key}")
+        self.assertEqual(payload["exitCode"], code, "报告里的退出码与真实退出码不一致")
+        self.assertEqual(payload["fixtures"]["passed"], payload["fixtures"]["total"], "示例仓 fixtures 未全绿")
+
+
+class TestCounterexampleAttribution(RegistryCase):
+    """反例归因：把不变量求值摘掉后，每个反例登记的不变量码都必须消失。
+
+    这是"反例驱动验证"的最后一环。反例只证明"有东西被拦下了"，不证明"是这条规则拦下的"。
+    若某个反例在摘掉不变量的情况下仍然报出同一个 INV 码，说明它登记的预期与实际触发原因
+    不是一回事——那种反例看着绿，其实早就失效了。
+    """
+
+    def test_invariant_codes_disappear_without_invariants(self) -> None:
+        from conformance.acf_core import FIXTURE_SCHEMA_BY_DIR, facts_from_dir
+
+        expected = json.loads((ROOT / "conformance/expected.json").read_text(encoding="utf-8"))["fixtures"]
+        fixtures = ROOT / "conformance/fixtures"
+        weak: list[str] = []
+        checked = 0
+        for key, meta in sorted(expected.items()):
+            want_inv = {code for code in meta.get("codes", []) if code.startswith("INV-")}
+            if not want_inv:
+                continue
+            root = fixtures / key.rstrip("/")
+            if not root.exists():
+                continue
+            facts = facts_from_dir(root, self.registry)
+            produced = {code for code, _ in checks.invariants(self.registry, facts)}
+            checked += 1
+            if not (want_inv & produced):
+                weak.append(f"{key} 期望 {sorted(want_inv)}，实际产出 {sorted(produced)}")
+        self.assertGreater(checked, 20, f"参与归因的反例太少（{checked}），清单口径可能已漂移")
+        self.assertEqual(weak, [], f"以下反例的不变量码不是由 invariants() 产出的：{weak}")
+
+
+def contextlib_silence():
+    """把被测 CLI 的打印吞掉，只留断言失败时的可读性。"""
+    import contextlib
+    import io
+
+    return contextlib.redirect_stdout(io.StringIO())
+
+
 class TestRebuildCli(unittest.TestCase):
     def test_rebuild_outside_repo(self) -> None:
         journal = "conformance/fixtures/valid/state-plane/journal.jsonl"

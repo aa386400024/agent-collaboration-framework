@@ -1,0 +1,34 @@
+{
+  "fileKind": "policy-pack",
+  "packId": "POLPACK-demo-governance",
+  "version": "1.0.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:policy-pack:1.0.0",
+  "description": "示例项目治理断言：实现类任务必须带框架契约校验门禁、必须声明风险等级。故意保持两条——策略包的判据要能一眼读懂，才有人愿意往里加第三条。",
+  "frameworkVersionRange": ">=2.2.0 <3.0.0",
+  "rules": [
+    {
+      "id": "POL-01",
+      "description": "实现类任务的门禁必须包含框架契约校验，否则改动没有任何机检兜底",
+      "severity": "error",
+      "when": {
+        "taskType": ["implementation", "fix"]
+      },
+      "require": {
+        "gatesMustInclude": ["conformance/run.py"]
+      },
+      "message": "实现类任务的门禁里必须包含 `python conformance/run.py`。"
+    },
+    {
+      "id": "POL-02",
+      "description": "任务单必须显式声明风险等级，缺省按 R1 处理但不能靠缺省",
+      "severity": "warn",
+      "when": {
+        "taskType": ["implementation", "fix", "documentation"]
+      },
+      "require": {
+        "fieldsMustBePresent": ["riskClass"]
+      },
+      "message": "请显式写 riskClass（R0 / R1 / R2）。"
+    }
+  ]
+}

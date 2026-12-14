@@ -114,13 +114,15 @@
 | V8 | 不变量校验 | `schemas/invariants.yaml` 的 INV-01…INV-28 逐条求值；每条必须有反例 | `checks.invariants` + `conformance/expected.json` |
 | V9 | 模板↔schema 漂移 | 模板 frontmatter 的键集合必须落在 schema 的字段路径内；schema 必填字段必须在模板出现 | `checks.check_templates` |
 | V10 | README 索引覆盖 | 规范 / 契约 / 模板 / 样例 / 校验器 / 治理件必须被 README 收录 | `checks.check_readme` |
-| V11 | CHANGELOG 同步 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（CI 用 `--changelog-gate`） | `checks.check_changelog` |
+| V11 | CHANGELOG 同步与顺序 | 改动触及规范面时 `CHANGELOG.md` 必须同时改动（CI 用 `--changelog-gate`）；条目必须按版本倒序排列 | `checks.check_changelog` / `checks.check_changelog_order` |
 | V12 | 版本三轴一致 | 每份 schema 的 `$id` 版本 = `schemas/versions.json` 登记版本；framework 版本在 CHANGELOG 有条目 | `checks.check_versions` |
 | V13 | 事件日志重放幂等 | 从日志重建索引两次结果逐字节一致；与提交的索引一致 | `conformance/state_projection` + INV-15 |
 | V14 | 枚举镜像一致 | schema 中每个枚举必须与 `contract-enums` 真相源逐值一致；`taskId` / `contractRef` 模式全仓一致 | `checks.check_enums` |
 | V15 | 适配层合规入口 | 清单形状（`adapter-manifest`）、框架版本区间、真实事件的 `verdict`、任务单范围语义、回执必备组、策略断言；见 `docs/adapter-conformance.md` | `conformance/adapter/run_adapter.py` |
+| V16 | 通用层中性占位 | 通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/` 与根治理件）不得出现项目标识、项目目录布局、项目工具链命令与本机绝对路径（`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录，不参与扫描） | `checks.check_neutrality` + `conformance/neutrality-rules.json` |
+| V17 | 护栏编号自洽 | `conformance/guard-registry.json` 的编号必须连续；实现侧产出的错误码不得超出注册表；`docs/tools.md` 与 `conformance/README.md` 的编号表、以及全仓「V1–Vn」范围声明必须与注册表逐值一致 | `checks.check_guard_registry` |
 
-> 新增护栏的完整流程：先在 `docs/tools.md` §8 登记编号 → 再写检查函数 → 再补正例与反例 → 最后 `python conformance/run.py` 全绿。缺任一步视为未落地。
+> 新增护栏的完整流程：先在 `conformance/guard-registry.json` 登记编号 → 再写反例并登记 `expected.json` → 再写检查实现 → 最后同步本表与 `conformance/README.md` 的编号表（V17 会逐值比对，顺序颠倒当场失败）。缺任一步视为未落地。
 
 ## 9. 与其他规范的指针关系
 

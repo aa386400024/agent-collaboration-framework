@@ -73,11 +73,11 @@
 
 ## 5. 参考实现
 
-`mofang-nestjs` 适配层（`framework-evolution` 线，AF-991 / AF-992）是可工作的参考：
+首个接入仓的适配层已把两层落成可工作实现（仓库名、任务编号与脚本路径属适配层取值，不在本仓登记）：
 
-- 事前：`scripts/orchestration/branch-protection.mjs` 的 `INTEGRATE_REQUIRED_CONTEXTS`，由 `pr-release merge` 强制；
-- 事后：`scripts/orchestration/bypass-audit.mjs`，接入 `.github/workflows/ledger.yml` 的 push 事件；
-- 基线：`docs/team/agent-orchestration/bypass-audit-baseline.txt`。
+- **事前**：适配层维护一份「集成必需检查」常量，由合并命令在合入前强制比对，缺项直接拒绝；
+- **事后**：适配层的绕过审计脚本挂到集成分支的 push 事件上，每次 push 产出违规清单并与基线比对；
+- **基线**：绕过审计基线文件与台账同目录存放，只增不减，补记必须留下审批编号。
 
 该实现刻意不硬编码仓库与清单：仓库由远端推断，必需检查直接复用同一常量，判定函数是导出纯函数。
 

@@ -16,11 +16,36 @@
 ```bash
 python -c "import jsonschema, yaml; print(jsonschema.__version__)"
 python conformance/run.py            # 先确认基线全绿
+python -m conformance.adapter.run_adapter \
+  --manifest examples/example-adapter-manifest.json --root .   # 适配层入口：仓内示例应 0 error
 ```
 
 ---
 
-## 1. 三分钟：声明适配层
+## 1. 先跑通，再改造（最小可跑闭环）
+
+不要从 205 行的映射规范读起。仓里已经有一份**能跑通的**闭环，先让它绿，再把自己的取值换进去：
+
+| 三件套 | 位置 | 作用 |
+| --- | --- | --- |
+| 清单 | `examples/example-adapter-manifest.json` | 声明目录映射、状态面、门禁、策略包、能力支持度 |
+| 状态面 | `examples/adapter-demo/state/journal.jsonl` + `task-state-index.json` | 6 条事件走完 `backlog → ready → submitted → working → completed`，索引由日志投影而来 |
+| 单据 | `examples/adapter-demo/worklog/task-sheet-EX-301.md` + `records/receipt-EX-301.json` | 一张任务单配一份回执，七组字段齐全 |
+
+```bash
+# 1) 适配层合规（当前应 0 error / 0 warn）
+python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root .
+
+# 2) 想把它接进 CI：加 --report-json，机器面就不用从文本里抠数字了
+python -m conformance.adapter.run_adapter --manifest examples/example-adapter-manifest.json --root . \
+  --report-json /tmp/adapter-report.json
+```
+
+换成自己的项目时，只改清单里的 `directories` / `statePlane` / `gates` / `policies` 四处；任务单、回执、事件的字段一律不动——那是契约，不是配置。
+
+---
+
+## 2. 三分钟：声明适配层
 
 复制 `adapters/README.md` §4 的骨架，填上八类映射项：`projectId`、`directories`、`tools` / `gates`、`policyAnchors`、`frameworkVersionRange`、`roleBindings`、`statePlane`、`conformance`。
 
@@ -30,7 +55,7 @@ python conformance/run.py            # 先确认基线全绿
 
 ---
 
-## 2. 三分钟：立项
+## 3. 三分钟：立项
 
 1. 复制 `templates/task-sheet.template.md`，改名 `TASK-001.<slug>.md`；
 2. 填写 `frontmatter`：`taskId` / `contextId` / `type` / `title` / `status: backlog` / `createdAt`（带时区）/ `objective` / `successCriteria` / `scope.files` 或 `exclusions` / `gates[]`；
@@ -44,7 +69,7 @@ python conformance/run.py --verbose
 
 ---
 
-## 3. 两分钟：状态推进
+## 4. 两分钟：状态推进
 
 每次状态变化**只做一件事**：向 `journal.jsonl` 追加一条事件，然后重建索引。
 
@@ -61,7 +86,7 @@ python conformance/run.py
 
 ---
 
-## 4. 一分钟：交付与验收
+## 5. 一分钟：交付与验收
 
 1. 执行方产出两份文件：`RECEIPT-001.receipt.json`（机读，按 `schemas/receipt.schema.json`）与 `TASK-001.delivery.md`（人读，按 `templates/receipt.template.md`）；
 2. 两份文件同 `taskId`，指针互引：交付记录写 `receiptRef`，回执 `artifactRefs.deliveryRecord` 指回交付记录；
@@ -71,7 +96,7 @@ python conformance/run.py
 
 ---
 
-## 5. 一分钟：接进 CI
+## 6. 一分钟：接进 CI
 
 `.github/workflows/contracts.yml` 已经给出模板：checkout → 装依赖 → `python conformance/run.py --changelog-gate`。接入项目只需把仓路径与分支过滤改成自己的。
 
@@ -85,7 +110,7 @@ python conformance/run.py --changelog-gate
 
 ---
 
-## 6. 十项自查（交付前逐条打勾）
+## 7. 十项自查（交付前逐条打勾）
 
 - [ ] 任务单 `frontmatter` 字段齐全，`successCriteria` 至少一条；
 - [ ] `createdAt` 是带时区的 `date-time`；
@@ -100,7 +125,7 @@ python conformance/run.py --changelog-gate
 
 ---
 
-## 7. 常见失败
+## 8. 常见失败
 
 | 现象 | 原因 | 处置 |
 | --- | --- | --- |

@@ -34,7 +34,7 @@
 ## 2. 合规入口：校验真实数据
 
 ```bash
-python -m conformance.adapter.run_adapter --manifest docs/team/adapter-manifest.json --root .
+python -m conformance.adapter.run_adapter --manifest <适配层清单路径> --root <接入仓根>
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --since 2026-12-01
 python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓> --report-only
 ```
@@ -72,4 +72,4 @@ python -m conformance.adapter.run_adapter --manifest <清单> --root <接入仓>
 3. 把 `capabilities` 写成诚实值：`unsupported` 不是丢人，假装 `supported` 才是；
 4. 挂进 CI 时只用 `--since <上次合并点>`，别让历史债务每天刷屏。
 
-> 命名与切点这两件事，第一次接真实仓库就会被教育。首个接入仓（mofang-nestjs）跑出 522 个 error，其中 513 个是校验器自己的误判——这也解释了 2.2.1 为何只修工具、不动契约。
+> 命名与切点这两件事，第一次接真实仓库就会被教育。首个接入仓（一家私有业务仓，818 张任务单 / 3,931 条事件）跑出 522 个 error，其中 513 个是校验器自己的误判——这也解释了 2.2.1 为何只修工具、不动契约。项目名与路径属适配层取值，不在本仓登记。
