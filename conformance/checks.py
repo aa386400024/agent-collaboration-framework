@@ -241,8 +241,10 @@ def check_enums(reg: Registry, rep: Report) -> None:
             if contract in {"receipt", "delivery-package"} and key in ("failureReasonCodes", "reviewVerdicts"):
                 actual = [v for v in actual if v is not None]
             if key == "gateProfiles":
-                # gateProfile 允许显式 null（表示由适配层按风险推导），词表只约束非空取值
+                # gateProfile 允许显式 null（表示由适配层按风险推导），词表只约束非空取值；
+                # 历史别名（light / strict）同样被接受，由 INV-32 读时映射，接入层单独计数告警。
                 actual = [v for v in actual if v is not None]
+                canonical = list(canonical) + list((enums.get("gateProfileAliases") or {}).keys())
             if sorted(actual) != sorted(canonical):
                 rep.fail("V14", f"{contract}.{path} 与 contract-enums.{key} 不一致：多 {sorted(set(actual) - set(canonical))} 少 {sorted(set(canonical) - set(actual))}")
             else:
@@ -1305,13 +1307,20 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             )
 
     # INV-32 显式声明的门禁档不得低于风险档
+    #
+    # 历史别名（light / strict）在这里按 gateProfileAliases 读时映射后再比较：收紧词表时不带迁移窗口，
+    # 等于把已经写下的历史单据一次性判死，而执行者不会因此更守规矩，只会去删记录或改档位。
+    # 别名不是放行——映射后照样受下限约束，接入层另行计数告警，直到迁移完成。
     profile_order = list(enums.get("gateProfiles") or [])
+    alias_map = dict(enums.get("gateProfileAliases") or {})
     floor = enums.get("gateProfileFloor") or {}
     for sheet in facts.sheets:
         tid = sheet.get("taskId", "<无 taskId>")
         profile = sheet.get("gateProfile")
         if profile in (None, ""):
             continue  # 缺省由适配层按 riskClass 推导，本仓不判
+        if isinstance(profile, str) and profile in alias_map:
+            profile = alias_map[profile]
         if profile not in profile_order:
             out.append(("INV-32", f"{tid} 的 gateProfile={profile!r} 不在 contract-enums.gateProfiles 中：档名必须可判"))
             continue

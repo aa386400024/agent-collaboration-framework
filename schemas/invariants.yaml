@@ -230,7 +230,10 @@ invariants:
   - id: INV-32
     title: 显式门禁档不得低于风险档
     applies: task-sheet
-    rule: 任务单显式声明 gateProfile 时，取值必须命中 contract-enums.gateProfiles，且档位权重不低于 gateProfileFloor[riskClass]
-    rationale: 「低风险不等于免检」只有写成可判定的下限才成立。档名不受控时，「不得低于风险档」这句话无法被机器执行，只能靠自我声明。
+    rule: 任务单显式声明 gateProfile 时，取值必须命中 contract-enums.gateProfiles（历史别名 light / strict 按 gateProfileAliases 映射为 fast / full 后参与判定），且档位权重不低于 gateProfileFloor[riskClass]
+    rationale: 「低风险不等于免检」只有写成可判定的下限才成立。档名不受控时，「不得低于风险档」这句话无法被机器执行，只能靠自我声明。别名是词表的迁移窗口，不是下限的豁免——R2 写 light 映射成 fast 照样低于 full。
     implementation: checks.invariants -> INV-32
     counterexample: conformance/fixtures/invalid/task-sheet/gate-below-floor.md
+    counterexamples:
+      - conformance/fixtures/invalid/task-sheet/gate-below-floor.md
+      - conformance/fixtures/invalid/task-sheet/alias-below-floor.md

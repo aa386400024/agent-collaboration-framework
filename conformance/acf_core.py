@@ -148,9 +148,23 @@ class Registry:
         return cls(schemas, validators, by_id, enums, versions)
 
     def contract_of_ref(self, ref: str | None) -> str | None:
+        """把文档里的 contractRef 解析成契约名。
+
+        先按 $id 精确匹配；匹配不到时退到「同一族」匹配——引用里的版本号落后于当前 $id 是常态
+        （接入仓 vendored 的是旧契约包），因为一次 $id 升版就让所有历史引用变成「无法推断」，
+        等于把版本升级代价转嫁给每一份历史文档。实际校验仍用当前 schema 跑，语义不合规照样报错，
+        所以放宽的只是「这是哪种契约」的判定，不是合规判定。
+        """
         if not ref:
             return None
-        return self.by_id.get(ref)
+        exact = self.by_id.get(ref)
+        if exact:
+            return exact
+        family = ref.rsplit(":", 1)[0]
+        for known_ref, name in self.by_id.items():
+            if known_ref.rsplit(":", 1)[0] == family:
+                return name
+        return None
 
     def validate(self, contract: str, instance: Any) -> list[str]:
         """返回错误消息列表（路径 + 说明），已排序以稳定输出。"""

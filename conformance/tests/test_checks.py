@@ -707,6 +707,30 @@ class TestV25HumanReviewAndModelIdentity(RegistryCase):
         codes = self._codes(Facts(sheets=[{"taskId": "EX-701", "riskClass": "R0", "gateProfile": "fast"}]))
         self.assertNotIn("INV-32", codes, "R0 用 fast 档被误判违规")
 
+    # 2.6.1 迁移窗口：历史别名读时映射 ---------------------------------------
+    def test_alias_accepted_for_zero_risk(self) -> None:
+        """2.5.0 之前写的 light 属于历史别名：映射成 fast，R0 下限就是 fast，应通过。"""
+        codes = self._codes(Facts(sheets=[{"taskId": "EX-702", "riskClass": "R0", "gateProfile": "light"}]))
+        self.assertNotIn("INV-32", codes, "历史别名 light 被当成词表外取值，迁移窗口失效")
+
+    def test_alias_still_bound_by_floor(self) -> None:
+        """别名不是免检：同一个 light 映射成 fast 后仍低于 R2 的 full 下限，必须被拦。"""
+        codes = self._codes(Facts(sheets=[self._r2({"gateProfile": "light"})]))
+        self.assertIn("INV-32", codes, "R2 用别名 light 绕过了风险档下限")
+
+    def test_strict_alias_maps_to_full(self) -> None:
+        """strict 映射成 full，刚好等于 R2 下限，应通过——映射方向搞反就会误判。"""
+        codes = self._codes(Facts(sheets=[self._r2({"gateProfile": "strict"})]))
+        self.assertNotIn("INV-32", codes, "strict 未按 full 映射")
+
+    def test_alias_schema_enum_mirrors_enums(self) -> None:
+        """别名的真相源在 enums，schema 只镜像；两边不一致时这条会先红。"""
+        aliases = set((self.enums.get("gateProfileAliases") or {}).keys())
+        self.assertEqual(aliases, {"light", "strict"})
+        mirrored = set(self.registry.schemas["task-sheet"]["$defs"]["gateProfile"]["enum"]) - {None}
+        self.assertTrue(aliases <= mirrored, "task-sheet 的 gateProfile 词表未镜像别名")
+        self.assertTrue(set(self.enums.get("gateProfiles") or []) <= mirrored)
+
 
 class TestV26SoloReview(RegistryCase):
     """v2.6.0：一人开发的自签路径。

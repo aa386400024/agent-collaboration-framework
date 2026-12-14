@@ -290,6 +290,12 @@
         "V7"
       ],
       "why": "denied 无原因，sensitive 无审批编号"
+    },
+    "invalid/task-sheet/alias-below-floor.md": {
+      "codes": [
+        "INV-32"
+      ],
+      "why": "R2 任务单写了历史别名 light，映射为 fast 后仍低于 R2 的 full 下限：迁移窗口只迁词表，不迁下限"
     }
   }
 }

@@ -328,6 +328,7 @@ def check_sheets(
     tolerance = parse_dt((manifest.get("legacyTolerance") or {}).get("taskSheetBefore"))
     sheets: list[dict[str, Any]] = []
     skipped = 0
+    alias_hits: list[str] = []
     before = len(report.errors)
     for path in iter_task_sheets(
         root,
@@ -348,6 +349,11 @@ def check_sheets(
         sheets.append(meta)
         for schema_err in registry.validate("task-sheet", meta):
             report.error("A5", f"{rel} 不满足 task-sheet：{schema_err}")
+        alias_map = registry.enums.get("gateProfileAliases") or {}
+        profile = meta.get("gateProfile")
+        if isinstance(profile, str) and profile in alias_map:
+            # 别名是迁移窗口，不是免检：这里只计数告警，判定仍由 INV-32 按映射后的档位执行。
+            alias_hits.append(f"{rel}: {profile}→{alias_map[profile]}")
         scope = meta.get("scope") if isinstance(meta.get("scope"), dict) else {}
         match = scope.get("match") or "prefix"
         # INV-24 / INV-26 摘要级校验（逐条实现同 checks.invariants）
@@ -398,6 +404,15 @@ def check_sheets(
                 "INV-28",
                 f"{task.get('taskId')} 索引 scopeAmendmentCount={task.get('scopeAmendmentCount')}，任务单实为 {actual}",
             )
+
+    if alias_hits:
+        sample = "，".join(alias_hits[:3])
+        more = f" 等 {len(alias_hits)} 张" if len(alias_hits) > 3 else ""
+        report.warn(
+            "A5",
+            f"{len(alias_hits)} 张任务单使用了历史档位别名（{sample}{more}）："
+            "已按 gateProfileAliases 读时映射并计入，不计阻断；新单请直接用 fast / standard / full",
+        )
     return sheets
 
 

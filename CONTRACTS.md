@@ -10,7 +10,7 @@
 
 | 契约 | Schema | 版本 | 载体 | 主要消费方 |
 | --- | --- | --- | --- | --- |
-| 任务单 | `schemas/task-sheet.schema.json` | 1.4.0 | Markdown frontmatter | 编排者、执行者、reviewer |
+| 任务单 | `schemas/task-sheet.schema.json` | 1.4.1 | Markdown frontmatter | 编排者、执行者、reviewer |
 | 状态索引 | `schemas/task-state-index.schema.json` | 1.3.0 | JSON（投影） | 全体、仪表盘 |
 | 状态事件 | `schemas/state-event.schema.json` | 1.1.0 | JSON Lines | 单写者、重建器 |
 | 执行器会话 | `schemas/executor-session.schema.json` | 1.0.0 | JSON（运行态观测） | 编排者、执行器、回收器 |

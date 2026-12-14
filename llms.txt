@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.6.0 ｜ enums 2.4.0 ｜ 护栏 20 条 ｜ 不变量 32 条 ｜ 登记反例 47 条
+> 版本：framework 2.6.1 ｜ enums 2.4.1 ｜ 护栏 20 条 ｜ 不变量 32 条 ｜ 登记反例 48 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -92,7 +92,7 @@ python conformance/gen_docs.py
 
 ## 5. 反例即覆盖率
 
-`conformance/expected.json` 登记了 47 条反例，每条带预期错误码与理由。
+`conformance/expected.json` 登记了 48 条反例，每条带预期错误码与理由。
 反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：
 **新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。
 

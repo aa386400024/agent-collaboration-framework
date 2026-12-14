@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.4.0",
+  "$id": "urn:agent-collaboration-framework:schema:task-sheet:1.4.1",
   "title": "Agent Collaboration Framework - Task Sheet Contract",
-  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，用于风险分级闸门与任务取代关系。v1.3.0 新增 scope.match（路径匹配语义）与 scope.amendments（原地追加留痕），以及 supersedeScope（重签发时相对前单的范围关系），把「漏写一条路径只能整单作废」收敛为受审计的原地点扩。v1.4.0 把 gateProfile 收紧为受控词表（fast / standard / full）：档名必须可判，否则「不得低于风险档」这句话无法被机器执行。",
+  "description": "任务单契约。承载一个工作单元的标识、目标、上下文、切片、能力要求、交付物、质量门禁、风险与调度信息。字段可扩展、不删除既有字段；additionalProperties 允许附加字段。v1.1.0 起 status 语义调整为「立项快照」，运行态以状态索引为唯一权威源；新增 contractRef 与 parentTaskId。v1.2.0 新增 riskClass / gateProfile / supersedes / supersededBy，用于风险分级闸门与任务取代关系。v1.3.0 新增 scope.match（路径匹配语义）与 scope.amendments（原地追加留痕），以及 supersedeScope（重签发时相对前单的范围关系），把「漏写一条路径只能整单作废」收敛为受审计的原地点扩。v1.4.0 把 gateProfile 收紧为受控词表（fast / standard / full）：档名必须可判，否则「不得低于风险档」这句话无法被机器执行。 v1.4.1 允许历史别名 light / strict（读时映射为 fast / full），新单据必须使用 fast / standard / full。",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -321,9 +321,11 @@
         "fast",
         "standard",
         "full",
+        "light",
+        "strict",
         null
       ],
-      "description": "门禁档名；取值口径与 schemas/contract-enums.json 的 gateProfiles 一致。"
+      "description": "门禁档位。取值口径与 contract-enums.gateProfiles 一致；light / strict 是 2.5.0 之前的自由文本取值，作为历史别名被接受并按 gateProfileAliases 读时映射为 fast / full，新单据禁止使用。"
     },
     "taskStatus": {
       "type": "string",

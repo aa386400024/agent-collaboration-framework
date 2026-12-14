@@ -153,7 +153,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `gates` | object[] | 否 | 检查项，元素含 `gates[].command` / `gates[].check` / `gates[].threshold` |
-| `gateProfile` | string | 否 | 门禁档名，取值受控：`fast` / `standard` / `full`（口径见 `contract-enums.gateProfiles`）；缺省由适配层按 `riskClass` 与改动路径推导；显式指定不得低于 `gateProfileFloor[riskClass]`（INV-32） |
+| `gateProfile` | string | 否 | 门禁档名，取值受控：`fast` / `standard` / `full`（口径见 `contract-enums.gateProfiles`）；缺省由适配层按 `riskClass` 与改动路径推导；显式指定不得低于 `gateProfileFloor[riskClass]`（INV-32）。历史别名 `light` / `strict` 按 `contract-enums.gateProfileAliases` 读时映射为 `fast` / `full`（2.6.1 起的迁移窗口，新单禁用） |
 | `evidenceFormat` | string | 否 | 证据格式约定（如"命令 + 退出码 + 计数"） |
 
 > `gates[].command` 的**具体取值**属于适配层；通用层只规定"每条门禁必须有命令、检查项、阈值三个要素"。
@@ -169,6 +169,8 @@
 风险等级决定**门禁档**，不改变五类核对的完整性：R0 可以只跑编码 / 链接 / 任务单契约与轻量 lint，R1 加相关单测与 typecheck，R2 保留全量闸门与人工复核。适配层必须在 CI 中按 `riskClass` 与改动路径选择档位，不能把“低风险”解释成“免检”。
 
 档名是**受控词表**（`fast` / `standard` / `full`），下限由 `contract-enums.gateProfileFloor` 给出（R0→fast、R1→standard、R2→full），由 INV-32 判定；框架自身的分档表与词表由 V20 守着。词表在 1.4.0 之前是自由文本——档名不受控时，「不得低于风险档」这句话只能靠自我声明，无法被机器执行。适配层若需要自有档名，请在清单里做映射，不要写进任务单。
+
+1.4.0 收紧词表时漏了一件事：已经按自由文本写下历史单据的接入方，在升级那一刻全部变成违约。真实仓里 30 张任务单因为 `light` / `strict` 被判死，而它们当初是合规的——这不是执行者不守规矩，是规则变更没留迁移窗口。1.4.1 因此补上**读时别名**：`light`→`fast`、`strict`→`full`，schema 接受、判定按映射后的档位比较、接入层对使用别名的单据计数告警。三点边界要说清：别名只迁**词表**不迁**下限**（R2 写 `light` 映射成 `fast` 照样低于 `full` 下限，仍被拦）；别名只在**读**时生效，新单据写别名会被告警并计入迁移债；别名的真相源在 `contract-enums.gateProfileAliases`，schema 里的 `$defs.gateProfile.enum` 只是镜像。
 
 ### 3.9 调度组
 
