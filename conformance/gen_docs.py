@@ -199,10 +199,19 @@ def render_conformance() -> str:
     out.append("「钉住它」一列给出的是反例文件：反例必须触发所列错误码，否则 `run.py` 判该反例失效。")
     out.append("换句话说，**这一列就是条款的真实测试覆盖率**，不是示意。")
     out.append("")
+    out.append("**「约束的契约」就是适用范围。** 同一条不变量对不同接入方效力不同：只有当你真的提交某类契约时，")
+    out.append("这条才落到你头上。列里出现多个契约名时（如 `task-sheet、receipt`），要逐个对照自己的落点，")
+    out.append("不能只在其中一个上生效就算过。接入方核对自己的路径时，用清单里 `directories` / `statePlane` 声明的落点对照这一列。")
+    out.append("")
+    out.append("**这张表是框架维护者自己的解读，不是第三方认证。** 机检保证的是三件事：每条条款有实现指针、")
+    out.append("有登记反例、且反例确实被触发过；它**不保证**这些反例真的证明了该条款的全部语义——")
+    out.append("反例由写判定的人自己写，「反例触发了预期错误码」证明不了判定逻辑写对了。")
+    out.append("补这一点的是 `conformance/tests/test_mutation.py`：挖掉一条判定，登记它的反例必须集体失守。")
+    out.append("")
 
     out.append(f"## 1. 不变量（{len(rows)} 条）")
     out.append("")
-    out.append("| 条款 | 内容 | 应用契约 | 执行点 | 钉住它 | 状态 |")
+    out.append("| 条款 | 内容 | 约束的契约 | 执行点 | 钉住它 | 状态 |")
     out.append("| --- | --- | --- | --- | --- | --- |")
     for r in rows:
         impl = "、".join(f"`{p.split('/')[-1]}`" for p in r["emitters"]) or "—"
@@ -244,6 +253,9 @@ def render_conformance() -> str:
         out.append("")
     else:
         out.append("无缺少实现或反例的不变量。")
+        out.append("")
+        out.append("「无缺口」只针对**有没有实现指针、有没有登记反例**这一层。它不代表反例的语义强度足够，")
+        out.append("也不代表这些条款在你那条接入路径上的判定顺序是对的——前者的证据是变异测试，后者要靠真实接入仓的第一轮跑。")
         out.append("")
     if documented:
         out.append("**仅文档级（需补偿措施）**：")

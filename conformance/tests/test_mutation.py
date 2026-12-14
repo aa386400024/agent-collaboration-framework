@@ -109,6 +109,61 @@ class TestMutation(unittest.TestCase):
                 problems = run_fixtures()
         self.assertIn(key, problems, "预期错误码未产生时应当判失败")
 
+    # ---------------------------------------------------------------- 静态检查的变异覆盖
+    #
+    # 上面三条变异只覆盖「不变量求值 / schema 校验 / 中性扫描」。V1 至 V21 里真正跑在
+    # 仓库自身上的那 18 条静态检查，此前**没有任何变异覆盖**：把 check_doc_numbers 改成
+    # 立刻 return，反例集不会变红，单测也不会——闸门从此「永远通过」而无人察觉。
+    #
+    # 这里换了一个便宜的判据：不构造坏仓库，而是看**这条检查到底产出了多少检查项**。
+    # 一个被挖空的检查产出 0 项，而基线必须 > 0——差值就是它存在的证据。
+    # 它拦不住「条件写反成恒真」，但拦住「整条判定被删空」这个最常见的失效方式，
+    # 且成本是一次进程内遍历（毫秒级），可以每次 CI 都跑。
+
+    def test_every_static_check_produces_checks(self) -> None:
+        """每条静态检查必须真的做出判定：产出 0 项等于没写。"""
+        counts = static_check_counts()
+        empty = [label for label, n in counts.items() if n == 0]
+        self.assertEqual(empty, [], f"这些静态检查一项都没判定，等于没写：{empty}")
+
+    def test_neutering_a_static_check_is_detectable(self) -> None:
+        """把任意一条静态检查换成空实现，它的产出必须归零——否则「挖空」这件事不可见。"""
+        baseline = static_check_counts()
+        for label, _fn in checks.STATIC_CHECKS:
+            self.assertGreater(baseline[label], 0, f"{label} 基线为 0，无法作为变异对照")
+            # 只把这一条放进表里跑：18 条全跑一遍要几十秒，逐条单跑只要毫秒——
+            # 「挖空后归零」是这个测试唯一要断言的事实，不需要每次都把整仓重扫一遍。
+            with mock.patch.object(checks, "STATIC_CHECKS", [(label, lambda reg, rep: None)]):
+                after = static_check_counts()
+            self.assertEqual(after[label], 0, f"{label} 被换成空实现后仍在产出检查项")
+
+    def test_static_check_codes_are_registered(self) -> None:
+        """静态检查产出的错误码必须是注册表里有的护栏编号：凭空造一个 V99 会让 V17 失效。"""
+        registry = load_json(checks.ROOT / "conformance/guard-registry.json")
+        known = {item["id"] for item in registry.get("guards", [])}
+        emitted: set[str] = set()
+        rep = checks.Report()
+        live = checks.Registry.load()
+        for _label, fn in checks.STATIC_CHECKS:
+            fn(live, rep)
+        emitted = set(rep.code_counts)
+        self.assertTrue(emitted, "静态检查没有产出任何错误码")
+        self.assertEqual(sorted(emitted - known), [], "这些错误码不在护栏注册表里")
+
+
+def static_check_counts() -> dict[str, int]:
+    """在进程内跑一遍 STATIC_CHECKS，返回每条检查产出的检查项数。"""
+    live = checks.Registry.load()
+    counts: dict[str, int] = {}
+    for label, fn in checks.STATIC_CHECKS:
+        rep = checks.Report()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fn(live, rep)
+        counts[label] = rep.checks
+    return counts
+
+
 
 if __name__ == "__main__":
     unittest.main()

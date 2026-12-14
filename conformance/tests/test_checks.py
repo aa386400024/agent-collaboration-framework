@@ -553,6 +553,34 @@ class TestGuardSelfChecks(RegistryCase):
         self.assertEqual(report.warnings, [], f"示例清单跑出 warn：{report.warnings[:3]}")
         self.assertGreaterEqual(report.checks, 7, "示例清单的检查项少于七段（有段被静默跳过）")
 
+    def test_provenance_subject_pins_the_content(self) -> None:
+        """报告必须证明「这些内容」，而不只是「这个提交」。
+
+        commit 只说明报告是在哪个提交上生成的；工作区被改过、产物漂移时，同一提交能出两份结论。
+        subject 摘要是这个洞的补丁，所以它必须：① 一定出现；② 同一输入两次一致；③ 内容一改就变。
+        """
+        import tempfile as _tempfile
+
+        manifest = _tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        manifest.write(Path(ROOT / "examples/example-adapter-manifest.json").read_text(encoding="utf-8"))
+        manifest.close()
+        path = Path(manifest.name)
+        try:
+            first = run_adapter.subject_digests(ROOT, path)
+            second = run_adapter.subject_digests(ROOT, path)
+            self.assertEqual(first, second, "同一输入两次摘要不一致：报告不可复现")
+            names = [item["name"] for item in first]
+            self.assertIn("state:journal", names, "事件日志没进摘要面：判定依据中最关键的一项漏了")
+            self.assertTrue(any(name.startswith("task-sheet:") for name in names), "任务单没进摘要面")
+
+            path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            third = run_adapter.subject_digests(ROOT, path)
+            before = next(i["sha256"] for i in first if i["name"].startswith("manifest:"))
+            after = next(i["sha256"] for i in third if i["name"].startswith("manifest:"))
+            self.assertNotEqual(before, after, "内容改了摘要没变：摘要没有真的算在内容上")
+        finally:
+            path.unlink(missing_ok=True)
+
     def test_report_json_has_contract_shape(self) -> None:
         """--report-json 是 CI 与接入方共用的机器面，字段缺一个就等于没有。"""
         from conformance import run as run_cli

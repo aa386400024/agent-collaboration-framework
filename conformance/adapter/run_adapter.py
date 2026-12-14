@@ -794,6 +794,47 @@ def _repo_from_remote(url: str | None) -> str | None:
     return f"{parts[-2]}/{parts[-1]}"
 
 
+def subject_digests(root: Path, manifest_path: Path) -> list[dict[str, str]]:
+    """被检对象的摘要（SLSA 的 subject）：报告说的是「这些内容」，而不只是「这个提交」。
+
+    为什么需要它：`provenance.commit` 只证明「报告是在某个提交上生成的」，
+    不证明「报告描述的就是那个提交的内容」。工作区被改过、stash 没清、构建产物漂移，
+    报告依然合法——台账上看不出区别。摘要把这句话从「我说是这个提交」升级成「我证明是这个内容」。
+
+    摘要面只覆盖**判定所依据的事实**（清单 / 事件日志 / 状态索引 / 任务单），
+    不覆盖全部源码：门禁读什么，就证明什么。
+    """
+    import hashlib
+
+    out: list[dict[str, str]] = []
+
+    def add(name: str, path: Path) -> None:
+        try:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            return
+        out.append({"name": name, "sha256": digest})
+
+    add(f"manifest:{manifest_path.name}", manifest_path)
+    try:
+        manifest = load_json(manifest_path)
+    except (OSError, ValueError):
+        return out
+    state_plane = manifest.get("statePlane") or {}
+    directories = manifest.get("directories") or {}
+    for key, name in (("journal", "state:journal"), ("index", "state:index")):
+        rel = state_plane.get(key) or directories.get(f"state{key.capitalize()}")
+        if rel:
+            add(name, root / str(rel))
+    sheet_dir = root / str(directories.get("taskSheets") or ".")
+    pattern = str(directories.get("taskSheetGlob") or "task-sheet*.md")
+    # 按文件名排序后逐个摘要：结果与文件系统枚举顺序无关，同一输入永远得到同一份 subject
+    for path in sorted(sheet_dir.glob(pattern)):
+        if path.is_file():
+            add(f"task-sheet:{path.name}", path)
+    return out
+
+
 def provenance(root: Path, repo: str | None = None, commit: str | None = None) -> dict[str, str]:
     """报告出生证明：谁、在哪个提交、按哪个框架版本判的。
 
@@ -845,7 +886,10 @@ def main(argv: list[str] | None = None) -> int:
             "manifest": str(manifest_path),
             "root": str(root),
             "level": args.level,
-            "provenance": provenance(root, args.repo, args.commit),
+            "provenance": {
+                **provenance(root, args.repo, args.commit),
+                "subject": subject_digests(root, manifest_path),
+            },
             "checks": report.checks,
             "blocking": len(blocking),
             "advisory": len(advisory),

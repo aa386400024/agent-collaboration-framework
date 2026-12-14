@@ -22,6 +22,8 @@
 | `rejected` | 终态 | 验收打回，附原因 | 验收不通过 |
 | `auth-required` | 冻结预留 | 需要认证 / 授权（v2 冻结） | 当前形态禁止进入；需要授权一律走 `input-required` |
 
+> **跨标准歧义警告**：A2A 协议里同名态 `auth-required` 是**活态**——它是需要客户端动作的中断态，合法后继是 `auth-required → working`（客户端拿到授权后恢复）。本仓恰好相反：冻结、禁止进入、出边为空。两边都叫这个名字，语义相反。**做 A2A 桥接时必须把 `auth-required` 映射为本仓的 `input-required`**，不能按同名直通——否则对方的"等客户端授权"会在本仓被当成"非法迁移"，而本仓的"缺授权"到对方那边又会被当成"可恢复态"继续推进。
+>
 > `auth-required` 为**冻结预留枚举值**：v2 起禁止进入（`contract-enums.frozenStatuses` 收录，`transitions['auth-required']` 为空数组）。保留是为了将来接入需要认证的外部代理时不必改契约；在此之前，任何"缺授权"都必须进入 `input-required` 并按 `schemas/escalation.schema.json` 提交升级消息。
 
 ---

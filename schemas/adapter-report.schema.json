@@ -1,15 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:agent-collaboration-framework:schema:adapter-report:1.0.0",
+  "$id": "urn:agent-collaboration-framework:schema:adapter-report:1.1.0",
   "title": "适配层合规报告（回传契约）",
   "description": "接入仓在 CI 内执行 run_adapter 产出的机读报告。框架侧只认这份形状：它是跨项目合规看板的唯一输入，也是「这次到底跑没跑、跑在哪个提交上」的唯一凭证。报告可自报，因此本契约能证明的是「某提交上确实有一个形状合法的通过结论」，不能证明该结论未被伪造——所以报告必须由 CI 在仓库内生成并随流水线归档，人工核验项（manualChecks）单列不并入自动结论。",
   "type": "object",
-  "required": ["tool", "reportVersion", "generatedAt", "level", "provenance", "checks", "blocking", "advisory", "result"],
+  "required": [
+    "tool",
+    "reportVersion",
+    "generatedAt",
+    "level",
+    "provenance",
+    "checks",
+    "blocking",
+    "advisory",
+    "result"
+  ],
   "additionalProperties": true,
   "properties": {
     "tool": {
       "type": "string",
-      "enum": ["acf-adapter-conformance"],
+      "enum": [
+        "acf-adapter-conformance"
+      ],
       "description": "产出方工具标识；换工具即换契约，不得沿用本形状冒充。"
     },
     "reportVersion": {
@@ -32,13 +44,20 @@
     },
     "level": {
       "type": "string",
-      "enum": ["must", "all"],
+      "enum": [
+        "must",
+        "all"
+      ],
       "description": "判级：must 只让 must 级错误阻断；all 全部阻断。台账要求接入仓用 must，与合并门禁口径一致。"
     },
     "provenance": {
       "type": "object",
       "description": "出生证明：报告属于哪个仓、哪个提交、按哪个框架版本判定。缺这一块的报告无法进台账——否则不同仓、不同版本、不同时间的结论会被混成一句话。",
-      "required": ["repo", "commit", "frameworkVersion"],
+      "required": [
+        "repo",
+        "commit",
+        "frameworkVersion"
+      ],
       "additionalProperties": true,
       "properties": {
         "repo": {
@@ -60,6 +79,30 @@
           "type": "string",
           "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
           "description": "清单声明的适配层契约版本（可选）。"
+        },
+        "subject": {
+          "type": "array",
+          "description": "被检对象的摘要（对齐 SLSA 的 subject 概念）。commit 只证明「报告是在某个提交上生成的」，subject 才证明「报告描述的就是这些内容」：工作区被改过、stash 未清、产物漂移时，同一提交可以有两份结论。只覆盖判定所依据的事实（清单 / 事件日志 / 状态索引 / 任务单），不覆盖全部源码。2.7.2 起可选：历史报告没有这一项仍然合法，新报告一律带。",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "事实面名称，如 manifest:xxx.json / state:journal / task-sheet:a.md"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "该事实面内容的 sha256（小写十六进制）"
+              }
+            }
+          }
         }
       }
     },
@@ -85,7 +128,10 @@
     },
     "result": {
       "type": "string",
-      "enum": ["PASS", "FAIL"],
+      "enum": [
+        "PASS",
+        "FAIL"
+      ],
       "description": "结论。台账只把 PASS 且未过期的仓算绿。"
     },
     "exitCode": {
@@ -97,11 +143,18 @@
       "description": "阻断项明细（code + message）。",
       "items": {
         "type": "object",
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "additionalProperties": true,
         "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" }
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       }
     },
@@ -110,11 +163,18 @@
       "description": "建议项明细。",
       "items": {
         "type": "object",
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "additionalProperties": true,
         "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" }
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       }
     },
@@ -123,11 +183,18 @@
       "description": "warn 明细。",
       "items": {
         "type": "object",
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "additionalProperties": true,
         "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" }
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       }
     },
@@ -136,11 +203,18 @@
       "description": "需人工核验项（M1–M4）。台账只计数、只展示，绝不把它们算成自动通过。",
       "items": {
         "type": "object",
-        "required": ["id", "question"],
+        "required": [
+          "id",
+          "question"
+        ],
         "additionalProperties": true,
         "properties": {
-          "id": { "type": "string" },
-          "question": { "type": "string" }
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
         }
       }
     },

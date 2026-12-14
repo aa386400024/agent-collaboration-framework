@@ -26,7 +26,7 @@
 | 状态机 | 十态枚举（含冻结的 `auth-required`）与 `transitions` 迁移表 |
 | 立项快照 | 任务单上的 `status` 语义：立项时的状态，**不是**运行态真相 |
 | 终态 | `completed` / `failed` / `canceled` / `rejected`，不可变、不重启 |
-| 冻结态 | `auth-required`：枚举保留但禁止进入，出边为空 |
+| 冻结态 | `auth-required`：枚举保留但禁止进入，出边为空。**与 A2A 同名态语义相反**（A2A 侧是活态、可进入、后继 `working`）；桥接时必须映射为本仓的 `input-required`，不得按同名直通 |
 | 迁移 | 一条 `state-event` 引起的状态变化；必须命中 `transitions`（INV-05） |
 | 裸中断 | 处于 `input-required` 却没有 `waitingOn` 或 `triggerReason`（INV-07） |
 | 升级（escalation） | 需要人或上游决策时的中断，必须给**至少两个**可选方案 |

@@ -24,7 +24,7 @@
 | 意见交接件 | `schemas/review-handover.schema.json` | 1.2.0 | Markdown frontmatter / JSON | 协商轮参与方 |
 | 协议视图 | `schemas/protocol-view.schema.json` | 1.0.0 | JSON | 外部协议适配 |
 | 适配层清单 | `schemas/adapter-manifest.schema.json` | 1.1.0 | JSON | 接入项目、框架升级评估 |
-| 适配层报告 | `schemas/adapter-report.schema.json` | 1.0.0 | JSON | 框架侧台账（`compliance/`）、接入方 CI |
+| 适配层报告 | `schemas/adapter-report.schema.json` | 1.1.0 | JSON | 框架侧台账（`compliance/`）、接入方 CI |
 | 策略包 | `schemas/policy-pack.schema.json` | 1.0.0 | JSON | 适配层（项目级断言） |
 | 模型身份 | `schemas/model-identity.schema.json` | 1.0.0 | JSON | reviewer、审计、台账 |
 
