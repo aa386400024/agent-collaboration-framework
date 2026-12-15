@@ -14,6 +14,24 @@
 
 ---
 
+## [2.11.1] - 2026-12-15
+
+修一个会让接入方**照文档做却撞墙**的文档缺口。
+
+### 修：适配层文档漏了 `conformance.ci`，而 A8 判它是 must 阻断
+
+A8（门禁挂载取证）的判据是「清单声明 `conformance.ci.workflowPath` → 文件存在 → 文件里真的调用了校验命令 → 没有吞失败的写法」，四步任一不成立即 must 级 error。但 `adapters/README.md` §3.8 的字段表与 §4 的声明骨架里**只有 `command` / `ciHook` / `unknownEnumPolicy`**，没有 `ci` 这一块——而 `docs/adapter-conformance.md` §2.4 与 schema 的 `conformance.ci` 说明里都写着它。
+
+后果是实打实的：一个真实接入仓完全照着 `adapters/README.md` 的字段表写清单，跑 must 档必然被判 A8 error，却找不到自己漏了什么。
+
+- §3.8 字段表补 `conformance.ci.workflowPath` 与 `conformance.ci.command`，并写明「`conformance.ci` 不是可选项」及 `ci.command` 该填**自己 workflow 里真正写的那个命令**（默认关键字填了却没出现，只会被判成「未调用」）。
+- §4 声明骨架同步补上 `ci` 子块。
+- 顺带订正 §1.1 的「六个阶段」——它后面列的是七个。
+
+契约面零变更：18 份 schema 与 templates 逐字节不动，既有接入方无需改任何数据。
+
+---
+
 ## [2.11.0] - 2026-12-15
 
 把「接入」这一侧也做成机器可读的。此前本仓有完整的规范、契约与闸门，但**别的项目要接进来，只能读文档自己拼**：没有一份可以交给对方 Agent 照着执行的稿子，也没有办法证明这份稿子没过期。

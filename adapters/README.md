@@ -24,7 +24,7 @@
 python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --root <接入仓>
 ```
 
-六个阶段（清单形状 → 版本区间 → 事件日志与 verdict → 索引 → 任务单范围语义 → 回执必备组 → 策略断言）与历史债务口径见 `docs/adapter-conformance.md`，策略包写法见 `docs/policy-packs.md`，样例见 `examples/example-adapter-manifest.json`。
+七个阶段（清单形状 → 版本区间 → 事件日志与 verdict → 索引 → 任务单范围语义 → 回执必备组 → 策略断言）与历史债务口径见 `docs/adapter-conformance.md`，策略包写法见 `docs/policy-packs.md`，样例见 `examples/example-adapter-manifest.json`。
 
 只写散文声明不算完成：散文无法被 CI 拦住，也无法在换人接手时自证。**新增接入方必须提供机读清单；存量接入方可按 `legacyTolerance` 声明历史债务基准，基准之后一律按 error 计。**
 
@@ -120,8 +120,12 @@ python -m conformance.adapter.run_adapter --manifest adapter-manifest.json --roo
 | `conformance.command` | string | 本项目跑契约闸门的完整命令（如 `python conformance/run.py`） |
 | `conformance.ciHook` | string | CI 中触发的分支与路径过滤 |
 | `conformance.unknownEnumPolicy` | enum | `tolerant` / `strict`；遇到未知枚举值的处理策略 |
+| `conformance.ci.workflowPath` | string | 承载门禁的 CI workflow 文件路径（相对接入仓根）；**A8 的判据入口** |
+| `conformance.ci.command` | string | 该 workflow 里必须出现的校验命令关键字，默认 `run_adapter` |
 
 **要求**：`unknownEnumPolicy` 默认 `tolerant`——读到未知状态 / 副作用 / 类别时按"未识别"处理并告警，不猜测、不静默丢弃、不当作已知值参与判定。v2.0.0 起 `finalStatus` 增加 `canceled`、任务单 `status` 语义改为立项快照，属准破坏性变更；接旧契约的适配层若不显式声明策略，按 `tolerant` 解析。
+
+**`conformance.ci` 不是可选项。** A8（must 级）按「清单声明 workflow 路径 → 文件存在 → 文件里真的调用了校验命令 → 没有吞失败的写法」四步取证，任一不成立即阻断合并——不声明 `conformance.ci` 的清单会在 A8 判负。声明 `ci.command` 时填**你在 workflow 里真正写的那个命令**（可以是自己的封装脚本名），而不是框架的默认关键字：判据要能证明「真的挂了」，写了默认关键字却没在 workflow 里出现，只会被判成"未调用"。
 
 ---
 
@@ -150,6 +154,9 @@ conformance:
   command: <契约闸门命令>
   ciHook: <CI 触发条件>
   unknownEnumPolicy: <tolerant / strict>
+  ci:
+    workflowPath: <承载门禁的 workflow 文件路径>
+    command: <该 workflow 里必须出现的校验命令关键字，默认 run_adapter>
 
 tools:
   - category: <工具类别>

@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.11.0**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.11.1**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。

@@ -1,4 +1,4 @@
-# ACF 规范合订本（framework 2.11.0）
+# ACF 规范合订本（framework 2.11.1）
 
 > 由 `conformance/gen_docs.py` 从 `docs/` 与治理件生成，勿手改。
 > 收录口径：每篇给出「标题 / 摘要 / 章节骨架 / 可判定条款」。
