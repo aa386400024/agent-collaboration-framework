@@ -1,0 +1,64 @@
+{
+  "tool": "acf-adapter-conformance",
+  "reportVersion": "1.2.0",
+  "generatedAt": "2026-12-15T09:26:18+00:00",
+  "manifest": "D:\\work\\Project\\backend\\mofang-nestjs-af070\\docs\\team\\agent-orchestration\\adapter-manifest.json",
+  "root": "D:\\work\\Project\\backend\\mofang-nestjs-af070",
+  "level": "must",
+  "provenance": {
+    "repo": "aa386400024/mofang-nestjs",
+    "commit": "719688eb4351733a81cef07104536e55e7f2dee7",
+    "frameworkVersion": "2.11.1",
+    "subject": [
+      {
+        "name": "manifest:adapter-manifest.json",
+        "sha256": "be0483967448bd95786efb802a4bc517c322c866edc6eb4696663c797a31a1a1"
+      },
+      {
+        "name": "state:journal",
+        "sha256": "1ad10f2aa058875befd31792f66113a6d999172581fc4b7bc3f593c108284198"
+      },
+      {
+        "name": "state:index",
+        "sha256": "2a130f1f5110f7df87382d2928316e549292aeb472a900fd9f9140295f8d8431"
+      }
+    ]
+  },
+  "checks": 16,
+  "blocking": 0,
+  "advisory": 0,
+  "warnings": 1,
+  "result": "PASS",
+  "exitCode": 0,
+  "blocking_detail": [],
+  "advisory_detail": [],
+  "warnings_detail": [
+    {
+      "code": "A5",
+      "message": "18 张任务单使用了历史档位别名（docs/worklog/records/framework-evolution/AF-963/task-sheet.md: light→fast，docs/worklog/records/orchestration-framework-governance/AF-969/task-sheet.md: light→fast，docs/worklog/records/orchestration-worklog/AF-941/task-sheet.md: light→fast 等 18 张）：已按 gateProfileAliases 读时映射并计入，不计阻断；新单请直接用 fast / standard / full"
+    }
+  ],
+  "manualChecks": [
+    {
+      "id": "M1",
+      "question": "远端分支保护是否真的开启，且覆盖到本次改动的目标分支？",
+      "why": "A8 只能读到 workflow 文本；保护规则是否覆盖该分支、是否被临时关闭，只有平台侧能看到。"
+    },
+    {
+      "id": "M2",
+      "question": "门禁失败时是否真的阻止合并，而不是只发一条通知？",
+      "why": "required check 与「跑完挂着」在文本上几乎一样，只有一次真实失败能证明。"
+    },
+    {
+      "id": "M3",
+      "question": "策略包里的阈值（风险下限、范围完整性、字段存在性）是否仍与业务口径一致？",
+      "why": "策略包是接入方自己写的断言，机器只能执行它，不能判断它是不是还该这么写。"
+    },
+    {
+      "id": "M4",
+      "question": "legacyTolerance 是否仍只覆盖历史数据，没有被用来盖住新问题？",
+      "why": "容忍区间是时间切片，机器只能比对时间，不能判断「这条历史债该不该已经还完」。"
+    }
+  ],
+  "note": "全自动通过不等于完全合规：manualChecks 必须由人（或平台侧）逐条确认。"
+}

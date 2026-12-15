@@ -1,13 +1,13 @@
 {
-  "asOf": "2026-12-14T07:37:03+00:00",
+  "asOf": "2026-12-15T09:27:46+00:00",
   "fileKind": "compliance-ledger",
   "generatedBy": "conformance/collect_reports.py",
   "maxAgeHours": 168,
   "rejected": [],
   "reports": {
-    "accepted": 9,
+    "accepted": 11,
     "rejected": 0,
-    "superseded": 8
+    "superseded": 9
   },
   "repos": [
     {
@@ -18,9 +18,9 @@
         "ageHours": 0.0,
         "blocking": 0,
         "checks": 14,
-        "commit": "b181ebb7f7527652263b0c7d64c67e74fec9d6cd",
-        "frameworkVersion": "2.8.1",
-        "generatedAt": "2026-12-14T07:37:03+00:00",
+        "commit": "15d3921c990ecdc7e20c201e9ae4b41d0d347541",
+        "frameworkVersion": "2.11.1",
+        "generatedAt": "2026-12-15T09:27:46+00:00",
         "level": "must",
         "manualChecks": 4,
         "result": "PASS",
@@ -28,14 +28,36 @@
       },
       "registered": true,
       "repo": "aa386400024/agent-collaboration-framework",
-      "reports": 9,
+      "reports": 10,
       "role": "框架自身（种子接入）",
+      "status": "green"
+    },
+    {
+      "cadenceHours": 168,
+      "issues": [],
+      "lastReport": {
+        "advisory": 0,
+        "ageHours": 0.0,
+        "blocking": 0,
+        "checks": 16,
+        "commit": "719688eb4351733a81cef07104536e55e7f2dee7",
+        "frameworkVersion": "2.11.1",
+        "generatedAt": "2026-12-15T09:26:18+00:00",
+        "level": "must",
+        "manualChecks": 4,
+        "result": "PASS",
+        "warnings": 1
+      },
+      "registered": true,
+      "repo": "aa386400024/mofang-nestjs",
+      "reports": 1,
+      "role": "接入方（NestJS 后端 · 心塑 / XinSu 服务端）",
       "status": "green"
     }
   ],
   "schemaVersion": "1.0.0",
   "totals": {
-    "green": 1,
+    "green": 2,
     "invalid": 0,
     "missing": 0,
     "red": 0,

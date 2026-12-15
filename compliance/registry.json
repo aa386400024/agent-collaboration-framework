@@ -14,6 +14,13 @@
       "note": "先把自己按接入方标准跑一遍：如果连框架自己都拿不到「绿」，那这套账就只是给别人看的。",
       "cadenceHours": 168,
       "level": "must"
+    },
+    {
+      "repo": "aa386400024/mofang-nestjs",
+      "role": "接入方（NestJS 后端 · 心塑 / XinSu 服务端）",
+      "note": "首个真实接入方：适配层清单已升 adapter-manifest 1.2.0（conformance.ci / roleBindings / policyAnchors 三类声明齐），CI 的适配层合规 job 是常驻硬阻断（无条件跳过、无吞失败写法），固化契约包 2.11.1 逐文件 SHA-256 校验。回传通道当前是人工搬运本地跑出的 must 档报告——接入仓 CI 自动回传需要跨仓写权限（PAT），属另立单范围。",
+      "cadenceHours": 168,
+      "level": "must"
     }
   ]
 }
