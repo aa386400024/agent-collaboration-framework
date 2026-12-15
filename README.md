@@ -134,7 +134,7 @@ agent-collaboration-framework/
 ├── llms.txt                   # 一页索引：读什么、按什么顺序、哪些话是命令（生成物）
 ├── llms-full.txt              # 规范合订本：各篇章节骨架 + 可判定条款（生成物）
 ├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
-├── docs/                      # 规范正文（20 篇 + RFC）
+├── docs/                      # 规范正文（21 篇 + RFC）
 │   ├── roles.md               # 角色模型、隔离规则与能力声明
 │   ├── task-contract.md       # 任务单字段组、工件模型、单载体原则
 │   ├── state-machine.md       # 状态枚举、迁移表、事件溯源与投影
@@ -151,6 +151,7 @@ agent-collaboration-framework/
 │   ├── agent-onboarding.md    # 接入手册：可执行的步骤、占位符、命令与验收口径
 │   ├── agent-onboarding.json  # 接入手册的机读副本（V22 与手册逐项比对）
 │   ├── adapter-conformance.md # 适配层合规怎么跑、A 码语义、历史债务口径
+│   ├── adapter-conformance-single-source.md # 判据单一化：判据归框架、运行时归接入仓
 │   ├── compliance-ledger.md   # 回传契约、台账口径、状态判定
 │   ├── policy-packs.md        # 策略包：可执行的项目级断言与豁免登记
 │   ├── model-identity.md      # 模型身份与产物溯源

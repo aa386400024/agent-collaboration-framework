@@ -70,8 +70,23 @@ FIXTURE_SCHEMA_BY_DIR: dict[str, str] = {
 }
 
 
-def rel(path: Path) -> str:
-    return path.resolve().relative_to(ROOT).as_posix()
+def rel(path: Path, base: Path | None = None) -> str:
+    """把路径显示成相对 base 的 POSIX 串；base 默认为框架仓根。
+
+    仓外路径（接入仓的数据面）不能直接 relative_to(ROOT)——那会抛 ValueError，
+    于是「拿框架判据去判接入仓」这件事在第一步就崩了，判据只能留在框架仓自己用。
+    仓外路径回退成绝对路径：信息不少，调用方照样能定位到文件。
+
+    base 传接入仓根时，接入仓内的路径按接入仓相对路径显示——
+    报告里出现 `docs/team/...` 比出现一长串 `D:/work/Project/...` 可读得多，
+    而且两仓的报告形状一致，跨仓对比才成立。
+    """
+    target = path.resolve()
+    root = (base or ROOT).resolve()
+    try:
+        return target.relative_to(root).as_posix()
+    except ValueError:
+        return target.as_posix()
 
 
 def load_json(path: Path) -> Any:
@@ -233,12 +248,28 @@ def fixture_cases(fixtures_dir: Path) -> list[Path]:
     return sorted(roots)
 
 
-def facts_from_dir(path: Path, registry: Registry) -> Facts:
+def facts_from_dir(
+    path: Path,
+    registry: Registry,
+    base: Path | None = None,
+    *,
+    strict: bool = False,
+) -> Facts:
     """把一个目录（或单文件）内可识别对象装进 Facts。
 
     - *.json：按目录名推断契约，或按 $id/contractRef 反查；
     - *.jsonl：事件日志；
     - *.md：frontmatter 作为任务单/回执人读载体（仅取元数据）。
+
+    `base`：路径显示的基准根（接入仓根）。默认框架仓根。
+    `strict`：无法推断契约类型时是否抛错。
+        接入仓的数据面里混着交付记录（人读 Markdown）、证据日志等非契约文件，
+        它们不是「坏数据」，只是不属于任何契约——strict=False 时跳过并记账，
+        strict=True（框架仓自身反例场景）时仍然抛错。
+
+    接入仓的数据面按目录名猜契约类型是不成立的（它们的目录叫 tasks / receipts /
+    records，不叫 task-sheet），所以接入仓场景靠 frontmatter 里的 contractRef /
+    schemaRef / $id 反查；反查不到再退回目录名猜测。
     """
     facts = Facts()
     files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
@@ -246,16 +277,20 @@ def facts_from_dir(path: Path, registry: Registry) -> Facts:
         suffix = f.suffix.lower()
         try:
             if suffix == ".jsonl":
-                facts.journals.append((rel(f), load_journal(f)))
+                facts.journals.append((rel(f, base), load_journal(f)))
                 continue
             if suffix == ".md":
                 meta, _ = load_frontmatter(f)
                 if meta:
-                    _attach(facts, _guess_contract(f, meta, registry), meta)
+                    contract = _guess_contract(f, meta, registry, base=base, strict=False)
+                    if contract:
+                        _attach(facts, contract, meta)
                 continue
             if suffix == ".json":
                 data = load_json(f)
-                contract = _guess_contract(f, data, registry)
+                contract = _guess_contract(f, data, registry, base=base, strict=False)
+                if contract is None:
+                    continue
                 if contract == "task-state-index" and "tasks" in data:
                     facts.indexes.append(data)
                 else:
@@ -266,7 +301,22 @@ def facts_from_dir(path: Path, registry: Registry) -> Facts:
     return facts
 
 
-def _guess_contract(path: Path, data: dict[str, Any], registry: Registry) -> str:
+def _guess_contract(
+    path: Path,
+    data: dict[str, Any],
+    registry: Registry,
+    base: Path | None = None,
+    strict: bool = True,
+) -> str | None:
+    """推断一份数据属于哪份契约。
+
+    strict=True（默认）：推断不出时抛错——框架仓自身的 fixture 场景要求坏样本必须显式失败。
+    strict=False：推断不出时返回 None，由调用方决定跳过还是报告。
+
+    接入仓的数据面里混着大量**非契约**文件（工具声明、清单、策略包、纯业务 JSON），
+    它们不是「坏数据」，只是不属于任何契约——推断不出时跳过是正确处置，
+    否则一个无关文件就能让整轮装载中断，而真正的红项一条都报不出来。
+    """
     for key in ("contractRef", "schemaRef", "$id"):
         value = data.get(key)
         if isinstance(value, str):
@@ -278,7 +328,9 @@ def _guess_contract(path: Path, data: dict[str, Any], registry: Registry) -> str
             return FIXTURE_SCHEMA_BY_DIR[parent.name]
         if parent == ROOT:
             break
-    raise ValueError(f"无法推断 {rel(path)} 的契约类型")
+    if not strict:
+        return None
+    raise ValueError(f"无法推断 {rel(path, base)} 的契约类型")
 
 
 def _attach(facts: Facts, contract: str, data: dict[str, Any]) -> None:

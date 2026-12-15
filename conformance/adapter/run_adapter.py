@@ -36,7 +36,8 @@ FRAMEWORK_ROOT = Path(__file__).resolve().parents[2]
 if str(FRAMEWORK_ROOT) not in sys.path:  # 作为脚本直跑时补路径
     sys.path.insert(0, str(FRAMEWORK_ROOT))
 
-from conformance.acf_core import Registry, load_frontmatter, load_journal, load_json  # noqa: E402
+from conformance.acf_core import Facts, Registry, facts_from_dir, load_frontmatter, load_journal, load_json  # noqa: E402
+from conformance import checks  # noqa: E402
 
 RISK_RANK = {"R0": 0, "R1": 1, "R2": 2}
 
@@ -846,6 +847,190 @@ ul{{margin:0;padding-left:1.1rem}} small{{color:#666}}
     path.write_text(html, encoding="utf-8", newline="\n")
 
 
+def check_general_invariants(
+    registry: Registry,
+    root: Path,
+    manifest: dict[str, Any],
+    report: AdapterReport,
+) -> int:
+    """通用不变量：对接入仓数据面跑框架的全量 INV-01…32。
+
+    为什么必须有这一段：接入仓此前普遍自带一套手写判据（自研 `validate` 脚本），
+    与框架的判据**各写各的**。后果是同一批数据在两个闸门下结论相反——
+    仓内按旧契约判绿，框架按当前契约判红，而两边都说自己合规。
+
+    这段的判据**只有一份**，就是 `checks.invariants()`（框架仓内那份）。
+    `checks.invariants` 是通用的：它只吃 `Facts` 结构，不依赖框架仓自己的路径，
+    所以可以直接喂接入仓的数据面。接入仓自研的判据复刻因此可以被删除，
+    而覆盖不会减少——这正是「判据单一来源」的技术前提。
+
+    事实面从清单声明的目录装载：任务单 / 回执 / 状态索引 / 事件日志。
+    装载不到的（例如目录名不叫 task-sheet、frontmatter 无 contractRef）
+    不静默跳过——装载失败本身就是一条要报的结论。
+    """
+    before = len(report.errors)
+    directories = manifest.get("directories") or {}
+    state_plane = manifest.get("statePlane") or {}
+
+    facts = Facts()
+    loaded = 0
+    tolerance = manifest.get("legacyTolerance") or {}
+    sheet_before = parse_dt(tolerance.get("taskSheetBefore"))
+    receipt_before = parse_dt(tolerance.get("receiptBefore"))
+
+    # 任务单：复用 A5 的装载口径（同一套 glob 与解析），否则两阶段看到的事实面不同，
+    # 就会出现「A5 说 111 张、通用不变量说 1852 张」这种自相矛盾的数字——
+    # 而多出来的那些根本不是任务单，是记录包里的其他 Markdown。
+    sheet_dir = str(directories.get("taskSheets") or "")
+    if sheet_dir:
+        pattern = str(directories.get("taskSheetGlob") or "task-sheet*.md")
+        sheets = []
+        for meta, _err in (
+            load_sheet(path) for path in iter_task_sheets(root, sheet_dir, pattern)
+        ):
+            if not meta:
+                continue
+            # 切点之前的历史单据不进事实面：与 A5 的「历史跳过」口径一致。
+            # 在装载处过滤而不是事后按错误码筛，是因为后者每加一条判据就要改一次白名单，
+            # 漏改的那条会让历史债被当成新事实阻断（或反过来）。
+            if sheet_before:
+                created = parse_dt(meta.get("createdAt"))
+                if created and created < sheet_before:
+                    continue
+            sheets.append(meta)
+        facts.sheets.extend(sheets)
+        loaded += 1
+
+    # 回执：复用 A6 的装载口径（按必备组识别回执，而不是按扩展名猜）
+    receipts = load_receipts(root, directories)
+    kept_receipts = []
+    for _path, data in receipts:
+        if receipt_before:
+            stamp = parse_dt(
+                data.get("completedAt")
+                or data.get("createdAt")
+                or data.get("frozenAt")
+                or data.get("generatedAt")
+            )
+            if stamp and stamp < receipt_before:
+                continue
+        kept_receipts.append(data)
+    if receipts:
+        facts.receipts.extend(kept_receipts)
+        loaded += 1
+
+    # 状态索引与事件日志：直接读清单声明的那两个文件
+    index_rel = state_plane.get("index") or directories.get("stateIndex")
+    if index_rel:
+        path = root / str(index_rel)
+        if not path.exists():
+            report.error("A11", f"状态索引路径不存在：{_strip_dot(str(path.relative_to(root)))}")
+        else:
+            try:
+                facts.indexes.append(load_json(path))
+                loaded += 1
+            except (OSError, ValueError) as exc:
+                report.error("A11", f"状态索引装载失败：{exc}")
+    journal_rel = state_plane.get("journal") or directories.get("stateJournal")
+    if journal_rel:
+        path = root / str(journal_rel)
+        if not path.exists():
+            report.error("A11", f"事件日志路径不存在：{_strip_dot(str(path.relative_to(root)))}")
+        else:
+            try:
+                facts.journals.append((_strip_dot(str(path.relative_to(root))), load_journal(path)))
+                loaded += 1
+            except (OSError, ValueError) as exc:
+                report.error("A11", f"事件日志装载失败：{exc}")
+
+    if not loaded:
+        report.error("A11", "清单未声明任何可装载的数据面路径（任务单 / 回执 / 索引 / 事件日志）")
+        print("  FAIL  通用不变量                       (无可装载的数据面)")
+        return 0
+
+    findings = checks.invariants(registry, facts)
+    findings = _apply_tolerance(findings, manifest, facts)
+
+    for code, message in findings:
+        report.error(code, message)
+
+    counts: dict[str, int] = {}
+    for code, _ in findings:
+        counts[code] = counts.get(code, 0) + 1
+    summary = "、".join(f"{k} {v}" for k, v in sorted(counts.items())) or "无"
+    print(
+        f"  {'PASS' if report.section(before) else 'FAIL'}  通用不变量                       "
+        f"（任务单 {len(facts.sheets)} 张、回执 {len(facts.receipts)} 份、索引 {len(facts.indexes)} 份、"
+        f"事件日志 {len(facts.journals)} 条；命中：{summary}）"
+    )
+    return len(findings)
+
+
+def _apply_tolerance(
+    findings: list[tuple[str, str]],
+    manifest: dict[str, Any],
+    facts: Facts,
+) -> list[tuple[str, str]]:
+    """把历史存量从通用不变量的命中里分出去。
+
+    口径与 A5 / A6 一致：清单声明的 `legacyTolerance` 划出切点，
+    切点之前产生的历史事实按历史债记账，不阻断；切点之后的新事实一律按 error。
+
+    任务单与回执的切点已在**装载阶段**处理（不进事实面），这里只剩事件日志：
+    事件是 append-only 的历史流，切点按 `eventSeq` 划（与 A3 同口径），
+    无法在装载时按对象剔除，只能在命中后按事件标识回查。
+
+    为什么必须显式处理：通用不变量是对**存量数据**求值的，
+    而接入仓的历史单据是在框架还没有这些判据的年代写下的。
+    不划切点就直接阻断，等于要求接入方先补齐几千条历史记录的审批与模型身份——
+    那不是「合规」，是「把没做过的终审补写成做过」。2.5.0 收紧 gateProfile 词表时
+    框架就因为同样的问题判死过一批存量单据（那次靠读时别名补了迁移窗口）。
+    """
+    tolerance = manifest.get("legacyTolerance") or {}
+    verdict_before = tolerance.get("verdictBefore")
+    if verdict_before is None:
+        return findings
+
+    kept: list[tuple[str, str]] = []
+    for code, message in findings:
+        if code == "INV-27" and _event_seq_before(message, facts, int(verdict_before)):
+            continue
+        kept.append((code, message))
+    return kept
+
+
+def _event_seq_before(message: str, facts: Facts, before_seq: int) -> bool:
+    """判断一条 INV-27 命中是否落在历史容忍区间内。
+
+    命中消息里带事件标识（形如 `EV-3893`），按标识回查它的 eventSeq。
+    查不到时保守放过：宁可少拦一条，也不把新事实误判成历史债。
+    """
+    for _origin, events in facts.journals:
+        for event in events:
+            event_id = str(event.get("eventId") or "")
+            if event_id and event_id in message:
+                seq = event.get("eventSeq")
+                return isinstance(seq, int) and seq <= before_seq
+    return False
+
+
+def _merge_facts(target: Facts, part: Facts) -> None:
+    """把一份 Facts 并进另一份（字段逐一追加，不覆盖）。"""
+    target.sheets.extend(part.sheets)
+    target.receipts.extend(part.receipts)
+    target.indexes.extend(part.indexes)
+    target.journals.extend(part.journals)
+    target.escalations.extend(part.escalations)
+    target.approvals.extend(part.approvals)
+    target.packages.extend(part.packages)
+    target.audits.extend(part.audits)
+    target.protocol_views.extend(part.protocol_views)
+    target.sessions.extend(part.sessions)
+    target.agent_cards.extend(part.agent_cards)
+    target.handovers.extend(part.handovers)
+    target.model_identities.extend(part.model_identities)
+
+
 def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, level: str = "must") -> AdapterReport:
     registry = Registry.load()
     report = AdapterReport()
@@ -866,6 +1051,7 @@ def evaluate(manifest_path: Path, root: Path, since: datetime | None = None, lev
     index_data = check_index(registry, root, manifest, report)
     sheets = check_sheets(registry, root, manifest, report, index_data)
     check_receipts(root, manifest, report)
+    check_general_invariants(registry, root, manifest, report)
     check_policies(registry, root, manifest, report, sheets)
     check_role_bindings(manifest, report)
     check_policy_anchors(root, manifest, report)
