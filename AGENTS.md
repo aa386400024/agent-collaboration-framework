@@ -1,6 +1,6 @@
 # AGENTS.md — 给接入 Agent 的唯一入口
 
-> 本仓当前 **framework 2.10.0**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
+> 本仓当前 **framework 2.11.0**（enums 2.4.1）。这个数字必须与 `schemas/versions.json` 一致，由 V18 校验。
 >
 > 你（Agent）如果只读一份文件，读这一份。它告诉你：从哪取权威值、按什么顺序读、按什么步骤接、
 > 哪几件事做了就算失败。
@@ -24,7 +24,7 @@
 1. `schemas/versions.json` —— 三轴版本（framework / enums / contracts）与兼容区间
 2. `schemas/contract-enums.json` —— 枚举、状态迁移表、标识模式的唯一真相源
 3. `schemas/invariants.yaml` —— 32 条不变量的规范目录（每条带实现指针与反例）
-4. `conformance/guard-registry.json` —— 护栏编号（V1–V21）与每条护栏「拦不住什么」
+4. `conformance/guard-registry.json` —— 护栏编号（V1–V22）与每条护栏「拦不住什么」
 5. `CONFORMANCE.md` —— 条款 → 执行点 → 反例的映射表（**生成物**，用于核对，不作真相源）
 6. `compliance/registry.json` —— 台账准入清单（哪些仓的回传被承认）；`compliance/ledger.json` 与 `DASHBOARD.md` 是它的派生视图，只用于看状态
 7. `docs/` 正文 —— 语义解释与取舍理由
@@ -51,6 +51,7 @@ Core 四篇，接入前必须读：
 
 - `CONTRACTS.md` —— 契约怎么改、新护栏怎么加（**反例优先**，见 §3）
 - `conformance/README.md` —— 校验器怎么跑、错误码怎么读
+- `docs/agent-onboarding.md` —— **要把某个项目接进来就读这一份**：可执行的接入手册（步骤 / 占位符 / 命令 / 验收口径）；机读副本 `docs/agent-onboarding.json`，两者由 V22 机检同源
 
 按需（用到哪条读哪条，不要一次全读）：`docs/human-in-the-loop.md`、`docs/policy-packs.md`、`docs/reliability.md`、`docs/context-and-memory.md`、`docs/security-and-policy.md`、`docs/autonomous-loop.md`、`docs/evolution.md`、`docs/tools.md`、`docs/adapter-conformance.md`、`docs/compliance-ledger.md`、`docs/private-repo-branch-guard.md`、`docs/roles.md`。
 
@@ -70,6 +71,7 @@ Core 四篇，接入前必须读：
 5. **挂进 CI**：把同一条命令写进接入仓的 workflow，用 `--level must` 卡合并。声明「已挂 CI」不算数，报告里必须有 `A8` 通过。
 6. **交付凭证**：`acf-report.json`（需要人读时加 `--report-junit` / `--report-html`）+ 逐条核对的 `CONFORMANCE.md` 第 1 节。
 7. **回传（别漏这一步）**：把报告放进框架仓的 `compliance/reports/`，并在 `compliance/registry.json` 里确认有你这一行，然后跑 `python conformance/collect_reports.py`。**一次性接入不等于持续合规**：不回传，看板上不是「绿」，而是「缺报」；一周没新报告，就是「陈旧」。口径见 `docs/compliance-ledger.md`。
+8. **（可选）出看板**：想要可视化页面就再引入配套渲染器仓 `https://github.com/aa386400024/dashboard-kit`（只渲染、不判合规），用本仓 `tools/dashboard-export.mjs` 产出数据块。**接入方两个仓都引入才对**：本仓给契约与导出器，渲染器给页面。完整步骤见 `docs/agent-onboarding.md`。
 
 ---
 
@@ -77,7 +79,7 @@ Core 四篇，接入前必须读：
 
 - **不要把项目特定取值写进通用层。** 目录名、命令、包管理器、业务实体、真实任务标识只允许出现在接入仓的适配层清单里。`examples/`、`templates/`、`docs/`、`schemas/`、`tools/` 属于通用层，由 V16 扫描。
 - **不要自称接好了。** 「Agents can work. They cannot declare success.」——对应本仓 INV-22（门禁不可绕过）与 INV-12（证据无占位）。唯一凭证是 `run_adapter` 的报告。
-- **不要在没写证据的情况下新增条款或护栏。** 顺序是：注册表登记 → 证据 → 实现 → 文档表格。证据按类型选：**对象级**护栏（V1 至 V9、V14、V16）用 `conformance/fixtures/invalid/` 的反例 + `expected.json` 登记；**仓库级**护栏（V10 至 V12、V17 至 V21）用 `conformance/tests/` 的单测——它们校验的是整仓自洽，没有「一份坏契约」可造。反例不触发 = 护栏失效，`run.py` 会判它失效。
+- **不要在没写证据的情况下新增条款或护栏。** 顺序是：注册表登记 → 证据 → 实现 → 文档表格。证据按类型选：**对象级**护栏（V1 至 V9、V14、V16）用 `conformance/fixtures/invalid/` 的反例 + `expected.json` 登记；**仓库级**护栏（V10 至 V12、V17 至 V22）用 `conformance/tests/` 的单测——它们校验的是整仓自洽，没有「一份坏契约」可造。反例不触发 = 护栏失效，`run.py` 会判它失效。
 - **不要跳过 CHANGELOG 闸门。** 改了契约面或规范面就必须带 CHANGELOG 条目。本地提交前用 `--changelog-gate`（读工作区）；CI 与已提交的改动用 `--changelog-base <ref>`。**干净 checkout 下 `--changelog-gate` 会判「无法判定」**——这是刻意的：拿不到改动集时放行，等于把护栏改成绿灯装饰。同理，`<ref>` 解析出来就是 HEAD 时判「**基线无效**」而不是通过：diff 恒空与真·零改动在输出上一样，只有 `rev-parse` 能分辨。
 - **不要手改生成物与数字。** 检查项总数、反例条数、单测条数这类数字，以 `run.py --report-json` 的输出为准。
 

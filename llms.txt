@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.10.0 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 52 条
+> 版本：framework 2.11.0 ｜ enums 2.4.1 ｜ 护栏 22 条 ｜ 不变量 32 条 ｜ 登记反例 52 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -39,9 +39,19 @@
 - `docs/private-repo-branch-guard.md` — 私有仓分支门禁的两层落地（接入时读）
 - `docs/roles.md` — 角色模型（查阅）
 - `docs/dashboard-contract.md` — 看板数据块：静态可视化页面的数据来源与区块规则（要出看板时读）
+- `docs/agent-onboarding.md` — 接入手册：把一个项目接进来的可执行步骤、占位符与验收口径（接入方先读）
 - `docs/rfc/` — RFC 提案模板与已接受提案（改动规范前读）
 
-## 3. 命令（可以照抄）
+## 3. 要把一个项目接进来（接入手册）
+
+`docs/agent-onboarding.md` 是**可执行**的接入手册：两条轨道（只要一张看板页面 / 完整接入），
+每步的目的、动作、验证与失败处置，外加要替换的占位符清单。
+机读副本 `docs/agent-onboarding.json`（步骤 id / 槽位 / 命令模板 / 验收口径）由 **V22** 保证与手册同源。
+
+接入要引入**两个**仓：本仓给契约与导出器，`https://github.com/aa386400024/dashboard-kit` 给看板渲染器。
+只看规范、不接项目的话，第三节可以跳过。
+
+## 4. 命令（可以照抄）
 
 ```bash
 # 框架仓自身全量闸门（PASS 才算改动合法）
@@ -61,7 +71,7 @@ python -m conformance.adapter.run_adapter \
 python conformance/gen_docs.py
 ```
 
-## 4. 文件地图（规范正文 19 篇，篇数由阅读清单算出）
+## 5. 文件地图（规范正文 20 篇，篇数由阅读清单算出）
 
 | 路径 | 一句话 |
 | --- | --- |
@@ -87,19 +97,20 @@ python conformance/gen_docs.py
 | `docs/private-repo-branch-guard.md` | 私有仓分支门禁的两层落地（接入时读） |
 | `docs/roles.md` | 角色模型（查阅） |
 | `docs/dashboard-contract.md` | 看板数据块：静态可视化页面的数据来源与区块规则（要出看板时读） |
+| `docs/agent-onboarding.md` | 接入手册：把一个项目接进来的可执行步骤、占位符与验收口径（接入方先读） |
 | `docs/rfc/` | RFC 提案模板与已接受提案（改动规范前读） |
 | `docs/task-contract.md` | 任务单与工件契约（Core） |
 | `docs/state-machine.md` | 状态机与事件溯源（Core） |
 | `docs/receipt-contract.md` | 回执契约与验收结论（Core） |
 | `docs/acceptance.md` | 验收口径与判定顺序（Core） |
 
-## 5. 反例即覆盖率
+## 6. 反例即覆盖率
 
 `conformance/expected.json` 登记了 52 条反例，每条带预期错误码与理由。
 反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：
 **新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。
 
-## 6. 合订本
+## 7. 合订本
 
 `llms-full.txt` 是规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；
 它由 `conformance/gen_docs.py` 从 `docs/` 生成，与正文不会漂移。

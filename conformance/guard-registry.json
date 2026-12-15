@@ -238,7 +238,21 @@
         "conformance/guard-registry.json"
       ],
       "limit": "只覆盖 DOC_NUMBER_CLAIMS 里登记过的句子：登记之外的数字（散落在正文、CHANGELOG、示例注释里的条数）它看不见；也不判断措辞是否仍然准确，只判断「这条断言还在、且数值等于真相源」——把一句话改写得看不出是断言，就能绕过它。"
+    },
+    {
+      "id": "V22",
+      "title": "接入指引同源",
+      "impl": [
+        "conformance/checks.py"
+      ],
+      "data": [
+        "docs/agent-onboarding.md",
+        "docs/agent-onboarding.json",
+        "README.md",
+        "schemas/versions.json"
+      ],
+      "limit": "只证明接入手册与机读清单的步骤 id、槽位逐项一致，指南里给出的仓内路径真实存在，声明的兼容区间含当前框架版本，且登记的配套仓地址出现在 README 里；不判断步骤内容是否正确、命令是否在别的平台上也能跑，也不证明接入方真的按它做成功了——那要靠适配层报告与台账。"
     }
   ],
-  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18/V19/V20 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩、跨项目台账与看板有没有与收件箱脱钩、门禁分档有没有漏分。"
+  "scopeNote": "V1–V14 由 conformance/checks.py 实现、经 python conformance/run.py 执行；V15 由 conformance/adapter/run_adapter.py 实现、对适配层真实数据执行；V16/V17/V18/V19/V20/V21/V22 是护栏自身的护栏——分别管通用层有没有混进项目取值、编号口径有没有再漂移、对外入口与生成物有没有与真相源脱钩、跨项目台账与看板有没有与收件箱脱钩、门禁分档有没有漏分、手写文档里的条数有没有与真相源脱钩、接入指引与人读手册有没有互相脱钩。"
 }

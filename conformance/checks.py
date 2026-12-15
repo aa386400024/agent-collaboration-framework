@@ -7,6 +7,8 @@
   V10 README 索引覆盖    V11 CHANGELOG 同步与顺序  V12 版本三轴一致
   V13 事件日志重放幂等   V14 枚举镜像一致
   V16 通用层中性占位     V17 护栏编号自洽        （V15 适配层合规在 conformance/adapter）
+  V18 对外入口自洽       V19 合规台账自洽        V20 门禁分档完备
+  V21 文档条数口径       V22 接入指引同源
 """
 
 from __future__ import annotations
@@ -1853,6 +1855,207 @@ def check_tiers(reg: Registry, rep: Report) -> None:
         rep.check("V20", bool(covered), f"{profile} 档下没有任何阶段会运行：分档把这一档变成免检")
 
 
+# ---------------------------------------------------------------- 接入指引同源（V22）
+
+ONBOARDING_DOC = ROOT / "docs/agent-onboarding.md"
+ONBOARDING_JSON = ROOT / "docs/agent-onboarding.json"
+ONBOARDING_README = ROOT / "README.md"
+
+# 槽位：尖括号内不含空白与斜杠，避免把路径、比较式或 HTML 误判成槽位
+PLACEHOLDER_RE = re.compile(r"<([^<>\s/]{2,40})>")
+# 手册步骤标题：### A1 · 取渲染器仓
+STEP_HEADING_RE = re.compile(r"^###\s+([A-Z]\d+)\s+·", flags=re.M)
+# 手册占位符表的一行：| `<接入仓根>` | 含义 | 谁来填 |
+SLOT_ROW_RE = re.compile(r"^\|\s*`(<[^<>\s/]{2,40}>)`\s*\|", flags=re.M)
+# 指引里给出的仓内路径：必须是真实存在的文件或目录
+REPO_PATH_RE = re.compile(
+    r"(?<![\w/.-])((?:docs|schemas|templates|examples|conformance|tools|compliance|adapters)/[A-Za-z0-9_./-]+)"
+)
+REPO_PATH_ROOTS = ("docs", "schemas", "templates", "examples", "conformance", "tools", "compliance", "adapters")
+
+
+def _parse_version_range(raw: str) -> tuple[tuple[int, int, int], tuple[int, int, int], bool] | None:
+    """把 `>=2.10.0 <3.0.0` 解析成 (下界, 上界, 上界是否含端点)；解析不了返回 None。
+
+    只认逗号或空白分隔的比较式，版本号必须是三段数字——语义化版本之外的东西
+    一律当作「解析不了」，而不是猜一个区间出来。
+    """
+    lower: tuple[int, int, int] | None = None
+    upper: tuple[int, int, int] | None = None
+    upper_inclusive = False
+    for token in re.split(r"[,\s]+", str(raw or "").strip()):
+        if not token:
+            continue
+        m = re.fullmatch(r"(>=|<=|>|<|=)\s*(\d+)\.(\d+)\.(\d+)", token)
+        if not m:
+            return None
+        ver = (int(m.group(2)), int(m.group(3)), int(m.group(4)))
+        op = m.group(1)
+        if op in {">=", ">"}:
+            lower = ver if lower is None else max(lower, ver)
+        elif op in {"<=", "<"}:
+            upper = ver if upper is None else min(upper, ver)
+            upper_inclusive = upper_inclusive or op == "<="
+        else:  # "=" 精确匹配：上下界取同值
+            lower = ver if lower is None else max(lower, ver)
+            upper = ver if upper is None else min(upper, ver)
+            upper_inclusive = True
+    if lower is None or upper is None:
+        return None
+    return lower, upper, upper_inclusive
+
+
+def check_onboarding(reg: Registry, rep: Report) -> None:
+    """V22：接入指引（人读手册）与机读清单必须同源，且给出的路径与仓库真实存在。
+
+    为什么需要这条：接入指引是**唯一会被别人照着执行**的文档。它一旦与真实文件脱钩，
+    照着做的人会得到一个跑不起来的接入——而这类错误此前没有任何闸门会叫：指南既不是
+    契约也不是不变量，没人会想到去校验它，也没有第二份清单能暴露它。
+
+    判定四件事：
+      1. **同源**：手册里的步骤 id、槽位与清单逐项一致（双向：多一个少一个都判红）；
+      2. **闭合**：手册与清单里出现的每个槽位都必须在清单里声明过；清单声明的每个槽位
+         也必须在手册的占位符表里出现（否则清单里躺着一个没人知道怎么填的槽）；
+      3. **不撒谎**：指引里给出的每个仓内路径都真实存在；声明的兼容区间必须包含当前框架版本；
+      4. **交叉引用闭合**：清单里登记的两个配套仓地址必须出现在 README 里——
+         「两个仓互相引用」这件事本身也要有人守，否则它会在某次改版里悄悄断掉。
+    """
+    doc_path = ONBOARDING_DOC
+    json_path = ONBOARDING_JSON
+    readme_path = ONBOARDING_README
+
+    for path in (doc_path, json_path):
+        if not path.is_file():
+            rep.fail("V22", f"接入指引缺文件：{_rel_or_name(path)}")
+    if not doc_path.is_file() or not json_path.is_file():
+        return
+    if not readme_path.is_file():
+        rep.fail("V22", f"接入指引缺交叉引用载体：{_rel_or_name(readme_path)}")
+        return
+
+    doc_text = doc_path.read_text(encoding="utf-8")
+    try:
+        plan = json.loads(json_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        rep.fail("V22", f"接入指引的机读清单不是合法 JSON：{exc}")
+        return
+    if not isinstance(plan, dict):
+        rep.fail("V22", "接入指引的机读清单必须是 JSON 对象")
+        return
+
+    # 1. 槽位：清单声明 ↔ 手册占位符表，双向一致
+    slots = plan.get("slots")
+    declared: dict[str, str] = {}
+    if not isinstance(slots, list) or not slots:
+        rep.fail("V22", "机读清单缺 slots：槽位没有声明，接入方无从知道要替换什么")
+        slots = []
+    for entry in slots if isinstance(slots, list) else []:
+        if not isinstance(entry, dict):
+            rep.fail("V22", f"slots 条目必须是对象：{entry}")
+            continue
+        placeholder = str(entry.get("placeholder") or "")
+        if not placeholder:
+            rep.fail("V22", f"slots 条目缺 placeholder：{entry}")
+            continue
+        if placeholder in declared:
+            rep.fail("V22", f"槽位重复声明：{placeholder}")
+            continue
+        declared[placeholder] = str(entry.get("meaning") or "")
+        rep.check("V22", bool(str(entry.get("meaning") or "").strip()), f"槽位 {placeholder} 没写含义：接入方不知道该填什么")
+    table_slots = set(SLOT_ROW_RE.findall(doc_text))
+    rep.check(
+        "V22",
+        table_slots == set(declared),
+        f"手册占位符表与机读清单的槽位不一致：手册 {sorted(table_slots)}，清单 {sorted(declared)}",
+    )
+
+    # 2. 步骤：手册标题 ↔ 清单步骤，双向一致且顺序相同
+    steps = plan.get("steps")
+    step_list = steps if isinstance(steps, list) else []
+    step_ids = [str(entry.get("id") or "") for entry in step_list if isinstance(entry, dict)]
+    rep.check("V22", bool(step_list), "机读清单缺 steps：手册里的步骤没有机读落点")
+    rep.check("V22", len(step_ids) == len(set(step_ids)), f"步骤 id 重复：{step_ids}")
+    heading_ids = STEP_HEADING_RE.findall(doc_text)
+    rep.check(
+        "V22",
+        heading_ids == step_ids,
+        f"手册步骤与机读清单不一致：手册 {heading_ids}，清单 {step_ids}",
+    )
+    for entry in step_list if isinstance(step_list, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        sid = str(entry.get("id") or "")
+        for key in ("title", "purpose", "actions"):
+            rep.check("V22", bool(entry.get(key)), f"步骤 {sid} 缺 {key}：Agent 读到空字段只能靠猜")
+        rep.check("V22", isinstance(entry.get("onFailure"), list), f"步骤 {sid} 缺 onFailure 列表：没有失败处置的步骤等于没有步骤")
+
+    # 3. 轨道：引用的步骤必须存在，每一步都要归属某条轨道
+    tracks = plan.get("tracks")
+    track_ids = {str(t.get("id") or "") for t in tracks if isinstance(t, dict)} if isinstance(tracks, list) else set()
+    rep.check("V22", bool(track_ids), "机读清单缺 tracks：接入方不知道该按哪条轨道走")
+    for track in tracks if isinstance(tracks, list) else []:
+        if not isinstance(track, dict):
+            continue
+        for sid in track.get("steps") or []:
+            rep.check("V22", str(sid) in step_ids, f"轨道 {track.get('id')} 引用了不存在的步骤：{sid}")
+    for entry in step_list if isinstance(step_list, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        rep.check("V22", str(entry.get("track") or "") in track_ids, f"步骤 {entry.get('id')} 未归属任何轨道：{entry.get('track')}")
+
+    # 4. 槽位闭合：手册与清单里出现的每个占位符都必须在清单里声明过
+    for label, text in (("手册", doc_text), ("机读清单", json_path.read_text(encoding="utf-8"))):
+        used = set(PLACEHOLDER_RE.findall(text))
+        unknown = sorted(p for p in used if f"<{p}>" not in declared)
+        rep.check("V22", not unknown, f"{label}里出现了未声明的占位符：{unknown}")
+
+    # 5. 指引不撒谎：提到的仓内路径必须真实存在
+    for label, text in (("手册", doc_text), ("机读清单", json_path.read_text(encoding="utf-8"))):
+        for raw in sorted(set(REPO_PATH_RE.findall(text))):
+            target = raw.rstrip("./")
+            rep.check(
+                "V22",
+                (ROOT / target).exists(),
+                f"{label}提到的仓内路径不存在：{target}（照着做的人会在这里卡住）",
+            )
+
+    # 6. 兼容区间必须包含当前框架版本
+    framework_raw = str((reg.versions.get("framework") or {}).get("version") or "")
+    parsed = _parse_version_range(str(plan.get("frameworkVersionRange") or ""))
+    if parsed is None:
+        rep.fail("V22", f"机读清单的 frameworkVersionRange 解析不了：{plan.get('frameworkVersionRange')!r}")
+    else:
+        lower, upper, inclusive = parsed
+        current = tuple(int(part) for part in framework_raw.split(".")) if framework_raw else ()
+        inside = len(current) == 3 and lower <= current and (current <= upper if inclusive else current < upper)
+        rep.check(
+            "V22",
+            inside,
+            f"机读清单声明的兼容区间 {plan.get('frameworkVersionRange')} 不含当前框架版本 {framework_raw}",
+        )
+
+    # 7. 交叉引用闭合：登记的配套仓地址必须出现在 README 里
+    readme_text = readme_path.read_text(encoding="utf-8")
+    repos = plan.get("repos")
+    rep.check("V22", isinstance(repos, list) and bool(repos), "机读清单缺 repos：接入方不知道去哪儿取契约与渲染器")
+    for repo in repos if isinstance(repos, list) else []:
+        if not isinstance(repo, dict):
+            continue
+        url = str(repo.get("url") or "")
+        role = str(repo.get("role") or "")
+        rep.check("V22", url.startswith("https://"), f"配套仓 {role} 的地址不是 https：{url!r}")
+        rep.check("V22", url in readme_text, f"配套仓 {role} 的地址没出现在 README 里：{url}（两仓互指的约定断了）")
+
+    # 8. 验收口径必须写明「什么不算证据」
+    acceptance = plan.get("acceptance")
+    rep.check("V22", isinstance(acceptance, dict) and bool(acceptance.get("criteria")), "机读清单缺 acceptance.criteria：没有验收口径的接入等于没验收")
+    rep.check(
+        "V22",
+        isinstance(acceptance, dict) and bool(acceptance.get("notEvidence")),
+        "机读清单缺 acceptance.notEvidence：只写什么算证据、不写什么不算，接入方会把自查表当凭证",
+    )
+
+
 STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("契约 $id 与声明一致", check_schemas),
     ("样例契约校验", check_examples),
@@ -1872,6 +2075,7 @@ STATIC_CHECKS: list[tuple[str, CheckFn]] = [
     ("合规台账自洽", check_compliance_ledger),
     ("门禁分档完备", check_tiers),
     ("文档条数口径", check_doc_numbers),
+    ("接入指引同源", check_onboarding),
 ]
 
 

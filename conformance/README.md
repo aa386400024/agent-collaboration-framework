@@ -39,7 +39,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | --- | --- |
 | `run.py` | CLI 入口：装配注册表、跑静态检查、跑 fixtures、跑不变量、汇总 |
 | `gen_docs.py` | 从真相源渲染 `CONFORMANCE.md` / `llms.txt` / `llms-full.txt`；V18 用同一套渲染结果比对仓内文件 |
-| `checks.py` | V1–V21 中除 V15 以外的实现与 `invariants()`（32 条不变量的函数注册表） |
+| `checks.py` | V1–V22 中除 V15 以外的实现与 `invariants()`（32 条不变量的函数注册表） |
 | `ledger.py` | 台账口径的唯一实现：收件箱 → 台账 → 看板；CLI 与 V19 共用，避免两套算法 |
 | `collect_reports.py` | 台账 CLI：重算 / `--check` 防漂移 / `--strict` 周检 / `--now` 定台账时刻 |
 | `guard-registry.json` | 护栏编号与每条护栏的 `limit`（拦不住什么），V17 / V18 的真相源 |
@@ -57,7 +57,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 
 ---
 
-## 3. V1–V21 错误码
+## 3. V1–V22 错误码
 
 | 码 | 含义 | 失败即说明 |
 | --- | --- | --- |
@@ -82,6 +82,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V19 | 合规台账自洽 | `compliance/ledger.json` 或 `DASHBOARD.md` 与收件箱重算结果不一致；存在未登记回传；清单里的仓在台账里没有行（见 `docs/compliance-ledger.md`） |
 | V20 | 门禁分档完备 | `conformance/tiers.json` 的词表或键集与实现不一致（新增阶段忘了分档）；`gateProfileFloor` 与 `riskClasses` 不同源或档位随风险下坠；某一档下没有任何阶段会运行（见 `conformance/tiers.json`） |
 | V21 | 文档条数口径 | 正文里的条数与真相源推算值不一致（「36 个反例」而登记表有 48 条），或该断言已被改写/删除到无法命中（视为护栏失去落点） |
+| V22 | 接入指引同源 | 接入手册（`docs/agent-onboarding.md`）与机读清单（`docs/agent-onboarding.json`）的步骤 id、槽位对不上；指引里提到的仓内路径不存在；声明的兼容区间不含当前框架版本；两仓互指的地址没出现在 README 里 |
 
 ---
 
@@ -118,7 +119,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 ## 6. 新增一条检查的正确顺序
 
 1. 在 `conformance/guard-registry.json` 登记编号与实现文件（编号必须连续）；
-2. 在 `fixtures/invalid/` 写反例，并在 `expected.json` 登记 `codes` 与 `why`——**反例先于实现**，否则很容易写出一个永远为真的判定；
+2. 按护栏类型选证据：**对象级**（V1 至 V9、V14、V16）在 `fixtures/invalid/` 写反例，并在 `expected.json` 登记 `codes` 与 `why`——**反例先于实现**，否则很容易写出一个永远为真的判定；**仓库级**（V10 至 V12、V17 至 V22）没有「一份坏契约」可造，改用 `tests/` 单测（注入错处，断言闸门随之变红）。
 3. `checks.py` 写函数并挂进 `STATIC_CHECKS`；
 4. 同步 `docs/tools.md` §8 与本文件 §3 的编号表；若是新不变量，同时改 `schemas/invariants.yaml`；
 5. `python conformance/run.py` 全绿，把真实数字写进交付记录；
@@ -159,6 +160,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `TestV25HumanReviewAndModelIdentity` | 同一事实只改一个字段的对照：终审必须人签且不得代签（INV-29）、R2 模型身份必填且可解析（INV-30）、分歧先裁决再收尾（INV-31）、门禁档不得低于下限（INV-32） |
 | `TestCounterexampleAttribution` | 反例归因：每个反例登记的不变量码必须来自 `invariants()`，否则说明它绿得不明不白 |
 | `TestRebuildCli` | `rebuild_index.py` 写仓外路径不崩（CI 的 `$RUNNER_TEMP`） |
+| `TestOnboardingGuide` | V22：接入手册与机读清单改坏任意一处（缺槽位 / 步骤 id 对不上 / 冒出未声明占位符 / 路径不存在 / 互指地址断裂 / 兼容区间排除当前版本 / 验收口径被删空），闸门必须随之报红 |
 
 单测**不替代** fixtures：fixtures 证明"护栏能拦住已知坏样本"，单测证明"护栏的判据没被改坏"。两者任一失败都算闸门失败；CI 依次执行。
 

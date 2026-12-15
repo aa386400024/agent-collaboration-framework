@@ -78,6 +78,7 @@ OPTIONAL_READING = [
     ("docs/private-repo-branch-guard.md", "私有仓分支门禁的两层落地（接入时读）"),
     ("docs/roles.md", "角色模型（查阅）"),
     ("docs/dashboard-contract.md", "看板数据块：静态可视化页面的数据来源与区块规则（要出看板时读）"),
+    ("docs/agent-onboarding.md", "接入手册：把一个项目接进来的可执行步骤、占位符与验收口径（接入方先读）"),
     ("docs/rfc/", "RFC 提案模板与已接受提案（改动规范前读）"),
 ]
 
@@ -355,7 +356,16 @@ def render_llms_index() -> str:
     for path, note in OPTIONAL_READING:
         out.append(f"- `{path}` — {note}")
     out.append("")
-    out.append("## 3. 命令（可以照抄）")
+    out.append("## 3. 要把一个项目接进来（接入手册）")
+    out.append("")
+    out.append("`docs/agent-onboarding.md` 是**可执行**的接入手册：两条轨道（只要一张看板页面 / 完整接入），")
+    out.append("每步的目的、动作、验证与失败处置，外加要替换的占位符清单。")
+    out.append("机读副本 `docs/agent-onboarding.json`（步骤 id / 槽位 / 命令模板 / 验收口径）由 **V22** 保证与手册同源。")
+    out.append("")
+    out.append("接入要引入**两个**仓：本仓给契约与导出器，`https://github.com/aa386400024/dashboard-kit` 给看板渲染器。")
+    out.append("只看规范、不接项目的话，第三节可以跳过。")
+    out.append("")
+    out.append("## 4. 命令（可以照抄）")
     out.append("")
     out.append("```bash")
     out.append("# 框架仓自身全量闸门（PASS 才算改动合法）")
@@ -375,20 +385,20 @@ def render_llms_index() -> str:
     out.append("python conformance/gen_docs.py")
     out.append("```")
     out.append("")
-    out.append(f"## 4. 文件地图（规范正文 {DOC_COUNT} 篇，篇数由阅读清单算出）")
+    out.append(f"## 5. 文件地图（规范正文 {DOC_COUNT} 篇，篇数由阅读清单算出）")
     out.append("")
     out.append("| 路径 | 一句话 |")
     out.append("| --- | --- |")
     for path, note, _title in _doc_index():
         out.append(f"| `{path}` | {_cell(note)} |")
     out.append("")
-    out.append("## 5. 反例即覆盖率")
+    out.append("## 6. 反例即覆盖率")
     out.append("")
     out.append(f"`conformance/expected.json` 登记了 {len(expected)} 条反例，每条带预期错误码与理由。")
     out.append("反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：")
     out.append("**新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。")
     out.append("")
-    out.append("## 6. 合订本")
+    out.append("## 7. 合订本")
     out.append("")
     out.append("`llms-full.txt` 是规范正文的合规摘编（章节骨架 + 可判定条款），同目录下可直接读；")
     out.append("它由 `conformance/gen_docs.py` 从 `docs/` 生成，与正文不会漂移。")
