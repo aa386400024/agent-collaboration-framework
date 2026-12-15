@@ -1,7 +1,6 @@
 {
   "fileKind": "agent-onboarding",
-  "schemaVersion": "1.0.0",
-  "contractRef": "urn:agent-collaboration-framework:doc:agent-onboarding:1.0.0",
+  "version": "1.0.0",
   "docRef": "docs/agent-onboarding.md",
   "frameworkVersionRange": ">=2.10.0 <3.0.0",
   "description": "AI Agent 接入运行手册的机读副本：步骤、占位符、命令模板与验收口径。与 docs/agent-onboarding.md 必须同源，由护栏 V22 机检。",
