@@ -1044,9 +1044,20 @@ def _apply_tolerance(
 def _fact_before(message: str, facts: Facts, cutoff: str) -> bool:
     """判断一条命中所涉及的事实是否早于该判据的生效切点。
 
-    命中消息里带任务标识（如 `AF-962`），按标识回查它的事实时间：
-    任务单看 `createdAt`，回执看生成时间，都没有就用索引条目时间。
+    命中消息里带任务标识（如 `AF-962`），按标识回查它的事实时间。
     查不到时间时**不豁免**——宁可多拦一条，也不把新事实误判成历史债。
+
+    时间的来源有四处，缺一不可：
+
+    1. 任务单的 `createdAt`；
+    2. 回执自己的时间字段；
+    3. 状态索引里该任务的 `createdAt`；
+    4. 事件日志里该任务的 `created` 事件时间。
+
+    第 4 条是补洞用的：**回执契约本身没有时间字段**（`receipt` 的必填项里没有任何
+    时间项，这是契约现状，不是接入方的问题）。只靠 1 与 2 的话，回执类命中
+    （门禁证据占位、结论未声明并行产物等）永远回查不到时间，于是永远无法豁免——
+    判据级切点对回执就等于没有。
     """
     when = parse_dt(cutoff)
     if when is None:
@@ -1071,6 +1082,21 @@ def _fact_before(message: str, facts: Facts, cutoff: str) -> bool:
             )
             if stamp:
                 times.append(stamp)
+    for index in facts.indexes:
+        for entry in index.get("tasks") or []:
+            if str(entry.get("taskId") or "") in task_ids:
+                created = parse_dt(entry.get("createdAt"))
+                if created:
+                    times.append(created)
+    for _origin, events in facts.journals:
+        for event in events:
+            if event.get("type") != "created":
+                continue
+            if str(event.get("taskId") or "") not in task_ids:
+                continue
+            created = parse_dt(event.get("at"))
+            if created:
+                times.append(created)
     if not times:
         return False
     return all(t < when for t in times)
