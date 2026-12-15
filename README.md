@@ -45,7 +45,7 @@
 
 | 项目 / 标准 | 规范层 | 契约层（机读） | 一致性套件 | 编排运行时 | 与本仓的关系 |
 | --- | --- | --- | --- | --- | --- |
-| **本仓（ACF）** | 有（18 篇 + 32 条不变量） | 有（17 份契约 schema + 枚举真相源） | 有（`run.py` + `run_adapter` + `collect_reports` + 反例登记表） | **不做**（`NON-GOALS.md`） | — |
+| **本仓（ACF）** | 有（18 篇 + 32 条不变量） | 有（18 份契约 schema + 枚举真相源） | 有（`run.py` + `run_adapter` + `collect_reports` + 反例登记表） | **不做**（`NON-GOALS.md`） | — |
 | A2A Protocol / A2A TCK | 有（协议规范） | 有（agent card） | 有（TCK，按 MUST / SHOULD / MAY 分级） | 不做 | 互操作标准；本仓 A 码分级借鉴其 `--level must` 的判级方式 |
 | OpenWOP | 有 | 有（工作流契约） | 有 | 不做 | 其 `llms.txt` / `llms-full.txt` 是「规范即指令」的落法，本仓按同样思路生成入口件 |
 | Agent Orchestra Protocol | 有（8 契约，每条带 honest limit） | 部分 | 有（CONFORMANCE 映射表 + 故障注入 gate） | 部分 | 与本仓最像；本仓的「每条护栏写 limit」与「变异测试」参考其做法 |
@@ -96,7 +96,7 @@ agent-collaboration-framework/
 ├── llms.txt                   # 一页索引：读什么、按什么顺序、哪些话是命令（生成物）
 ├── llms-full.txt              # 规范合订本：各篇章节骨架 + 可判定条款（生成物）
 ├── .github/workflows/contracts.yml  # CI：每次 push/PR 跑契约闸门
-├── docs/                      # 规范正文（18 篇 + RFC）
+├── docs/                      # 规范正文（19 篇 + RFC）
 │   ├── roles.md               # 角色模型、隔离规则与能力声明
 │   ├── task-contract.md       # 任务单字段组、工件模型、单载体原则
 │   ├── state-machine.md       # 状态枚举、迁移表、事件溯源与投影
@@ -109,6 +109,7 @@ agent-collaboration-framework/
 │   ├── tools.md               # 工具类别、声明结构、权限收口、V1–V21 护栏
 │   ├── autonomous-loop.md     # 环上循环、返修限次、死信、夜间交付包
 │   ├── evolution.md           # 四级演进路线与仓库边界
+│   ├── dashboard-contract.md  # 看板数据块：静态可视化页面的数据来源与区块规则
 │   └── rfc/
 │       └── RFC-0001-event-sourced-state.md  # 为什么改用事件溯源
 ├── schemas/                   # JSON Schema（Draft 2020-12）与真相源
@@ -129,6 +130,7 @@ agent-collaboration-framework/
 │   ├── adapter-report.schema.json       # 1.1.0 适配层报告（回传契约：出生证明 + 结论 + 人工项）
 │   ├── policy-pack.schema.json         # 1.1.0 策略包（可执行项目级断言 + exemptions 豁免登记）
 │   ├── model-identity.schema.json      # 1.0.0 模型身份（供应商 / 版本 / 部署形态）
+│   ├── dashboard-block.schema.json     # 1.0.0 看板数据块（八核心区块 + 六能力区块 + 欠账判定）
 │   ├── contract-enums.json             # 枚举与标识模式真相源（非 Schema）
 │   ├── invariants.yaml                 # 32 条不变量的规范目录
 │   └── versions.json                   # 三轴版本：framework / enums / contracts
@@ -178,7 +180,7 @@ agent-collaboration-framework/
     ├── rebuild_index.py       # 投影重建 CLI
     ├── ledger.py              # 台账口径的唯一实现：收件箱 → 台账 → 看板（CLI 与 V19 共用）
     ├── collect_reports.py     # 台账入口：收报告 / 重算 / --check 防漂移 / --strict 周检
-    ├── expected.json          # 48 个反例的预期错误码
+    ├── expected.json          # 52 个反例的预期错误码
     ├── guard-registry.json    # 护栏编号真相源（V1–V21），V17 逐值比对文档与代码
     ├── neutrality-rules.json  # V16 的判据数据：项目标识 / 目录布局 / 工具链命令 / 绝对路径
     ├── adapter/               # 适配层合规入口：A 码分级（must / should）、JUnit / HTML 报告、CI 挂载取证
@@ -271,6 +273,7 @@ backlog ──► ready ──► submitted ──► working ──►（回执
 | 适配层报告 | `schemas/adapter-report.schema.json` | 回传契约：出生证明（repo / commit / frameworkVersion）+ 结论与计数 + 人工核验项 |
 | 策略包 | `schemas/policy-pack.schema.json` | 项目级可执行断言（范围完整性、门禁完整性、字段存在性、风险下限） |
 | 模型身份 | `schemas/model-identity.schema.json` | 供应商、模型标识、版本、部署形态、准入口径；回执与能力声明以 `modelIdentityRef` 指向它 |
+| 看板数据块 | `schemas/dashboard-block.schema.json` | 静态可视化页面的唯一数据源：八个核心区块恒在、六个能力区块由 `capabilities` 一一控制、欠账判定带依据与出处、数据块自带出生证明（仓 / 提交 / 索引摘要 / eventSeq 对账） |
 
 `schemas/contract-enums.json` 是跨契约枚举与标识模式的**唯一真相源**：schema 里的 `enum` / `pattern` 是它的镜像，由 V14 逐值比对；`schemas/versions.json` 是版本的**唯一真相源**，由 V12 校验三轴一致；`schemas/invariants.yaml` 是不变量的**规范目录**，与 `conformance/checks.py` 的 32 条实现一一对应。
 
@@ -294,7 +297,7 @@ V19 刻意**不判「必须全员绿」**：台账记录的是真实状态，红
 
 32 条不变量（`schemas/invariants.yaml`）：v2.0.0 的 16 条覆盖任务单必填、状态词汇、迁移史、终态闭合、迁移合法、时间单调、中断可决断、死信隔离、依赖无环、归档只收终态、三方一致、证据无占位、结论与范围一致、非通过原因、索引投影忠实、日志唯一单调；v2.1.0 新增 5 条：风险分级可判定、取代关系双向闭合、上游被取代时依赖转接、周期时间单调、执行器会话心跳自洽；v2.1.0 未发版批次再增 2 条：交付门禁不可绕过（INV-22）、远端保护缺失时降级不真空（INV-23）；v2.2.0 新增 5 条：scope 原地追加只增不减（INV-24）、重签发必须声明范围关系（INV-25）、scope 匹配语义与条目形式一致（INV-26）、验收与驳回事件必须携带机读结论（INV-27）、索引追加次数与任务单一致（INV-28）；v2.5.0 新增 4 条：高风险交付必须由人终审（一人开发可自签但须显式降级并带补偿控制，INV-29）、高风险交付必须绑定可解析的模型身份（INV-30）、未消解分歧不得收尾（INV-31）、显式门禁档不得低于风险档（INV-32）。
 
-**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的反例由 `conformance/expected.json` 给出预期错误码。三个数字容易对不上，这里先说清口径：**48 = `expected.json` 的登记条目数**（一条可以覆盖一个目录里的多个文件），**27 = `fixtures/invalid/` 的分组目录数**（目录型反例以 `/` 结尾），**65 = fixtures 总数 = 17 个正例 + 48 个反例**。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的单测锁定；更进一步的一层是 `tests/test_mutation.py` 的**变异测试**——把 schema 校验、某条不变量求值、中性占位扫描分别挖掉，断言对应反例集必须随之失守。它回答的问题比覆盖率更直接：**少了这条判定，有没有人发现。**
+**每条不变量都必须有反例**：`conformance/fixtures/invalid/` 下的反例由 `conformance/expected.json` 给出预期错误码。三个数字容易对不上，这里先说清口径：**52 = `expected.json` 的登记条目数**（一条可以覆盖一个目录里的多个文件），**28 = `fixtures/invalid/` 的分组目录数**（目录型反例以 `/` 结尾），**70 = fixtures 总数 = 18 个正例 + 52 个反例**。反例不触发预期错误即视为护栏失效——这比"正例全绿"更能证明闸门真的在工作。校验器自身的关键判定（`if/then` 空真、枚举镜像、投影确定性、反例登记完整性、仓外输出）由 `conformance/tests/` 的单测锁定；更进一步的一层是 `tests/test_mutation.py` 的**变异测试**——把 schema 校验、某条不变量求值、中性占位扫描分别挖掉，断言对应反例集必须随之失守。它回答的问题比覆盖率更直接：**少了这条判定，有没有人发现。**
 
 ---
 

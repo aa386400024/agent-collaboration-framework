@@ -105,6 +105,30 @@
       ],
       "why": "取代关系只写单向，被取代任务未回写 supersededBy"
     },
+    "invalid/dashboard-block/capability-conflict.json": {
+      "codes": [
+        "V7"
+      ],
+      "why": "能力声明 timing=unsupported，却出现了 timeline 区块——区块取舍必须由能力声明决定，不能由页面作者决定"
+    },
+    "invalid/dashboard-block/missing-core-block.json": {
+      "codes": [
+        "V7"
+      ],
+      "why": "核心区块 debts 缺失——欠账是契约规定的常驻区块，缺了就等于页面可以不显示还欠什么"
+    },
+    "invalid/dashboard-block/missing-fingerprint.json": {
+      "codes": [
+        "V7"
+      ],
+      "why": "provenance 缺 indexDigest——没有内容摘要就无法证明「页面读的就是这份状态面」"
+    },
+    "invalid/dashboard-block/missing-rules-digest.json": {
+      "codes": [
+        "V7"
+      ],
+      "why": "provenance 缺 rulesDigest——没有判定规则的摘要就无法证明「这批欠账是按哪一版口径判出来的」，口径漂移将不可见"
+    },
     "invalid/escalation/single-option.json": {
       "codes": [
         "V7"

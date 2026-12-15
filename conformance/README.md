@@ -46,7 +46,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | `acf_core.py` | schema 注册表（`SCHEMA_FILES` / `SCHEMA_CODES`）、frontmatter / journal / JSON 加载器、`Facts` |
 | `state_projection.py` | `project(events, journal_pointer)` 纯函数 + `normalize()`；唯一允许的投影实现 |
 | `rebuild_index.py` | 投影重建 CLI |
-| `expected.json` | 48 个反例的**预期错误码**与理由 |
+| `expected.json` | 52 个反例的**预期错误码**与理由 |
 | `adapter/run_adapter.py` | V15 适配层合规入口：吃接入仓的清单 / 日志 / 索引 / 任务单 / 回执 / 策略包 |
 | `normative-anchors.json` | 规范正文条款锚点清单：每条短语必须在对应文档出现；改条款必须同步改清单（改动可见于 diff） |
 | `guard-registry.json` | 护栏编号真相源：连续编号、实现文件、V15 子码；V17 逐值比对文档表格与「V1–Vn」范围声明 |

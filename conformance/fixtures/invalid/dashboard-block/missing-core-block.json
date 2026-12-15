@@ -1,0 +1,76 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:dashboard-block:1.0.0",
+  "version": "1.0.0",
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "provenance": {
+    "repo": "example-org/example-service",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "frameworkVersion": "2.9.0",
+    "indexPointer": "state/task-state-index.json",
+    "journalPointer": "state/journal.jsonl",
+    "lastEventSeq": 128,
+    "indexDigest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "capabilities": {
+    "executorSession": "supported",
+    "gateAssurance": "partial",
+    "timing": "unsupported",
+    "dependencyResolution": "unsupported",
+    "scopeAmendment": "partial",
+    "policyPacks": "unsupported"
+  },
+  "blocks": {
+    "freshness": {
+      "generatedAt": "2026-01-01T00:00:00Z",
+      "indexDigest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "lastEventSeq": 128,
+      "journalLastEventSeq": 128,
+      "eventSeqMatch": true,
+      "cadenceHours": 168,
+      "sources": {
+        "index": "state/task-state-index.json"
+      }
+    },
+    "queue": {
+      "statusCounts": {
+        "ready": 1
+      },
+      "activeCount": 1,
+      "archivedCount": 0,
+      "eventCount": 128,
+      "highRiskCount": 0
+    },
+    "tasks": {
+      "items": []
+    },
+    "exceptions": {
+      "deadLetters": [],
+      "reworkProposals": [],
+      "pendingApprovals": []
+    },
+    "improvements": {
+      "total": 0,
+      "activeCount": 0,
+      "byStatus": {},
+      "byType": {},
+      "bySource": {},
+      "items": []
+    },
+    "capabilityGaps": {
+      "declared": {
+        "executorSession": "supported",
+        "gateAssurance": "partial",
+        "timing": "unsupported",
+        "dependencyResolution": "unsupported",
+        "scopeAmendment": "partial",
+        "policyPacks": "unsupported"
+      },
+      "unsupported": ["timing", "dependencyResolution", "policyPacks"],
+      "partial": ["gateAssurance", "scopeAmendment"],
+      "missingBlocks": []
+    },
+    "agents": {
+      "items": []
+    }
+  }
+}

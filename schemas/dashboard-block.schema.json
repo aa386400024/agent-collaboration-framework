@@ -1,0 +1,868 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agent-collaboration-framework:schema:dashboard-block:1.0.0",
+  "title": "ACF 看板数据块契约",
+  "description": "看板数据块：静态可视化页面的唯一数据源。它是派生视图，不是真相源——内容必须由任务状态索引与事件日志投影得出，禁止手改。v1.0.0 定义八个核心区块（新鲜度 / 欠账 / 队列 / 任务 / 异常 / 改进台账 / 能力缺口 / 工具与审计）与六个能力区块（每个受适配层清单的 capabilities 一项控制）。能力声明为 unsupported 时对应区块不得出现，声明为 supported 时必须出现，partial 时不判。区块的取舍由能力声明决定，不由页面作者决定。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "contractRef",
+    "version",
+    "generatedAt",
+    "provenance",
+    "capabilities",
+    "blocks"
+  ],
+  "properties": {
+    "contractRef": {
+      "type": "string",
+      "const": "urn:agent-collaboration-framework:schema:dashboard-block:1.0.0",
+      "description": "本数据块所遵循的契约引用；消费端按版本分派解析。"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-.]+)?$",
+      "description": "契约版本号，语义化版本。"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "数据块生成时间（ISO 8601 带时区）。页面据此显示「数据截至」，不显示「实时」。"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "repo",
+        "commit",
+        "frameworkVersion",
+        "indexPointer",
+        "journalPointer",
+        "lastEventSeq",
+        "indexDigest",
+        "rulesDigest"
+      ],
+      "description": "出生证明：这��数据块是从哪个仓、哪个提交、哪份状态面投影出来的。没有它，页面上的数字无法追溯，等于没有证据。",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "仓库标识（owner/name）。"
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "被投影的提交。"
+        },
+        "frameworkVersion": {
+          "type": "string",
+          "minLength": 1,
+          "description": "生成该数据块时使用的框架版本。"
+        },
+        "indexPointer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "任务状态索引路径指针。"
+        },
+        "journalPointer": {
+          "type": "string",
+          "minLength": 1,
+          "description": "事件日志路径指针。"
+        },
+        "lastEventSeq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "投影所依据的末条事件序号；必须与索引的 projection.lastEventSeq 相等。"
+        },
+        "indexDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "被投影的状态索引内容摘要；用于证明「页面读的就是这份索引」。"
+        },
+        "rulesDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "本次判定实际使用的欠账规则摘要：按 x-acf-debt-rules.canonicalization 对 x-acf-debt-rules.rules 做规范序列化后取 sha256。数据块据此自证「这批欠账是按哪一版口径判出来的」——没有它，判定口径无法追溯，欠账结论就只是结论。"
+        },
+        "rulesSource": {
+          "type": "string",
+          "enum": ["framework-contract", "vendored-contract", "inline-fallback"],
+          "description": "规则来源：framework-contract=直接取自框架仓契约文件；vendored-contract=取自接入仓固化的契约包；inline-fallback=框架仓不可达时的内置副本（此时 rulesDigest 必然与契约不符，属降级信号，须被消费方看见而不是被静默接受）。"
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executorSession",
+        "gateAssurance",
+        "timing",
+        "dependencyResolution",
+        "scopeAmendment",
+        "policyPacks"
+      ],
+      "description": "接入方声明的契约支持度矩阵，取值与适配层清单的 capabilities 同源。页面据此决定能力区块的开关。",
+      "properties": {
+        "executorSession": {
+          "$ref": "#/$defs/capabilityState"
+        },
+        "gateAssurance": {
+          "$ref": "#/$defs/capabilityState"
+        },
+        "timing": {
+          "$ref": "#/$defs/capabilityState"
+        },
+        "dependencyResolution": {
+          "$ref": "#/$defs/capabilityState"
+        },
+        "scopeAmendment": {
+          "$ref": "#/$defs/capabilityState"
+        },
+        "policyPacks": {
+          "$ref": "#/$defs/capabilityState"
+        }
+      }
+    },
+    "blocks": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "freshness",
+        "debts",
+        "queue",
+        "tasks",
+        "exceptions",
+        "improvements",
+        "capabilityGaps",
+        "tooling"
+      ],
+      "description": "区块集合。八个核心区块恒存在；六个能力区块由 capabilities 决定存在与否。",
+      "properties": {
+        "freshness": {
+          "$ref": "#/$defs/freshnessBlock"
+        },
+        "debts": {
+          "$ref": "#/$defs/debtsBlock"
+        },
+        "queue": {
+          "$ref": "#/$defs/queueBlock"
+        },
+        "tasks": {
+          "$ref": "#/$defs/tasksBlock"
+        },
+        "exceptions": {
+          "$ref": "#/$defs/exceptionsBlock"
+        },
+        "improvements": {
+          "$ref": "#/$defs/improvementsBlock"
+        },
+        "capabilityGaps": {
+          "$ref": "#/$defs/capabilityGapsBlock"
+        },
+        "tooling": {
+          "$ref": "#/$defs/toolingBlock"
+        },
+        "agents": {
+          "$ref": "#/$defs/agentsBlock"
+        },
+        "gateEvidence": {
+          "$ref": "#/$defs/gateEvidenceBlock"
+        },
+        "timeline": {
+          "$ref": "#/$defs/timelineBlock"
+        },
+        "dependencyTransfer": {
+          "$ref": "#/$defs/dependencyTransferBlock"
+        },
+        "scopeAmendments": {
+          "$ref": "#/$defs/scopeAmendmentsBlock"
+        },
+        "policyHits": {
+          "$ref": "#/$defs/policyHitsBlock"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["executorSession"],
+            "properties": { "executorSession": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["agents"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["executorSession"],
+            "properties": { "executorSession": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["agents"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["gateAssurance"],
+            "properties": { "gateAssurance": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["gateEvidence"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["gateAssurance"],
+            "properties": { "gateAssurance": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["gateEvidence"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["timing"],
+            "properties": { "timing": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["timeline"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["timing"],
+            "properties": { "timing": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["timeline"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["dependencyResolution"],
+            "properties": { "dependencyResolution": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["dependencyTransfer"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["dependencyResolution"],
+            "properties": { "dependencyResolution": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["dependencyTransfer"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["scopeAmendment"],
+            "properties": { "scopeAmendment": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["scopeAmendments"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["scopeAmendment"],
+            "properties": { "scopeAmendment": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["scopeAmendments"] }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["policyPacks"],
+            "properties": { "policyPacks": { "const": "unsupported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "not": { "required": ["policyHits"] } }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "required": ["policyPacks"],
+            "properties": { "policyPacks": { "const": "supported" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "blocks": { "required": ["policyHits"] }
+        }
+      }
+    }
+  ],
+  "x-acf-debt-rules": {
+    "version": "1.0.0",
+    "note": "判定规则的数据面：欠账的**类别、严重级与依据**由本契约的 $defs 规定；本段规定**怎么测**。同一输入下不同语言的实现必须产出相同结果，因此本段是判定口径的真相源——接入方的导出器应从本文件读取，而不是各自硬编码。改动本段等于改动判定口径，须升契约版本。",
+    "canonicalization": {
+      "digestInput": "本段的 rules 对象（只取 rules，不含 version、note 与 canonicalization 自身）",
+      "digestAlgorithm": "sha256",
+      "digestPrefix": "sha256:",
+      "digestEncoding": "utf-8",
+      "steps": [
+        "对象：键按 Unicode 码点升序排序后输出；",
+        "数组：保持原序；",
+        "字符串：按 RFC 8259 最小转义（非 ASCII 字符保持原样，不写成 \\u 转义）；",
+        "无任何多余空白（分隔符为 , 与 :）；",
+        "以 UTF-8 编码取 sha256，输出小写十六进制并加前缀 sha256:"
+      ],
+      "note": "任何语言的实现按以上五步都应算出同一摘要，否则判定口径已漂移。生产方把实际所用规则的摘要写进 provenance.rulesDigest；消费方用同一算法从契约文件算出期望摘要并比对——不一致即说明该数据块不是按本契约口径产出的。规则的措辞改动也会改摘要，这是刻意的：口径变过，产出物就该被重新审视。"
+    },
+    "rules": {
+      "TASK-MISSING-SUCCESS-CRITERIA": {
+        "severity": "error",
+        "basis": "INV-01",
+        "scope": "tasks.items[]",
+        "detect": "任务的 successCriteria 缺失或为空数组"
+      },
+      "TASK-UNSPECIFIC-GATES": {
+        "severity": "warn",
+        "basis": "gate-evidence",
+        "scope": "tasks.items[]",
+        "detect": "任务的全部门禁都只做通用判据，且没有任何门禁命中该任务 scope 内的文件",
+        "genericCheckTexts": ["静态检查", "单测", "类型检查", "零 error", "构建", "冒烟", "健康检查"],
+        "scopeHitRule": "门禁的 command 或 check 文本中出现该任务 scope.files 任一项的路径、文件名，或任务标识本身"
+      },
+      "CAPABILITY-NOT-SUPPORTED": {
+        "severity": "warn",
+        "basis": "adapter-manifest.capabilities",
+        "scope": "capabilities",
+        "detect": "capabilities 中取值为 unsupported 的能力键"
+      },
+      "CAPABILITY-PARTIAL": {
+        "severity": "warn",
+        "basis": "adapter-manifest.capabilities",
+        "scope": "capabilities",
+        "detect": "capabilities 中取值为 partial 的能力键"
+      },
+      "STALE-DATA": {
+        "severity": "error",
+        "basis": "compliance-ledger",
+        "scope": "freshness",
+        "detect": "状态面末条事件的时刻距生成时刻超过 freshness.cadenceHours"
+      }
+    }
+  },
+  "$defs": {
+    "capabilityState": {
+      "type": "string",
+      "enum": ["supported", "partial", "unsupported"],
+      "description": "契约支持度：supported=完整支持；partial=部分支持（区块可渲染，需标注「部分」）；unsupported=未支持（对应区块整块不渲染）。取值与 contract-enums.capabilityStates 同源。"
+    },
+    "statusCounts": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 },
+      "description": "状态 → 计数。键取状态词汇；计数为 0 的状态可以省略。"
+    },
+    "freshnessBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "generatedAt",
+        "indexDigest",
+        "lastEventSeq",
+        "journalLastEventSeq",
+        "eventSeqMatch",
+        "cadenceHours",
+        "sources"
+      ],
+      "description": "新鲜度与来源指纹。页面必须显示生成时间与摘要；eventSeqMatch 为假时页面须显式提示「数据与状态面不一致」。",
+      "properties": {
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "indexDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "lastEventSeq": { "type": "integer", "minimum": 0 },
+        "journalLastEventSeq": { "type": "integer", "minimum": 0 },
+        "eventSeqMatch": {
+          "type": "boolean",
+          "description": "投影所用 eventSeq 是否等于事件日志末条 eventSeq；不等即数据陈旧或被改写。"
+        },
+        "cadenceHours": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该仓的回传与刷新周期阈值（小时）。超过此值未刷新即视为陈旧。"
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "description": "本数据块各部分的数据来源路径指针。"
+        }
+      }
+    },
+    "debtCode": {
+      "type": "string",
+      "enum": [
+        "TASK-MISSING-SUCCESS-CRITERIA",
+        "TASK-UNSPECIFIC-GATES",
+        "CAPABILITY-NOT-SUPPORTED",
+        "CAPABILITY-PARTIAL",
+        "STALE-DATA"
+      ],
+      "description": "欠账类别。TASK-MISSING-SUCCESS-CRITERIA 对应 INV-01（任务单必填字段非空）；其余为能力与新鲜度类欠账。"
+    },
+    "debtsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items", "counts"],
+      "description": "「还欠什么」。欠账的判定写在本契约里，不由页面作者临场判断；每条都带依据与可核对的出处。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["code", "severity", "title", "basis"],
+            "properties": {
+              "code": { "$ref": "#/$defs/debtCode" },
+              "severity": {
+                "type": "string",
+                "enum": ["error", "warn"],
+                "description": "error=按契约条款不合规；warn=能力或流程未到位，不阻断。"
+              },
+              "title": { "type": "string", "minLength": 1 },
+              "detail": { "type": ["string", "null"] },
+              "basis": {
+                "type": "string",
+                "minLength": 1,
+                "description": "判定依据：条款号或字段路径，如 INV-01、adapter-manifest.capabilities.timing。"
+              },
+              "refs": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "description": "可核对��出处：任务号、文件路径或字段路径。"
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "description": "按严重级计数。"
+        }
+      }
+    },
+    "queueBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["statusCounts", "activeCount", "archivedCount", "eventCount", "highRiskCount"],
+      "properties": {
+        "statusCounts": { "$ref": "#/$defs/statusCounts" },
+        "activeCount": { "type": "integer", "minimum": 0 },
+        "archivedCount": { "type": "integer", "minimum": 0 },
+        "eventCount": { "type": "integer", "minimum": 0, "description": "事件日志条目数。" },
+        "highRiskCount": { "type": "integer", "minimum": 0, "description": "在途任务中 R2 的条数。" }
+      }
+    },
+    "taskView": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["taskId", "status"],
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1 },
+        "contextId": { "type": ["string", "null"] },
+        "type": { "type": ["string", "null"] },
+        "title": { "type": ["string", "null"] },
+        "status": { "type": "string", "minLength": 1 },
+        "verdict": {
+          "type": ["string", "null"],
+          "description": "验收结论三级之一；未验收为 null。"
+        },
+        "verdictRationale": { "type": ["string", "null"] },
+        "riskClass": { "type": ["string", "null"] },
+        "riskRationale": { "type": ["string", "null"] },
+        "gateProfile": { "type": ["string", "null"] },
+        "agentRole": { "type": ["string", "null"] },
+        "createdAt": { "type": ["string", "null"], "format": "date-time" },
+        "deadline": { "type": ["string", "null"], "format": "date-time" },
+        "dependsOn": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "objective": { "type": ["string", "null"] },
+        "successCriteria": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "验收标准。允许为空数组——但那会构成 TASK-MISSING-SUCCESS-CRITERIA 欠账，由生成侧如实登记。"
+        },
+        "scopeFiles": { "type": "array", "items": { "type": "string" } },
+        "scopeExclusions": { "type": "array", "items": { "type": "string" } },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["command"],
+            "properties": {
+              "command": { "type": "string", "minLength": 1 },
+              "check": { "type": ["string", "null"] },
+              "threshold": {
+                "type": ["string", "number", "null"],
+                "description": "通过阈值：可以是错误数上限（数字，如 0），也可以是判定词（字符串，如 PASS）。两种形态都合法——它表达「达到什么算通过」，不是同一个量纲下的数。"
+              },
+              "scope": {
+                "type": ["string", "null"],
+                "description": "门禁的作用范围：general=通用静态检查；task=针对本任务的判据。两者皆无任务特定门禁即 TASK-UNSPECIFIC-GATES 欠账。"
+              }
+            }
+          }
+        },
+        "artifacts": { "type": "object", "additionalProperties": true },
+        "manualReview": { "type": "array", "items": { "type": "string" } },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["at", "from", "to", "by"],
+            "properties": {
+              "at": { "type": "string", "format": "date-time" },
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 },
+              "by": { "type": "string", "minLength": 1 },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "tasksBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/taskView" }
+        }
+      }
+    },
+    "exceptionsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["deadLetters", "reworkProposals", "pendingApprovals"],
+      "properties": {
+        "deadLetters": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+        "reworkProposals": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+        "pendingApprovals": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+      }
+    },
+    "improvementsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["total", "activeCount", "byStatus", "byType", "bySource", "items"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "activeCount": { "type": "integer", "minimum": 0 },
+        "byStatus": { "$ref": "#/$defs/statusCounts" },
+        "byType": { "$ref": "#/$defs/statusCounts" },
+        "bySource": { "$ref": "#/$defs/statusCounts" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["improvementId", "status", "title"],
+            "properties": {
+              "improvementId": { "type": "string", "minLength": 1 },
+              "status": { "type": "string", "minLength": 1 },
+              "title": { "type": "string", "minLength": 1 },
+              "type": { "type": ["string", "null"] },
+              "layer": { "type": ["string", "null"] },
+              "source": { "type": ["string", "null"] },
+              "relatedTaskId": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "capabilityGapsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["declared", "unsupported", "partial", "missingBlocks"],
+      "description": "能力缺口：声明了什么、哪些没支持、哪些区块因此没有出现。missingBlocks 列出「声明 supported 但区块缺失」的情况——那是数据块自身的不完整，必须显式暴露而不是静默。",
+      "properties": {
+        "declared": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/capabilityState" }
+        },
+        "unsupported": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "partial": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "missingBlocks": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "声明为 supported 却没有对应区块的能力键。"
+        }
+      }
+    },
+    "toolingBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["auditSummary", "toolContracts", "deliveryPacks"],
+      "description": "工具与审计：工具调用摘要、工具契约清单与交付包摘要。",
+      "properties": {
+        "auditSummary": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["total"],
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "byResult": { "$ref": "#/$defs/statusCounts" },
+            "byTool": { "$ref": "#/$defs/statusCounts" }
+          }
+        },
+        "toolContracts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["toolId"],
+            "properties": {
+              "toolId": { "type": "string", "minLength": 1 },
+              "category": { "type": ["string", "null"] },
+              "sideEffect": { "type": ["string", "null"] },
+              "allowedRoles": { "type": "array", "items": { "type": "string" } },
+              "description": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "deliveryPacks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "packageId": { "type": ["string", "null"] },
+              "fileName": { "type": ["string", "null"] },
+              "generatedAt": { "type": ["string", "null"] },
+              "counts": { "type": "object", "additionalProperties": true }
+            }
+          }
+        }
+      }
+    },
+    "agentsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "description": "执行者角色声明（能力键 executorSession 控制）。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["agentId", "role"],
+            "properties": {
+              "agentId": { "type": "string", "minLength": 1 },
+              "role": { "type": "string", "minLength": 1 },
+              "availability": { "type": ["string", "null"] },
+              "skills": { "type": "array", "items": { "type": "string" } },
+              "note": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "gateEvidenceBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["commands", "declared"],
+      "description": "门禁证据（能力键 gateAssurance 控制）。",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["command"],
+            "properties": {
+              "command": { "type": "string", "minLength": 1 },
+              "check": { "type": ["string", "null"] },
+              "threshold": { "type": ["string", "number", "null"] }
+            }
+          }
+        },
+        "declared": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "timelineBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "description": "周期时间（能力键 timing 控制）。未声明支持的接入方不得出现本区块。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["taskId"],
+            "properties": {
+              "taskId": { "type": "string", "minLength": 1 },
+              "queuedAt": { "type": ["string", "null"], "format": "date-time" },
+              "dispatchedAt": { "type": ["string", "null"], "format": "date-time" },
+              "firstProgressAt": { "type": ["string", "null"], "format": "date-time" },
+              "receiptAt": { "type": ["string", "null"], "format": "date-time" },
+              "verifiedAt": { "type": ["string", "null"], "format": "date-time" },
+              "mergedAt": { "type": ["string", "null"], "format": "date-time" },
+              "totalMs": { "type": ["integer", "null"], "minimum": 0 },
+              "stageDurationsMs": {
+                "type": "object",
+                "additionalProperties": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "dependencyTransferBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "description": "上游非终态时的转接记录（能力键 dependencyResolution 控制）。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["upstreamTaskId", "basis"],
+            "properties": {
+              "upstreamTaskId": { "type": "string", "minLength": 1 },
+              "resolvedTo": { "type": ["string", "null"] },
+              "basis": { "type": "string", "minLength": 1 },
+              "at": { "type": ["string", "null"], "format": "date-time" },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "scopeAmendmentsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "description": "范围原地追加留痕（能力键 scopeAmendment 控制）。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["taskId", "count"],
+            "properties": {
+              "taskId": { "type": "string", "minLength": 1 },
+              "count": { "type": "integer", "minimum": 0 },
+              "amendments": { "type": "array", "items": { "type": "object", "additionalProperties": true } }
+            }
+          }
+        }
+      }
+    },
+    "policyHitsBlock": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["items"],
+      "description": "策略命中（能力键 policyPacks 控制）。",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["ruleId"],
+            "properties": {
+              "ruleId": { "type": "string", "minLength": 1 },
+              "severity": { "type": ["string", "null"] },
+              "subject": { "type": ["string", "null"] },
+              "evidence": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

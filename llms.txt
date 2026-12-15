@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.8.1 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 48 条
+> 版本：framework 2.9.0 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 52 条
 
 ## 1. 你是 Agent 时，先记这三条
 
@@ -38,6 +38,7 @@
 - `docs/solo-review.md` — 一人开发下的终审：自签的声明、补偿控制与边界（小团队/单人必读）
 - `docs/private-repo-branch-guard.md` — 私有仓分支门禁的两层落地（接入时读）
 - `docs/roles.md` — 角色模型（查阅）
+- `docs/dashboard-contract.md` — 看板数据块：静态可视化页面的数据来源与区块规则（要出看板时读）
 - `docs/rfc/` — RFC 提案模板与已接受提案（改动规范前读）
 
 ## 3. 命令（可以照抄）
@@ -60,7 +61,7 @@ python -m conformance.adapter.run_adapter \
 python conformance/gen_docs.py
 ```
 
-## 4. 文件地图（规范正文 18 篇，篇数由阅读清单算出）
+## 4. 文件地图（规范正文 19 篇，篇数由阅读清单算出）
 
 | 路径 | 一句话 |
 | --- | --- |
@@ -85,6 +86,7 @@ python conformance/gen_docs.py
 | `docs/solo-review.md` | 一人开发下的终审：自签的声明、补偿控制与边界（小团队/单人必读） |
 | `docs/private-repo-branch-guard.md` | 私有仓分支门禁的两层落地（接入时读） |
 | `docs/roles.md` | 角色模型（查阅） |
+| `docs/dashboard-contract.md` | 看板数据块：静态可视化页面的数据来源与区块规则（要出看板时读） |
 | `docs/rfc/` | RFC 提案模板与已接受提案（改动规范前读） |
 | `docs/task-contract.md` | 任务单与工件契约（Core） |
 | `docs/state-machine.md` | 状态机与事件溯源（Core） |
@@ -93,7 +95,7 @@ python conformance/gen_docs.py
 
 ## 5. 反例即覆盖率
 
-`conformance/expected.json` 登记了 48 条反例，每条带预期错误码与理由。
+`conformance/expected.json` 登记了 52 条反例，每条带预期错误码与理由。
 反例不触发预期错误码，等同于该条款失去护栏——这是本项目最硬的一条工程约定：
 **新增条款/护栏时先写反例，再写实现**（见 `CONTRACTS.md`）。
 

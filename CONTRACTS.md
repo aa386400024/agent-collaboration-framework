@@ -27,6 +27,7 @@
 | 适配层报告 | `schemas/adapter-report.schema.json` | 1.1.0 | JSON | 框架侧台账（`compliance/`）、接入方 CI |
 | 策略包 | `schemas/policy-pack.schema.json` | 1.1.0 | JSON | 适配层（项目级断言） |
 | 模型身份 | `schemas/model-identity.schema.json` | 1.0.0 | JSON | reviewer、审计、台账 |
+| 看板数据块 | `schemas/dashboard-block.schema.json` | 1.0.0 | JSON | 接入方的静态可视化页面（派生视图，非真相源） |
 
 契约 `$id` 统一形如 `urn:agent-collaboration-framework:schema:<name>:<version>`；版本号必须与 `schemas/versions.json` 的 `contracts.<name>.version` 一致（V12）。
 

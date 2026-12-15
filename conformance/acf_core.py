@@ -37,6 +37,7 @@ SCHEMA_FILES: dict[str, str] = {
     "adapter-report": "schemas/adapter-report.schema.json",
     "policy-pack": "schemas/policy-pack.schema.json",
     "model-identity": "schemas/model-identity.schema.json",
+    "dashboard-block": "schemas/dashboard-block.schema.json",
 }
 
 # 契约名 → 护栏编号（用于错误码前缀）
@@ -65,6 +66,7 @@ FIXTURE_SCHEMA_BY_DIR: dict[str, str] = {
     "state": "task-state-index",
     "state-event": "state-event",
     "executor-session": "executor-session",
+    "dashboard-block": "dashboard-block",
 }
 
 

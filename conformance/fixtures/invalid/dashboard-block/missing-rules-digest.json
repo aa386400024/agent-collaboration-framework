@@ -1,0 +1,212 @@
+{
+  "contractRef": "urn:agent-collaboration-framework:schema:dashboard-block:1.0.0",
+  "version": "1.0.0",
+  "generatedAt": "2026-01-01T00:00:00Z",
+  "provenance": {
+    "repo": "example-org/example-service",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "frameworkVersion": "2.9.0",
+    "indexPointer": "state/task-state-index.json",
+    "journalPointer": "state/journal.jsonl",
+    "lastEventSeq": 128,
+    "indexDigest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  },
+  "capabilities": {
+    "executorSession": "supported",
+    "gateAssurance": "partial",
+    "timing": "unsupported",
+    "dependencyResolution": "unsupported",
+    "scopeAmendment": "partial",
+    "policyPacks": "unsupported"
+  },
+  "blocks": {
+    "freshness": {
+      "generatedAt": "2026-01-01T00:00:00Z",
+      "indexDigest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "lastEventSeq": 128,
+      "journalLastEventSeq": 128,
+      "eventSeqMatch": true,
+      "cadenceHours": 168,
+      "sources": {
+        "index": "state/task-state-index.json",
+        "journal": "state/journal.jsonl",
+        "improvementLog": "state/improvement-log.json"
+      }
+    },
+    "debts": {
+      "items": [
+        {
+          "code": "TASK-MISSING-SUCCESS-CRITERIA",
+          "severity": "error",
+          "title": "任务单缺验收标准",
+          "detail": "EX-901 的 successCriteria 为空数组",
+          "basis": "INV-01",
+          "refs": [
+            "EX-901"
+          ]
+        },
+        {
+          "code": "CAPABILITY-NOT-SUPPORTED",
+          "severity": "warn",
+          "title": "能力未支持：timing",
+          "detail": "对应区块 timeline 不渲染",
+          "basis": "adapter-manifest.capabilities.timing",
+          "refs": [
+            "timing"
+          ]
+        }
+      ],
+      "counts": {
+        "error": 1,
+        "warn": 1
+      }
+    },
+    "queue": {
+      "statusCounts": {
+        "ready": 2,
+        "working": 1
+      },
+      "activeCount": 3,
+      "archivedCount": 41,
+      "eventCount": 128,
+      "highRiskCount": 1
+    },
+    "tasks": {
+      "items": [
+        {
+          "taskId": "EX-901",
+          "contextId": "example-context",
+          "type": "implementation",
+          "title": "示例任务：验收标准齐备",
+          "status": "ready",
+          "verdict": null,
+          "riskClass": "R1",
+          "gateProfile": "standard",
+          "agentRole": "executor",
+          "createdAt": "2025-12-31T09:00:00Z",
+          "deadline": null,
+          "dependsOn": [],
+          "objective": "示例目标。",
+          "successCriteria": [
+            "示例判据一",
+            "示例判据二"
+          ],
+          "scopeFiles": [
+            "src/example.ts"
+          ],
+          "scopeExclusions": [],
+          "gates": [
+            {
+              "command": "make check",
+              "check": "静态检查",
+              "threshold": "0 error",
+              "scope": "general"
+            },
+            {
+              "command": "make verify-example",
+              "check": "示例专项判据",
+              "threshold": "PASS",
+              "scope": "task"
+            }
+          ],
+          "artifacts": {},
+          "manualReview": [],
+          "history": [
+            {
+              "at": "2025-12-31T09:00:00Z",
+              "from": "backlog",
+              "to": "ready",
+              "by": "orchestrator"
+            }
+          ]
+        }
+      ]
+    },
+    "exceptions": {
+      "deadLetters": [],
+      "reworkProposals": [],
+      "pendingApprovals": []
+    },
+    "improvements": {
+      "total": 4,
+      "activeCount": 1,
+      "byStatus": {
+        "candidate": 1,
+        "done": 3
+      },
+      "byType": {
+        "gap": 4
+      },
+      "bySource": {
+        "review": 4
+      },
+      "items": [
+        {
+          "improvementId": "IM-001",
+          "status": "candidate",
+          "title": "示例改进条目",
+          "type": "gap",
+          "layer": "adapter",
+          "source": "review",
+          "relatedTaskId": "EX-901"
+        }
+      ]
+    },
+    "capabilityGaps": {
+      "declared": {
+        "executorSession": "supported",
+        "gateAssurance": "partial",
+        "timing": "unsupported",
+        "dependencyResolution": "unsupported",
+        "scopeAmendment": "partial",
+        "policyPacks": "unsupported"
+      },
+      "unsupported": [
+        "timing",
+        "dependencyResolution",
+        "policyPacks"
+      ],
+      "partial": [
+        "gateAssurance",
+        "scopeAmendment"
+      ],
+      "missingBlocks": []
+    },
+    "agents": {
+      "items": [
+        {
+          "agentId": "AGENT-EXECUTOR-001",
+          "role": "executor",
+          "availability": "available",
+          "skills": [
+            "implementation"
+          ],
+          "note": null
+        }
+      ]
+    },
+    "tooling": {
+      "auditSummary": {
+        "total": 3,
+        "byResult": {
+          "allowed": 3
+        },
+        "byTool": {
+          "TOOL-STATE-STORE": 3
+        }
+      },
+      "toolContracts": [
+        {
+          "toolId": "TOOL-STATE-STORE",
+          "category": "state-store",
+          "sideEffect": "restricted-write",
+          "allowedRoles": [
+            "orchestrator"
+          ],
+          "description": "示例工具契约。"
+        }
+      ],
+      "deliveryPacks": []
+    }
+  }
+}

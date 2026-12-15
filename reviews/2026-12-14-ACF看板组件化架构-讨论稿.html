@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ACF 企业级看板 · 组件化架构（讨论稿）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f7f5f0; --card:#fff; --line:#e9e3d6; --line-soft:#f1ece2;
+    --ink:#14171e; --ink2:#3a4256; --muted:#7c7a72;
+    --primary:#2f6f5e; --primary-soft:rgba(47,111,94,.08);
+    --warn:#c97b3f; --warn-soft:rgba(201,123,63,.11);
+    --bad:#b06367; --bad-soft:rgba(176,99,103,.09);
+    --slate:#5b6b7a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:'Outfit',system-ui,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(900px 420px at 8% -6%,rgba(47,111,94,.05),transparent 70%),radial-gradient(760px 380px at 104% 2%,rgba(201,123,63,.05),transparent 70%);background-repeat:no-repeat}
+  .wrap{max-width:1040px;margin:0 auto;padding:56px 24px 80px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);font-weight:600}
+  h1{font-family:'DM Serif Display',serif;font-weight:400;font-size:31px;line-height:1.26;margin:14px 0 0}
+  .lede{margin:16px 0 0;font-size:16px;color:var(--ink2);max-width:64ch}
+  .lede b{color:var(--ink);font-weight:600}
+  hr.rule{border:0;border-top:1px solid var(--line);margin:40px 0 0}
+  section{padding-top:40px}
+  h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:23px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+  h2 svg{width:19px;height:19px;flex:none;color:var(--primary)}
+  h3{font-size:15px;font-weight:600;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px;max-width:70ch}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 4px 16px -2px rgba(0,0,0,.05)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media(max-width:880px){.grid2,.grid4{grid-template-columns:1fr}}
+  .statstrip{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 4px 16px -2px rgba(0,0,0,.05)}
+  .stat{flex:1 1 170px;padding:16px 18px;border-right:1px solid var(--line-soft)}
+  .stat:last-child{border-right:0}
+  .stat .n{font-size:25px;font-weight:600;line-height:1.15;letter-spacing:-.02em}
+  .stat .n.bad{color:var(--bad)} .stat .n.acc{color:var(--primary)} .stat .n.warn{color:var(--warn)}
+  .stat .l{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .cause{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:12px;padding:14px 16px}
+  .cause h3{margin:0 0 5px}
+  .cause p{margin:0;font-size:13px;color:var(--ink2)}
+  .cause .tag{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--bad);display:block;margin-bottom:4px}
+  .layer{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 18px;position:relative}
+  .layer .own{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--primary);letter-spacing:.06em}
+  .layer.p{background:linear-gradient(180deg,var(--primary-soft),transparent 55%)}
+  .layer ul{margin:8px 0 0;padding-left:17px;font-size:13px;color:var(--ink2)}
+  .layer li{margin-bottom:4px}
+  .tree{font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.85;white-space:pre;overflow-x:auto;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--ink2)}
+  .tree b{color:var(--primary);font-weight:500}
+  .tree i{color:var(--muted);font-style:normal}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;padding:0 11px 8px;border-bottom:1px solid var(--line)}
+  td{padding:10px 11px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  code{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--primary-soft);color:var(--primary);padding:1px 6px;border-radius:5px}
+  .chip{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:#fdfcfa;color:var(--ink2)}
+  .chip.p{border-color:rgba(47,111,94,.35);color:var(--primary);background:var(--primary-soft)}
+  .chip.w{border-color:rgba(201,123,63,.35);color:#8a5227;background:var(--warn-soft)}
+  .chip.b{border-color:rgba(176,99,103,.3);color:#8c4b4e;background:var(--bad-soft)}
+  ul.tight{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink2)}
+  ul.tight li{margin-bottom:5px}
+  ul.tight b{color:var(--ink)}
+  .note{border-left:2px solid var(--warn);padding:2px 0 2px 13px;color:var(--ink2);font-size:13.5px}
+  .ok{border-left:2px solid var(--primary);padding:2px 0 2px 13px;color:var(--ink2);font-size:13.5px}
+  .q{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+  .q .qh{font-weight:600;font-size:14.5px;margin-bottom:5px}
+  .q .qa{font-size:13.5px;color:var(--ink2)}
+  .q .qm{font-size:12.5px;color:var(--muted);margin-top:7px}
+  .badge-rec{display:inline-block;background:var(--primary);color:#fff;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:8px;vertical-align:2px}
+  footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+  .tagline{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted)}
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:center}
+  @media(max-width:880px){.flow{grid-template-columns:1fr}.flow .ar{display:none}}
+  .ar{color:var(--primary);opacity:.6}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 15px}
+  .box .bt{font-weight:600;font-size:14px;margin-bottom:4px}
+  .box .bd{font-size:12.5px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">ACF · 看板重构 · 讨论稿</div>
+  <h1>问题不是「没用 Vue」，是这个仓里有两套前端栈</h1>
+  <p class="lede">
+    <b>admin-dashboard</b> 已经是 Vue 3.5 + Naive UI + ECharts + Tailwind + TypeScript + vue-tsc + unplugin 按需引入，组件目录结构完整。
+    而 <b>web/orchestration</b> 是 355 行 <code>innerHTML</code> 字符串拼接、手工 <code>querySelectorAll</code> 绑事件、手写 CSS class —— 全仓唯一没跟上的模块。
+    重构的重点因此不是「引入框架」，是<b>把看板并进已有的那套栈</b>。
+  </p>
+
+  <div class="statstrip" style="margin-top:26px">
+    <div class="stat"><div class="n bad">13 / 39</div><div class="l">快照投影保留 / 丢弃的任务字段</div></div>
+    <div class="stat"><div class="n bad">3</div><div class="l">已算好却没被页面用的聚合</div></div>
+    <div class="stat"><div class="n bad">0</div><div class="l">校验快照新鲜度的门禁</div></div>
+    <div class="stat"><div class="n acc">1</div><div class="l">仓内已有 Vue 3 企业栈</div></div>
+  </div>
+
+  <hr class="rule" />
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>「不准确」的四个根因（实测）</h2>
+    <p class="sub">先更正我上一轮的一处判断：<code>data.js</code> 与 <code>orchestration-snapshot.json</code> <b>当前完全一致</b>（同一次双写，<code>cli.mjs:192</code>），counts 的形状差异也不是错。所以不是数据错位。</p>
+    <div class="grid2">
+      <div class="cause">
+        <span class="tag">根因 A · 信息被裁剪</span>
+        <h3>快照只投影 13 个字段</h3>
+        <p>索引里的在途任务有 39 个字段。丢掉的 26 个里包含：<b>scope 11/11</b>、<b>gates 11/11</b>、<b>riskClass 11/11</b>、<b>createdAt 11/11</b>、<b>successCriteria 7/11</b>、<b>history 6/11</b>、<b>dependsOn 3/11</b> —— 任务的验收标准、范围、门禁结果、风险等级、时间轴、依赖关系，页面一条都看不到。</p>
+      </div>
+      <div class="cause">
+        <span class="tag">根因 B · 已算好的没用</span>
+        <h3>三处聚合被忽略</h3>
+        <p><code>protocolView</code>（含 dependsOn / statusMap / capabilityDeclarations / unknownStatuses）、<code>auditSummary</code>（650 次工具调用，allowed 650 / denied 0）、<code>toolAudits</code>（15 条明细）都在快照里，页面一条都没渲染。</p>
+      </div>
+      <div class="cause">
+        <span class="tag">根因 C · 失败静默降级</span>
+        <h3>刷新失败只 warn</h3>
+        <p><code>cli.mjs:209-212</code> 的 catch 只 <code>console.warn</code> 后返回 null，<b>不阻断</b>；且内容未变时 <code>data.js</code> 连 generatedAt 都不重写（<code>cli.mjs:179-190</code>）。快照可以长期停在旧状态，没有任何人知道。</p>
+      </div>
+      <div class="cause">
+        <span class="tag">根因 D · 假自动刷新</span>
+        <h3>3 秒重读同一个静态文件</h3>
+        <p><code>app.js:326-351</code> 每 3 秒重新注入 <code>data.js?t=…</code>。但那是<b>提交进仓的静态文件</b>——没人跑 CLI 并提交，页面永远读到同一份。「自动刷新」制造了页面是活的错觉。</p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:16px">
+      CI 侧同样有缺口：<code>ledger.yml</code> 只跑 <code>events verify</code>（哈希链 + 索引投影）、<code>worklog verify</code>、<code>bypass-audit</code>，<b>没有任何一步校验快照</b>。快照陈旧不会让门禁变红。
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>三层架构：跟走的应该是契约，不是代码</h2>
+    <p class="sub">ACF 是规范仓（<code>NON-GOALS</code> 第 1 条：本仓永不做运行时）。让它背 Vue 工具链会把「装 ACF」变成「装 Node 工具链」，纯 Python 接入方直接被卡住。</p>
+    <div class="grid2" style="grid-template-columns:1fr">
+      <div class="layer p">
+        <div class="own">LAYER 1 · 数据契约层 —— 放 ACF 通用层</div>
+        <ul>
+          <li><b>看板数据块 schema</b>：有哪些区块、每块什么字段、来源指针是什么</li>
+          <li><b>能力→维度映射表</b>：哪个 capability 控制哪个区块（unsupported 就整块不渲染）</li>
+          <li><b>新鲜度与指纹约定</b>：数据块必须带 journal 末条 eventSeq、index projection、内容摘要</li>
+          <li>纯 JSON Schema + 一张映射表，<b>零前端代码</b>，随 contracts 包 vendor</li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="own">LAYER 2 · 组件层 —— 放接入仓，或独立仓 @acf/dashboard-kit</div>
+        <ul>
+          <li>Vue 3 组件库（mofang 直接复用 admin-dashboard 的栈：Naive UI / ECharts / Tailwind / TS）</li>
+          <li>props 契约由 Layer 1 定，组件本身不含任何项目取值</li>
+          <li>接入方也可只按契约自建 —— 契约是强制的，组件库是<b>可选加速器</b></li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="own">LAYER 3 · 装配层 —— 放接入仓</div>
+        <ul>
+          <li>薄外壳：引入数据块、声明启用哪些区块、传 props</li>
+          <li>构建期把数据烤进静态产物 → <b>零运行时</b>，符合 <code>NON-GOALS</code> 第 1、2 条</li>
+          <li>产物是普通静态目录：仓内可用、可作 CI artifact、可推 Pages</li>
+        </ul>
+      </div>
+    </div>
+    <div class="ok" style="margin-top:16px">
+      关键判断：<b>「跟着走」的是契约与维度清单，不是 Vue 代码。</b> 「该显示什么、数据从哪来、怎么证明没过期」必须全项目一致；「用什么渲染」可以是接入方的自由——mofang 用 Vue 3，纯 Python 接入方用零依赖 HTML，都不违约。
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v5H4zM4 13h7v7H4zM15 13h5v7h-5z"/></svg>组件树（按实测字段，不是想象的）</h2>
+    <p class="sub">左边是页面上该有的东西，右边标出它依赖哪些现在被丢掉的数据。</p>
+    <div class="tree"><b>OrchestrationDashboard</b>            <i>// 顶层：装配 + 数据指纹</i>
+├── <b>DataFreshnessBar</b>              <i>// 生成时间 + 摘要 + 与 journal 的 eventSeq 对账</i>
+├── <b>CapabilityNotice</b>              <i>// capabilities: partial → 黄色提示；unsupported → 整块不渲染</i>
+├── <b>QueueOverview</b>
+│   ├── <b>StatusDistributionChart</b>    <i>// ECharts，10 态；零值态折叠不占格</i>
+│   └── <b>ThroughputStat</b>            <i>// 事件 4,208 · 在途 11 · 归档 876</i>
+├── <b>TaskBoard</b>
+│   ├── <b>TaskFilterBar</b>             <i>// 状态 / 类型 / 风险 / 阶段；886 条要分页或虚拟滚动</i>
+│   └── <b>TaskCard</b>
+│       ├── <b>StatusBadge</b> <b>RiskBadge</b> <b>GateProfileBadge</b>
+│       ├── <b>ScopeSummary</b>           <i>// ← scope，11/11 有，现被丢</i>
+│       ├── <b>SuccessCriteriaList</b>    <i>// ← successCriteria，7/11 有，现被丢</i>
+│       ├── <b>GateResultList</b>        <i>// ← gates，11/11 有，现被丢</i>
+│       ├── <b>DependencyChips</b>       <i>// ← dependsOn / protocolView</i>
+│       └── <b>EvidenceDrawer</b>        <i>// ← 任务单 · 回执 · 交付记录 三处指针</i>
+├── <b>TimelinePanel</b>                 <i>// ← history，6/11 有；createdAt，11/11 有</i>
+├── <b>DeadLetterPanel</b> <b>ReworkPanel</b> <b>PendingApprovalPanel</b>
+├── <b>ImprovementLedger</b>             <i>// 90 条：分状态/类型/来源筛选 + 末次流转</i>
+├── <b>ToolAuditPanel</b>                <i>// ← auditSummary 650 次 + toolAudits 15 条</i>
+├── <b>AgentCardPanel</b> <b>ToolContractPanel</b> <b>DeliveryPackPanel</b>
+└── <b>ArchiveBrowser</b>                <i>// 876 条归档分片加载，不塞首屏</i></div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>「准确」靠什么保证：六条，每条都可机检</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>① 数据块带来源指纹</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">journal 末条 <code>eventSeq</code> + index 的 <code>projection.lastEventSeq</code> + 内容摘要。页面对不上就显式提示「数据与状态面不一致」，而不是默默显示旧值。</p>
+      </div>
+      <div class="card">
+        <h3>② 快照重跑幂等</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">CI 里连续生成两次，比对摘要必须一致 —— 这是「投影忠实」的机器版，对应 INV-15。</p>
+      </div>
+      <div class="card">
+        <h3>③ 生成失败必须阻断</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">把 <code>cli.mjs:209-212</code> 的静默 warn 改成门禁里的 error。陈旧看板比没有看板更危险。</p>
+      </div>
+      <div class="card">
+        <h3>④ 快照纳入门禁</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">新增一道检查：快照的 eventSeq 是否等于索引的 eventSeq。不等即红。</p>
+      </div>
+      <div class="card">
+        <h3>⑤ 维度由能力声明驱动</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">按 <code>capabilities</code> 决定区块开关。unsupported 整块不渲染，partial 显式标注 —— 不替一个从未实现的机制背书。</p>
+      </div>
+      <div class="card">
+        <h3>⑥ 数据块过 Schema</h3>
+        <p style="margin:0;font-size:13.5px;color:var(--ink2)">数据块本身是一份 ACF 契约产物，必须过 JSON Schema 校验，并由一条护栏守住。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>四个待定决策</h2>
+    <div class="q">
+      <div class="qh">① 组件库放哪？<span class="badge-rec">建议：独立仓 @acf/dashboard-kit</span></div>
+      <div class="qa">放 ACF 仓内 → 通用层背 Node 工具链，边界变浑；放接入仓 → 回到「每个项目重写」；<b>独立仓</b>让 ACF 只持契约，组件库独立版本化与测试，mofang 装上即得专业 UI。</div>
+      <div class="qm">若选独立仓：ACF 侧新增「看板数据契约 + 能力→维度映射表」；组件库侧新增 Vue 3 组件集。</div>
+    </div>
+    <div class="q">
+      <div class="qh">② 数据是构建期静态还是运行时 API？<span class="badge-rec">建议：构建期静态</span></div>
+      <div class="qa">做成活页面需要后端供数 → 那就是运行时，直接撞 <code>NON-GOALS</code> 第 1 条。Vue 只能用于<b>构建期渲染</b>，产物是普通静态目录。</div>
+      <div class="qm">代价：数据新鲜度靠 CI 重建解决，页面必须显式标注生成时间与指纹。</div>
+    </div>
+    <div class="q">
+      <div class="qh">③ 通用维度清单写多细？</div>
+      <div class="qa">mofang 的 3 项 unsupported + 2 项 partial 是第一个真实样本。清单太粗则页面信息不足，太细则第二个接入方又要改通用层 —— 需要用第二个接入方来验证。</div>
+      <div class="qm">建议：先只定「必须有的 6 个区块 + 能力开关」，其余按接入方增量申请。</div>
+    </div>
+    <div class="q">
+      <div class="qh">④ 现有 web/orchestration 页面怎么退场？</div>
+      <div class="qa">通用渲染器看到的数据<b>多于</b>现有页面。但它是仓内既有路径、可能被文档与流程引用。</div>
+      <div class="qm">建议：并行一段时间，新页面接管后删旧的；过渡期在两处互相注明，避免两套事实并存。</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>讨论稿 · 非实现</span>
+    <span>样本：mofang-nestjs · 快照 2026-12-13T16:58:47Z</span>
+    <span>ACF framework 2.8.0</span>
+  </footer>
+</div>
+</body>
+</html>
