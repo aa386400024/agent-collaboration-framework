@@ -63,13 +63,13 @@
 
 ## 2. 适配层清单骨架（复制这段，改占位符）
 
-这段是 `adapter-manifest` 1.2.0 的完整骨架，**填完就能被校验器接受**（本仓的 V22 会拿它对着契约校验）。只列接入方**真的支持**的工具类别——未列出的类别按不可用处理。
+这段是 `adapter-manifest` 1.3.0 的完整骨架，**填完就能被校验器接受**（本仓的 V22 会拿它对着契约校验）。只列接入方**真的支持**的工具类别——未列出的类别按不可用处理。
 
 ```json
 {
   "fileKind": "adapter-manifest",
   "schemaVersion": "1.2.0",
-  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.2.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.3.0",
   "projectId": "<项目标识>",
   "frameworkVersionRange": ">=2.10.0 <3.0.0",
   "vendoredContracts": "<契约包路径>",
@@ -128,6 +128,7 @@
     "verdictBefore": 0,
     "taskSheetBefore": null,
     "receiptBefore": null,
+    "invariantSince": null,
     "note": "无历史债务"
   },
   "roleBindings": [
@@ -164,7 +165,7 @@
 
 | 契约 | 版本 | 什么时候碰到它 |
 | --- | --- | --- |
-| `adapter-manifest` | 1.2.0 | 清单本身（B2） |
+| `adapter-manifest` | 1.3.0 | 清单本身（B2） |
 | `task-sheet` | 1.4.1 | 立项与任务单（B3） |
 | `state-event` | 1.1.0 | 每次状态变化追加的事件（B3） |
 | `task-state-index` | 1.3.0 | 状态索引（由日志投影，B3） |
@@ -297,7 +298,7 @@ git clone <框架仓地址> <框架仓路径>
 1. 把 §2 的清单骨架写成 `<编排目录>/<清单文件名>`，逐项替换占位符。
 2. 守 §2 的六条约束；不确定的字段**显式声明**，不要留空。
 
-**验证**：清单能被 `adapter-manifest` 1.2.0 校验通过；`frameworkVersionRange` 覆盖 `<框架版本>`。
+**验证**：清单能被 `adapter-manifest` 1.3.0 校验通过；`frameworkVersionRange` 覆盖 `<框架版本>`。
 
 **做砸了怎么办**
 
@@ -405,7 +406,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 | 码 | 含义 | 典型原因 | 处置 |
 | --- | --- | --- | --- |
-| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间写错 | 按消息改对应字段；形状以 `adapter-manifest` 1.2.0 为准 |
+| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间写错 | 按消息改对应字段；形状以 `adapter-manifest` 1.3.0 为准 |
 | A2 | 版本区间不匹配 | 升级框架后没回填清单 | 复核字段对齐后回填区间，不要直接放宽到不含实际用量的区间 |
 | A3 | 事件日志问题 | 日志不存在、`eventSeq` 不严格递增、事件不满足契约 | 事件是唯一写面；按状态机迁移表重放 |
 | A4 | 状态索引问题 | 索引不存在、不满足契约、同一任务同时出现在在途与归档 | 由日志重建投影，别手改 |

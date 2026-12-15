@@ -973,30 +973,71 @@ def _apply_tolerance(
 ) -> list[tuple[str, str]]:
     """把历史存量从通用不变量的命中里分出去。
 
-    口径与 A5 / A6 一致：清单声明的 `legacyTolerance` 划出切点，
-    切点之前产生的历史事实按历史债记账，不阻断；切点之后的新事实一律按 error。
+    三层切点，口径各不相同：
 
-    任务单与回执的切点已在**装载阶段**处理（不进事实面），这里只剩事件日志：
-    事件是 append-only 的历史流，切点按 `eventSeq` 划（与 A3 同口径），
-    无法在装载时按对象剔除，只能在命中后按事件标识回查。
+    1. **事实类型切点**（`taskSheetBefore` / `receiptBefore`）：在**装载阶段**生效——
+       切点前的任务单 / 回执根本不进事实面。与 A5 / A6 完全一致。
 
-    为什么必须显式处理：通用不变量是对**存量数据**求值的，
-    而接入仓的历史单据是在框架还没有这些判据的年代写下的。
-    不划切点就直接阻断，等于要求接入方先补齐几千条历史记录的审批与模型身份——
-    那不是「合规」，是「把没做过的终审补写成做过」。2.5.0 收紧 gateProfile 词表时
-    框架就因为同样的问题判死过一批存量单据（那次靠读时别名补了迁移窗口）。
+    2. **事件序号切点**（`verdictBefore`）：事件是 append-only 历史流，切点按
+       `eventSeq` 划，无法在装载时按对象剔除，只能在命中后按事件标识回查。
+
+    3. **判据切点**（`invariantSince`）：按 INV 编号声明「这条判据从何时起对我强制」。
+       这层的存在是因为**新判据加进来时，接入方的存量数据必然被判死**——
+       2.5.0 加的 INV-29（终审）/ INV-30（模型身份）/ INV-32（档位下限），
+       对一个早已存在的仓来说等于「历史单据今天突然不合规」。
+       统一切点表达不了这件事：同一批事实里 INV-01 早就在管，INV-32 刚加管，
+       一个时间点切不开。按判据切才说得清「老事实适用老判据，新事实适用新判据」。
+
+    没声明 `invariantSince` 时，行为与此前完全一致（按框架默认口径全量判定）。
     """
     tolerance = manifest.get("legacyTolerance") or {}
     verdict_before = tolerance.get("verdictBefore")
-    if verdict_before is None:
-        return findings
+    invariant_since = tolerance.get("invariantSince") or {}
 
     kept: list[tuple[str, str]] = []
     for code, message in findings:
-        if code == "INV-27" and _event_seq_before(message, facts, int(verdict_before)):
+        if code == "INV-27" and verdict_before is not None:
+            if _event_seq_before(message, facts, int(verdict_before)):
+                continue
+        if code in invariant_since and _fact_before(message, facts, invariant_since[code]):
             continue
         kept.append((code, message))
     return kept
+
+
+def _fact_before(message: str, facts: Facts, cutoff: str) -> bool:
+    """判断一条命中所涉及的事实是否早于该判据的生效切点。
+
+    命中消息里带任务标识（如 `AF-962`），按标识回查它的事实时间：
+    任务单看 `createdAt`，回执看生成时间，都没有就用索引条目时间。
+    查不到时间时**不豁免**——宁可多拦一条，也不把新事实误判成历史债。
+    """
+    when = parse_dt(cutoff)
+    if when is None:
+        return False
+    task_ids = set(re.findall(r"\b[A-Z]{2,}-\d+\b", message))
+    if not task_ids:
+        return False
+
+    times: list[datetime] = []
+    for sheet in facts.sheets:
+        if str(sheet.get("taskId") or "") in task_ids:
+            created = parse_dt(sheet.get("createdAt"))
+            if created:
+                times.append(created)
+    for receipt in facts.receipts:
+        if str(receipt.get("taskId") or "") in task_ids:
+            stamp = parse_dt(
+                receipt.get("completedAt")
+                or receipt.get("createdAt")
+                or receipt.get("frozenAt")
+                or receipt.get("generatedAt")
+            )
+            if stamp:
+                times.append(stamp)
+    if not times:
+        return False
+    return all(t < when for t in times)
 
 
 def _event_seq_before(message: str, facts: Facts, before_seq: int) -> bool:

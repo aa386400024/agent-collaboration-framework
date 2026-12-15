@@ -84,8 +84,8 @@
     },
     "adapter-manifest": {
       "path": "schemas/adapter-manifest.schema.json",
-      "version": "1.2.0",
-      "notes": "适配层清单：项目标识 / 目录映射 / 状态面 / 门禁命令 / 策略包 / 契约支持度矩阵。1.2.0 增 roleBindings（角色→执行方，A9 校验职责分离）与 policyAnchors（任务单引用的规则锚点，A10 校验锚点可达）；两者均可选，不声明只留 warn"
+      "version": "1.3.0",
+      "notes": "适配层清单：项目标识 / 目录映射 / 状态面 / 门禁命令 / 策略包 / 契约支持度矩阵。1.2.0 增 roleBindings（角色→执行方，A9 校验职责分离）与 policyAnchors（任务单引用的规则锚点，A10 校验锚点可达）；两者均可选，不声明只留 warn。1.3.0 增 legacyTolerance.invariantSince（INV 编号 → 该判据开始强制的时间）：按判据切历史债——新判据（如 INV-29 终审 / INV-30 模型身份 / INV-32 档位下限）加进来时，接入方的存量数据不该因为「今天才有的规则」被判死；统一切点表达不了「老事实适用老判据、新事实适用新判据」。可选字段，不声明则行为与此前完全一致。"
     },
     "adapter-report": {
       "path": "schemas/adapter-report.schema.json",

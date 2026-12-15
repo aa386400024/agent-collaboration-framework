@@ -49,7 +49,7 @@
   "manifestTemplate": {
     "fileKind": "adapter-manifest",
     "schemaVersion": "1.2.0",
-    "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.2.0",
+    "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.3.0",
     "projectId": "<项目标识>",
     "frameworkVersionRange": ">=2.10.0 <3.0.0",
     "vendoredContracts": "<契约包路径>",
@@ -108,6 +108,7 @@
       "verdictBefore": 0,
       "taskSheetBefore": null,
       "receiptBefore": null,
+      "invariantSince": null,
       "note": "无历史债务"
     },
     "roleBindings": [
@@ -125,7 +126,7 @@
     ]
   },
   "contractRequirements": [
-    { "name": "adapter-manifest", "version": "1.2.0", "usedIn": "清单本身（B2）" },
+    { "name": "adapter-manifest", "version": "1.3.0", "usedIn": "清单本身（B2）" },
     { "name": "task-sheet", "version": "1.4.1", "usedIn": "立项与任务单（B3）" },
     { "name": "state-event", "version": "1.1.0", "usedIn": "每次状态变化追加的事件（B3）" },
     { "name": "task-state-index", "version": "1.3.0", "usedIn": "状态索引（由日志投影，B3）" },
@@ -236,7 +237,7 @@
       ],
       "commands": [],
       "verify": [
-        { "expect": "清单能被 adapter-manifest 1.2.0 校验通过，且 frameworkVersionRange 覆盖 <框架版本>" }
+        { "expect": "清单能被 adapter-manifest 1.3.0 校验通过，且 frameworkVersionRange 覆盖 <框架版本>" }
       ],
       "onFailure": [
         "按报错逐字段改，不要整段重写——重写会把已验证过的取值一起弄丢"
@@ -345,7 +346,7 @@
       { "id": "AC2", "track": "B", "text": "报告已回传，且台账里本仓不是「缺报」", "evidence": "compliance/ledger.json" },
       { "id": "AC3", "track": "B", "text": "门禁已挂进 CI 且合并被它卡住", "evidence": "接入仓的 CI workflow 文件" },
       { "id": "AC4", "track": "A", "text": "数据块过契约 schema，且 rulesDigest 与契约实算摘要相等", "evidence": "<看板数据块路径>" },
-      { "id": "AC5", "track": "B", "text": "清单由手册第 2 节的骨架填成，且过 adapter-manifest 1.2.0 校验", "evidence": "<编排目录>/<清单文件名>" }
+      { "id": "AC5", "track": "B", "text": "清单由手册第 2 节的骨架填成，且过 adapter-manifest 1.3.0 校验", "evidence": "<编排目录>/<清单文件名>" }
     ],
     "notEvidence": [
       "自查表全打勾",
