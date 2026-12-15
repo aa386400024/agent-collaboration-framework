@@ -726,10 +726,51 @@ def check_ci(root: Path, manifest: dict[str, Any], report: AdapterReport) -> Non
     code = _yaml_code(text)
     command = str(ci.get("command") or "run_adapter")
     report.ok("A8", f"{ci['workflowPath']} 未调用 {command}：「已挂 CI」必须能被文件证明", command in code)
-    swallow = "continue-on-error: true" in code or "|| true" in code
-    report.ok("A8", f"{ci['workflowPath']} 存在吞掉失败的写法（continue-on-error / || true），门禁形同虚设", not swallow)
+    # 吞失败只看**跑这条命令的那个 job**：一个 workflow 里常有别的非阻断 job
+    # （拼写检查、变更记录之类），它们挂 continue-on-error 是设计，不是门禁形同虚设。
+    # 全文件扫会把「别的 job 非阻断」误报成「门禁吞失败」——判据要指准对象。
+    # 找不到对应 job（命令写在 workflow 之外、或结构 unusual）时退回全文件判定：保守。
+    gate_block = _job_block_for(code, command)
+    scope = gate_block if gate_block is not None else code
+    scope_label = "跑门禁的 job" if gate_block is not None else "整个 workflow"
+    swallow = "continue-on-error: true" in scope or "|| true" in scope
+    report.ok(
+        "A8",
+        f"{ci['workflowPath']} 的{scope_label}存在吞掉失败的写法（continue-on-error / || true），门禁形同虚设",
+        not swallow,
+    )
     if report.section(before):
         print(f"  PASS  CI 挂载（A8）                ({ci['workflowPath']} 调用 {command})")
+
+
+def _job_block_for(code: str, command: str) -> str | None:
+    """找出包含该命令的 job 块（YAML 里 `jobs:` 下的两空格缩进键）。
+
+    找不到就返回 None —— 调用方退回全文件判定（保守）。
+    """
+    lines = code.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if re.match(r"^jobs:\s*$", line):
+            start = index + 1
+            break
+    if start is None:
+        return None
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in lines[start:]:
+        if re.match(r"^  [A-Za-z0-9_.\-]+:\s*$", line):
+            current = [line]
+            blocks.append(current)
+        elif re.match(r"^[A-Za-z0-9_.\-]+:", line):
+            # 下一个顶层键（jobs 段结束）
+            current = None
+        elif current is not None:
+            current.append(line)
+    for block in blocks:
+        if any(command in line for line in block):
+            return "\n".join(block)
+    return None
 
 
 def _yaml_code(text: str) -> str:
