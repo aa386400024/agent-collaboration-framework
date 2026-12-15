@@ -1,7 +1,7 @@
 # agent-collaboration-framework (ACF)
 
 > 规范 + 机读契约（JSON Schema 2020-12）+ 模板 + 可执行闸门。**不是运行时**：不做调度、编排、会话隔离与业务实现。
-> 版本：framework 2.9.0 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 52 条
+> 版本：framework 2.10.0 ｜ enums 2.4.1 ｜ 护栏 21 条 ｜ 不变量 32 条 ｜ 登记反例 52 条
 
 ## 1. 你是 Agent 时，先记这三条
 

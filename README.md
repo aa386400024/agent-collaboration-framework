@@ -2,7 +2,7 @@
 
 > 通用多 Agent 协作框架的**规范 + 契约 + 校验**仓：角色模型、任务契约、状态机（事件溯源）、回执契约、验收口径、可靠性、上下文与记忆、安全与策略、人在环、自治循环、演进路线，以及把这些规范变成可执行闸门的校验器。
 >
-> 版本 2.6.1 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + 生成物 + CI
+> 版本 2.10.0 ｜ 形态：Markdown 规范 + JSON Schema（Draft 2020-12）+ 模板 + 校验器 + 生成物 + CI + 参考实现
 >
 > **只读一份的话读 `AGENTS.md`**：它是接入 Agent 的唯一入口（真相源优先级、接入步骤、不许做的事）。本文件是给人看的总览。
 > 本仓库**包含**契约校验器与 CI 工作流，**不含**业务运行时、编排引擎、代理调度器与项目适配层的具体取值。
@@ -28,6 +28,8 @@
 | 9 | 接入方怎么自证合规 | 适配层机检 —— `docs/adapter-conformance.md`；策略包 —— `docs/policy-packs.md` |
 
 框架**不**回答：项目用什么语言、用什么命令、放在哪个目录、接什么存储。这些属于适配层，见 `adapters/README.md`。
+
+**v2.10.0 的关键变化**：让看板数据块的产出步骤**可分发**。2.9.0 把「页面读哪些字段」写成了契约，但接入方要真产出一份数据块，仍得照着 §5 的六步从零写一遍导出器——读索引、读事件日志、算欠账、算摘要、填出生证明，每一步都可能写错，写错了也没有闸门会叫。本版给出参考实现 `tools/dashboard-export.mjs` 并打通分发链路：零外部依赖（只用 Node 内置模块）、参数化到任意接入仓（`--root` / `--manifest` / `--out` / `--framework`）、出生证明**实读**（git HEAD 与 `versions.json`，不再硬编码版本号——此前硬编码的版本号会在框架升版后悄悄过期且无人察觉）。接入方两条拿法：克隆框架仓直接用，或把某个版本的契约包整目录 vendor 进自己的仓，导出器就在包的 `tools/` 下，契约包校验逐文件核对它的 SHA-256。契约面**零变更**（`dashboard-block` 仍 1.0.0），本仓**仍不产出页面**；`tools/` 已纳入 V16 中性扫描——新目录不纳入扫描等于给它开绿灯。
 
 **v2.6.1 的关键变化**：给一次**真实破坏性变更**补上迁移窗口。2.5.0 把 `gateProfile` 从自由文本收紧为受控词表，第一次拿真实接入仓（一个 NestJS 后端仓）跑适配层，31 个阻断里 29 张是写在 2.5.0 之前的 `gateProfile: light`、1 张是 `scope.amendments` 缺 `by`、1 项是 CI 未挂 `run_adapter`——当初合法，升级那刻集体违约。修法不是去改写历史单据，而是 `contract-enums.gateProfileAliases` 的**读时别名**（`light`→`fast`、`strict`→`full`）：schema 接受、判定按映射后的档位比较、接入层计数告警。边界是硬的——别名只迁词表不迁下限，R2 写 `light` 映射成 `fast` 照样低于 `full` 下限，反例 `alias-below-floor.md` 钉住这件事。同一版还修了 `contract_of_ref`：一次 `$id` 升版曾让 33 处历史引用变成「无法推断契约类型」，现在精确匹配失败会退到同一契约族，校验仍用当前 schema——放宽的是「这是哪种契约」，不是合规判定。
 
@@ -68,7 +70,7 @@
 - 契约层说：`baselineRef` 是字符串，`status` 只能取枚举里的十个值；
 - 适配层说：本项目的版本锚点取哪个版本控制标识，闸门命令是什么。
 
-**硬不变量**：通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/` 与根治理件）不出现任何项目特定取值。项目标识、目录布局、工具链命令、锁文件名、本机绝对路径一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
+**硬不变量**：通用层契约面（`schemas/`、`templates/`、`examples/`、`adapters/`、`docs/`、`tools/` 与根治理件）不出现任何项目特定取值。项目标识、目录布局、工具链命令、锁文件名、本机绝对路径一律只允许出现在适配层；`examples/` 与 `conformance/fixtures/` 只用中性占位。
 >
 > 这条规则自 v2.2.2 起由 **V16（通用层中性占位）** 机检兜底：判据以**形态**为主（具体项目目录布局、工具链命令、本机绝对路径、`<owner>__<repo>@<commit>` 形式的真实回传实例），另保留一份**已知标识的兜底名单**（N-01）——名单只能拦住已经泄漏过一次的名字，它不是判据，`limit` 写在 `conformance/neutrality-rules.json` 里；`reviews/` 与 `CHANGELOG.md` 作为历史证据与发版记录不参与扫描——把真实数字与接入方名称从证据里抹掉，等于销毁证据。
 
@@ -141,6 +143,8 @@ agent-collaboration-framework/
 │   ├── review.template.md
 │   ├── receipt.template.md    # 人读交付记录
 │   └── receipt.template.json  # 机读回执
+├── tools/                     # 参考实现（构建期跑一次，不是运行时；随 tag 分发，接入方可 vendor）
+│   └── dashboard-export.mjs   # 看板数据块导出器：零依赖 + 参数化 + 出生证明实读
 ├── adapters/                  # 适配层规范（只定义映射项，不含取值）
 │   └── README.md
 ├── examples/                  # 中性占位样例（全部过 schema 校验）
