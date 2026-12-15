@@ -78,7 +78,7 @@ class TestOnboardingGuide(unittest.TestCase):
 
     def test_unknown_placeholder_is_caught(self) -> None:
         """手册里冒出一个没人声明的占位符：接入方无从知道该填什么。"""
-        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, "## 0. 先定位", "占位：<没声明的槽位>\n\n## 0. 先定位"))
+        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, "## 0. 三分钟定位", "占位：<没声明的槽位>\n\n## 0. 三分钟定位"))
         self.assertTrue(failures, "手册出现未声明占位符时 V22 没有报红")
         self.assertIn("未声明的占位符", " ".join(failures))
 
@@ -90,7 +90,7 @@ class TestOnboardingGuide(unittest.TestCase):
 
     def test_nonexistent_repo_path_is_caught(self) -> None:
         """指引提到一个不存在的仓内路径：照着做的人会在这里卡住。"""
-        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, "## 0. 先定位", "见 `docs/does-not-exist.md`。\n\n## 0. 先定位"))
+        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, "## 0. 三分钟定位", "见 `docs/does-not-exist.md`。\n\n## 0. 三分钟定位"))
         self.assertTrue(failures, "指引提到不存在的路径时 V22 没有报红")
         self.assertIn("仓内路径不存在", " ".join(failures))
 
@@ -116,6 +116,29 @@ class TestOnboardingGuide(unittest.TestCase):
         failures = self._run(mutate_plan=lambda plan: plan.update(acceptance={"credential": "x"}))
         self.assertTrue(failures, "验收口径缺失时 V22 没有报红")
         self.assertIn("acceptance", " ".join(failures))
+
+    # ---------------------------------------------------------------- 自包含性
+
+    def test_manifest_template_must_match_truth(self) -> None:
+        """手册内嵌的骨架与机读副本不一致：同一份东西写了两个版本，照抄的人不知道听谁的。"""
+        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, '"projectId": "<项目标识>"', '"projectId": "<另一个标识>"'))
+        self.assertTrue(failures, "手册骨架与机读副本不一致时 V22 没有报红")
+        self.assertIn("清单骨架与机读副本的 manifestTemplate 不一致", " ".join(failures))
+
+    def test_manifest_template_must_pass_schema(self) -> None:
+        """内嵌骨架必须真的满足清单契约：照抄的接入方不该拿到一份过不了 schema 的样例。"""
+        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, '"schemaVersion": "1.2.0"', '"schemaVersion": "1.2"'))
+        self.assertTrue(failures, "内嵌骨架不合契约时 V22 没有报红")
+        self.assertIn("不满足 adapter-manifest 契约", " ".join(failures))
+
+    def test_contract_versions_must_match_truth_source(self) -> None:
+        """手册声明的契约版本必须等于真相源：写错版本等于让接入方按错的标准自证。"""
+        def mutate(plan: dict) -> None:
+            plan["contractRequirements"][0]["version"] = "0.0.1"
+
+        failures = self._run(mutate_plan=mutate)
+        self.assertTrue(failures, "契约版本与真相源不符时 V22 没有报红")
+        self.assertIn("手册声明的契约 adapter-manifest 版本", " ".join(failures))
 
 
 if __name__ == "__main__":

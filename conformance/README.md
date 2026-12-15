@@ -82,7 +82,7 @@ python conformance/rebuild_index.py --journal state/journal.jsonl --out state/in
 | V19 | 合规台账自洽 | `compliance/ledger.json` 或 `DASHBOARD.md` 与收件箱重算结果不一致；存在未登记回传；清单里的仓在台账里没有行（见 `docs/compliance-ledger.md`） |
 | V20 | 门禁分档完备 | `conformance/tiers.json` 的词表或键集与实现不一致（新增阶段忘了分档）；`gateProfileFloor` 与 `riskClasses` 不同源或档位随风险下坠；某一档下没有任何阶段会运行（见 `conformance/tiers.json`） |
 | V21 | 文档条数口径 | 正文里的条数与真相源推算值不一致（「36 个反例」而登记表有 48 条），或该断言已被改写/删除到无法命中（视为护栏失去落点） |
-| V22 | 接入指引同源 | 接入手册（`docs/agent-onboarding.md`）与机读清单（`docs/agent-onboarding.json`）的步骤 id、槽位对不上；指引里提到的仓内路径不存在；声明的兼容区间不含当前框架版本；两仓互指的地址没出现在 README 里 |
+| V22 | 接入指引同源 | 接入手册（`docs/agent-onboarding.md`）与机读清单（`docs/agent-onboarding.json`）的步骤 id、槽位对不上；手册内嵌的清单骨架与机读副本不一致或过不了 `adapter-manifest` 契约；手册声明的契约版本与真相源不符；指引里提到的仓内路径不存在；声明的兼容区间不含当前框架版本；两仓互指的地址没出现在 README 里 |
 
 ---
 

@@ -1,20 +1,22 @@
-# AI Agent 接入运行手册
+# AI Agent 接入运行手册（自包含版）
 
-> 这份手册写给**替别人把一个项目接进 ACF 的 AI Agent**：每一步都是祈使句，附「怎么算这一步做完了」与「做砸了怎么办」。
-> 人读也行——`QUICKSTART.md` 是给人看的最短路径，本篇是给 Agent 用的可执行版本，两者不冲突。
+> **这一份自己就够。** 清单骨架、契约版本、全部命令、验收口径、失败处置都在文内——照着做不必再去翻仓里别的文件。仓库（校验器与导出器）只在**跑校验**与**出看板**两步才需要。
 >
-> 机读副本是 `docs/agent-onboarding.json`（步骤 / 占位符 / 命令模板 / 验收口径）。**两份必须同源**，由 **V22** 机检：手册改了而清单没改（或反过来），闸门会判红。
+> 机读副本：`docs/agent-onboarding.json`（步骤 / 槽位 / 清单骨架 / 契约版本 / 验收口径）。两者由 **V22** 机检同源：手册改了而副本没改（或反过来），闸门判红。
+>
+> **要让别的项目接入？把这一份发给它的 Agent 即可**，再附一句「目标仓是 X，要看板就再引 https://github.com/aa386400024/dashboard-kit」。
 
 ---
 
-## 0. 先定位，再动手
+## 0. 三分钟定位
 
 | 问题 | 答案 |
 | --- | --- |
 | 接入是什么 | 把目标项目的目录、命令、角色、策略**声明成机读清单**，让框架侧能对着真实数据判合规 |
 | 什么时候算完成 | 适配层报告 **0 error**，且报告已回传台账。**自查表全打勾不算** |
-| 要引入几个仓 | 两个：**契约与导出器**在本仓（`https://github.com/aa386400024/agent-collaboration-framework`），**看板渲染器**在 `https://github.com/aa386400024/dashboard-kit` |
-| 先读哪几份 | `AGENTS.md`（唯一入口）→ 本篇 → `docs/adapter-conformance.md`（A 码语义）→ `docs/acceptance.md`（验收口径） |
+| 要引入几个仓 | 两个：**契约与导出器**在 `https://github.com/aa386400024/agent-collaboration-framework`，**看板渲染器**在 `https://github.com/aa386400024/dashboard-kit` |
+| 仓库在场吗 | 不在也行：本手册足以起步；**只有跑校验（B4）与出看板（A2）才需要 clone 框架仓** |
+| 环境 | python `>=3.11, <3.14` 加 `jsonschema`、`pyyaml`（`pip install -r requirements.txt`）；出看板才需要 Node（导出器零外部依赖） |
 
 **两条轨道**，按目标选一条，别混着做：
 
@@ -27,23 +29,29 @@
 
 ---
 
-## 1. 占位符：先把它们填掉
+## 1. 占位符：照单替换
 
-手册与清单里所有尖括号都是槽位，**照抄命令前必须逐个替换**；替换完的清单才是可以交给别人的东西。
+手册与清单里所有尖括号都是槽位。**替换完才算有清单**；留着占位符进生产，等于让闸门替你猜。
 
-| 占位符 | 含义 | 谁来填 |
+| 占位符 | 含义 | 填什么 |
 | --- | --- | --- |
 | `<接入仓根>` | 要接入的目标仓库根目录 | 接入方 |
 | `<编排目录>` | 适配层清单与编排资产所在目录 | 接入方 |
 | `<清单文件名>` | 适配层清单文件名（约定 `adapter-manifest.json`） | 接入方 |
+| `<项目标识>` | 项目稳定标识，同一仓内唯一，不随目录调整而变 | 接入方 |
+| `<契约包路径>` | 固化进接入仓的契约包目录；不固化就写 `null` | 接入方 |
 | `<任务单根>` | 在途任务单目录 | 接入方 |
 | `<交付记录根>` | 交付记录归档目录 | 接入方 |
 | `<回执根>` | 回执归档目录 | 接入方 |
-| `<状态面根>` | 状态面目录：事件日志与它的投影 | 接入方 |
 | `<工件根>` | 工件目录 | 接入方 |
+| `<状态面根>` | 状态面目录：事件日志与它的投影 | 接入方 |
+| `<项目门禁命令>` | 接入方自己的契约闸门完整命令 | 接入方 |
+| `<CI工作流路径>` | 承载门禁的 CI workflow 文件路径 | 接入方 |
+| `<执行方标识>` | 实际承担某个角色的人 / Agent / 会话标识 | 接入方 |
+| `<规则文件路径>` | 策略锚点指向的规则文件（接入仓相对路径） | 接入方 |
+| `<锚点原文>` | 必须在规则文件里**逐字出现**的一段文本 | 接入方 |
 | `<框架仓地址>` | 契约与导出器所在仓的克隆地址 | 接入方 |
 | `<框架仓路径>` | 契约与导出器仓在本地的位置 | 接入方 |
-| `<契约包路径>` | 固化进接入仓的契约包目录（目录名形如 `contracts/agent-collaboration-framework/<框架版本>`） | 接入方 |
 | `<渲染器仓地址>` | 看板渲染器仓的克隆地址 | 接入方 |
 | `<渲染器仓路径>` | 看板渲染器仓在接入仓里的落点 | 接入方 |
 | `<看板数据块路径>` | 看板数据块 JSON 的落点 | 接入方 |
@@ -53,7 +61,129 @@
 
 ---
 
-## 2. 轨道 A：只要一张看板页面
+## 2. 适配层清单骨架（复制这段，改占位符）
+
+这段是 `adapter-manifest` 1.2.0 的完整骨架，**填完就能被校验器接受**（本仓的 V22 会拿它对着契约校验）。只列接入方**真的支持**的工具类别——未列出的类别按不可用处理。
+
+```json
+{
+  "fileKind": "adapter-manifest",
+  "schemaVersion": "1.2.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.2.0",
+  "projectId": "<项目标识>",
+  "frameworkVersionRange": ">=2.10.0 <3.0.0",
+  "vendoredContracts": "<契约包路径>",
+  "directories": {
+    "taskSheets": "<任务单根>",
+    "deliveryRecords": "<交付记录根>",
+    "receipts": "<回执根>",
+    "artifacts": "<工件根>",
+    "stateIndex": "<状态面根>/task-state-index.json",
+    "stateJournal": "<状态面根>/journal.jsonl"
+  },
+  "statePlane": {
+    "journal": "<状态面根>/journal.jsonl",
+    "index": "<状态面根>/task-state-index.json",
+    "writer": "single-writer",
+    "lock": null,
+    "rebuildCommand": "python <框架仓路径>/conformance/rebuild_index.py --journal <状态面根>/journal.jsonl --out <状态面根>/task-state-index.json"
+  },
+  "conformance": {
+    "command": "<项目门禁命令>",
+    "ciHook": null,
+    "unknownEnumPolicy": "tolerant",
+    "ci": {
+      "workflowPath": "<CI工作流路径>",
+      "command": "run_adapter"
+    }
+  },
+  "tools": [
+    {
+      "category": "workspace-read",
+      "allowedRoles": ["orchestrator", "executor", "reviewer"],
+      "sideEffect": "read-only"
+    },
+    {
+      "category": "gate-execution",
+      "allowedRoles": ["executor", "reviewer"],
+      "sideEffect": "read-only"
+    }
+  ],
+  "gates": [
+    {
+      "command": "<项目门禁命令>",
+      "check": "项目侧契约闸门",
+      "threshold": "PASS"
+    }
+  ],
+  "capabilities": {
+    "executorSession": "unsupported",
+    "gateAssurance": "unsupported",
+    "timing": "unsupported",
+    "dependencyResolution": "unsupported",
+    "scopeAmendment": "unsupported",
+    "policyPacks": "unsupported"
+  },
+  "legacyTolerance": {
+    "verdictBefore": 0,
+    "taskSheetBefore": null,
+    "receiptBefore": null,
+    "note": "无历史债务"
+  },
+  "roleBindings": [
+    { "role": "human", "executor": "<执行方标识>" },
+    { "role": "orchestrator", "executor": "<执行方标识>" },
+    { "role": "executor", "executor": "<执行方标识>" },
+    { "role": "reviewer", "executor": "<执行方标识>", "separationOfDuty": "independent" }
+  ],
+  "policyAnchors": [
+    {
+      "file": "<规则文件路径>",
+      "anchor": "<锚点原文>",
+      "rule": "任务单引用的规则锚点"
+    }
+  ]
+}
+```
+
+**填的时候守这六条**：
+
+1. `directories` 四类落点**互不重叠**；任务单与交付记录成对归档。
+2. `statePlane.writer` 默认 `single-writer`；写 `multi-writer` 就必须同时给 `lock` 与 `rebuildCommand`。
+3. `rebuildCommand` 必须能跑出与提交索引**逐字节一致**的结果（时间戳字段除外）。固化的契约包里**没有**重建脚本——它随框架仓 checkout 走；接入方若用固化包，就把这条换成自己的重建命令。
+4. `unknownEnumPolicy` 拿不准就写 `tolerant`：读到未知枚举值按未识别处理并告警，不猜测、不静默丢弃。
+5. `capabilities` **按实情写**：不确定就写 `unsupported`。声明 `supported` 就要能兑现——写 `unsupported` 只算缺口，写 `supported` 而没实现是谎报。
+6. `roleBindings` 里执行方与验收方是同一方时，`separationOfDuty` 必须显式写 `waived` 并补 `waiver`（谁批的、为什么）。一人开发是**显式降级**，不是例外条款。
+   `policyAnchors` 的锚点认**逐字文本**，别写章节号——章节号会随文档调整漂移。
+
+---
+
+## 3. 契约与版本要求
+
+接入方会被按下面这些契约判定；版本以框架仓真相源为准（接入方清单的 `frameworkVersionRange` 必须覆盖实际使用的字段）。
+
+| 契约 | 版本 | 什么时候碰到它 |
+| --- | --- | --- |
+| `adapter-manifest` | 1.2.0 | 清单本身（B2） |
+| `task-sheet` | 1.4.1 | 立项与任务单（B3） |
+| `state-event` | 1.1.0 | 每次状态变化追加的事件（B3） |
+| `task-state-index` | 1.3.0 | 状态索引（由日志投影，B3） |
+| `receipt` | 1.1.0 | 交付回执（B3、B4） |
+| `approval` | 1.2.0 | 审批与 R2 终审记录 |
+| `tool-contract` | 1.1.0 | 工具声明（清单 `tools` 的对应单据） |
+| `agent-card` | 1.3.0 | 能力声明 |
+| `policy-pack` | 1.1.0 | 策略包（B2 可选启用） |
+| `adapter-report` | 1.1.0 | 回传台账的报告（B6） |
+| `dashboard-block` | 1.0.0 | 看板数据块（A2） |
+| `model-identity` | 1.0.0 | R2 回执必须绑定的模型身份 |
+
+**框架版本区间**：清单里写 `>=2.10.0 <3.0.0`（看板导出器自 2.10.0 起随契约包分发）。区间要覆盖接入方**实际使用**的全部字段；升级框架后若区间不再覆盖，校验会拦下。
+
+**固化契约包包含什么**：schemas 全量 + `tools/dashboard-export.mjs` + 溯源信息。**不包含**校验器与重建脚本——那两样在框架仓 checkout 里（B1、B4 需要）。
+
+---
+
+## 4. 轨道 A：只要一张看板页面
 
 ### A1 · 取渲染器仓
 
@@ -85,7 +215,7 @@
 
 **动作**（二选一）
 
-1. **有接入仓**（推荐）：用本仓随契约包分发的导出器，从状态面投影出数据块。导出器零外部依赖，只用 Node 内置模块，参数化到任意接入仓：
+1. **有接入仓**（推荐）：用随契约包分发的导出器，从状态面投影出数据块。导出器零外部依赖，只用 Node 内置模块，参数化到任意接入仓：
 
    ```bash
    node <契约包路径>/tools/dashboard-export.mjs --root <接入仓根> --manifest <编排目录>/<清单文件名> --out <看板数据块路径>
@@ -140,27 +270,23 @@ cd <渲染器仓路径> && <包管理器> run verify-fixture
 
 ---
 
-## 3. 轨道 B：完整接入
+## 5. 轨道 B：完整接入
 
-### B1 · 取契约包或框架仓 checkout
+### B1 · 取框架仓 checkout
 
-**目的**：拿到契约、模板、导出器与校验器。
+**目的**：拿到**校验器**与**重建脚本**（固化契约包里没有这两样）。
 
-**动作**（二选一）
+**动作**
 
-1. **克隆框架仓**（适合先跑通、后固化）：
+```bash
+git clone <框架仓地址> <框架仓路径>
+```
 
-   ```bash
-   git clone <框架仓地址> <框架仓路径>
-   ```
-
-2. **固化契约包**（适合接入仓要自证合规、不想依赖外部仓）：把某个版本的契约包整目录 vendor 进接入仓，落在 `<契约包路径>`。契约包完整性校验会逐文件核对它的 SHA-256。
-
-**验证**：`<框架仓路径>/AGENTS.md` 或 `<契约包路径>/schemas/versions.json` 存在。
+**验证**：`<框架仓路径>/conformance/adapter/run_adapter.py` 与 `<框架仓路径>/conformance/rebuild_index.py` 存在。
 
 **做砸了怎么办**
 
-- 想要看板导出器就必须用 **2.10.0 或更高**的包：导出器随 2.10.0 进包，早于该版本的包里有 schema、没有导出器。
+- 私有仓克隆需要凭据；CI 里要能访问框架仓，常见做法是把它**固化**或作为 **submodule** 引入接入仓。
 
 ### B2 · 声明适配层清单
 
@@ -168,32 +294,31 @@ cd <渲染器仓路径> && <包管理器> run verify-fixture
 
 **动作**
 
-1. 复制 `examples/example-adapter-manifest.json` 为 `<编排目录>/<清单文件名>`。
-2. 逐项替换成接入仓的真实取值：项目标识；目录映射（任务单落到 `<任务单根>`、交付记录落到 `<交付记录根>`、回执落到 `<回执根>`、工件落到 `<工件根>`、状态索引与事件日志落到 `<状态面根>`）；工具与闸门命令；策略锚点；框架版本区间（必须覆盖 `<框架版本>`）；角色绑定；校验入口与枚举容错策略；策略包；能力声明。字段逐项说明见 `adapters/README.md`。
-3. 框架版本区间必须覆盖实际使用的字段；未知枚举值的处理策略必须显式声明（默认 `tolerant`：按未识别处理并告警，不猜测、不静默丢弃）。
+1. 把 §2 的清单骨架写成 `<编排目录>/<清单文件名>`，逐项替换占位符。
+2. 守 §2 的六条约束；不确定的字段**显式声明**，不要留空。
 
 **验证**：清单能被 `adapter-manifest` 1.2.0 校验通过；`frameworkVersionRange` 覆盖 `<框架版本>`。
 
 **做砸了怎么办**
 
-- 清单形状不合规时，框架侧会逐条报出来（见第 5 节的 A 码对照），按消息改对应字段，不要整段重写——重写会把别的接入方已经验证过的取值一起弄丢。
+- 校验不通过时，框架侧会逐条报出来（见第 7 节的 A 码对照），按消息改对应字段，**不要整段重写**——重写会把别的接入方已经验证过的取值一起弄丢。
 
 ### B3 · 落最小可跑闭环
 
-**目的**：让状态面有真实数据，而不是空目录。**索引是事件日志的投影，真相是 append-only 的日志。**
+**目的**：让状态面有真实数据。**索引是事件日志的投影，真相是 append-only 的日志。**
 
 **动作**
 
-1. 复制 `templates/task-sheet.template.md` 立项，任务单落在 `<任务单根>`（frontmatter 就是实例，单载体原则）。
-2. 复制 `templates/receipt.template.md`（人读）与 `templates/receipt.template.json`（机读）：交付记录落在 `<交付记录根>`，回执落在 `<回执根>`，工件落在 `<工件根>`。
-3. 每次状态变化向事件日志追加一条事件，日志路径即 `<状态面根>` 下的 journal 文件。
+1. 复制任务单模板立项，任务单落在 `<任务单根>`（frontmatter 就是实例，单载体原则）。
+2. 复制交付记录与机读回执两份模板：交付记录落在 `<交付记录根>`，回执落在 `<回执根>`，工件落在 `<工件根>`。
+3. 每次状态变化向 `<状态面根>/journal.jsonl` 追加一条事件。
 4. 由日志重建投影：
 
    ```bash
    python <框架仓路径>/conformance/rebuild_index.py --journal <状态面根>/journal.jsonl --out <状态面根>/task-state-index.json
    ```
 
-**验证**：重建两次结果逐字节一致；重建结果与提交的索引一致（`rebuiltAt` 字段除外）。
+**验证**：重建两次结果逐字节一致；重建结果与提交的索引一致（时间戳字段除外）。
 
 **做砸了怎么办**
 
@@ -213,8 +338,8 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 **做砸了怎么办**
 
-- 有阻断就按第 5 节处置，**不要降级到 `--level should` 充数**：should 档是建议，must 档才是阻断。
-- 历史债务确实存在时，用清单里的历史债务口径声明基准（`legacyTolerance`），基准之后一律按 error 计——**把历史问题藏进基准里等于把债记成不存在**。
+- 有阻断就按第 7 节处置，**不要降级到 `--level should` 充数**：should 档是建议，must 档才是阻断。
+- 历史债务确实存在时，用清单里的历史债务口径声明基准，基准之后一律按 error 计——**把历史问题藏进基准里等于把债记成不存在**。
 
 ### B5 · 挂门禁进 CI
 
@@ -222,8 +347,8 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 **动作**
 
-1. 把 B4 那条命令写进接入仓的 CI workflow。
-2. 在清单的校验入口里声明该 workflow 的路径。
+1. 把 B4 那条命令写进接入仓的 CI workflow（路径即 `<CI工作流路径>`）。
+2. 在清单的校验入口里声明该 workflow 路径。
 3. 合并必须被它卡住。
 
 **验证**：框架侧能从 workflow 文件里读出「确实调用了该命令」，且没有吞掉失败的写法。
@@ -252,6 +377,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 **做砸了怎么办**
 
 - 一周没有新报告就是「陈旧」——**门禁停了不会自己报错**，所以要看板上那行，而不是看 CI 有没有绿过。
+- 接入方的 Agent 通常没有框架仓的写权限：让它产出报告与补丁，由接入方向框架仓提 PR 回传。
 
 ### B7 ·（可选）接上看板
 
@@ -263,7 +389,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 ---
 
-## 4. 验收口径：什么才算接好了
+## 6. 验收口径：什么才算接好了
 
 | 结论 | 判据 | 不算数的东西 |
 | --- | --- | --- |
@@ -275,26 +401,26 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 ---
 
-## 5. 常见失败与处置（A 码对照）
+## 7. 常见失败与处置（A 码对照）
 
 | 码 | 含义 | 典型原因 | 处置 |
 | --- | --- | --- | --- |
-| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间字段写错 | 按消息改对应字段；形状以 `schemas/adapter-manifest.schema.json` 为准 |
+| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间写错 | 按消息改对应字段；形状以 `adapter-manifest` 1.2.0 为准 |
 | A2 | 版本区间不匹配 | 升级框架后没回填清单 | 复核字段对齐后回填区间，不要直接放宽到不含实际用量的区间 |
-| A3 | 事件日志问题 | 日志不存在、`eventSeq` 不严格递增、事件不满足契约 | 事件是唯一写面；按 `docs/state-machine.md` 的迁移表重放 |
+| A3 | 事件日志问题 | 日志不存在、`eventSeq` 不严格递增、事件不满足契约 | 事件是唯一写面；按状态机迁移表重放 |
 | A4 | 状态索引问题 | 索引不存在、不满足契约、同一任务同时出现在在途与归档 | 由日志重建投影，别手改 |
-| A5 | 任务单不合 | 缺必填字段、范围语义与声明不一致 | 按 `docs/task-contract.md` 修；范围要追加时走受审计的追加通道，不要原地改写 |
-| A6 | 回执缺必备组 | 只写了结论、没写验收依据 | 按 `docs/receipt-contract.md` 的七组字段补齐 |
+| A5 | 任务单不合 | 缺必填字段、范围语义与声明不一致 | 按任务单契约修；范围要追加时走受审计的追加通道，不要原地改写 |
+| A6 | 回执缺必备组 | 只写了结论、没写验收依据 | 按回执契约的七组字段补齐 |
 | A7 | 策略包问题 | 策略包不存在、不满足契约、豁免过期 | 过期豁免按原级别阻断：续期或销账，不要改日期了事 |
 | A8 | 门禁未真正挂上 CI | 只写在注释里、workflow 路径写错、吞掉失败 | 把命令放进会执行的步骤；报告出来才算挂上 |
 | A9 | 角色绑定问题 | 同一角色两个执行方、执行与验收同一方未显式降级 | 一人开发是**显式降级**不是例外：写兼任事实与制衡手段 |
 | A10 | 策略锚点悬空 | 锚点文件不存在、锚点原文被改写 | 锚点认逐字文本；改条款时把锚点一起改 |
 | V16 | 通用层混进项目取值 | 把接入方的目录、命令写进了通用层正文 | 通用层只写映射角色，取值一律回适配层清单 |
-| V11 | 改动触及规范面但没带变更记录 | 改了契约面或规范面却没同步记录 | 补记录条目；本仓的版本闸门会拦 |
+| V11 | 改动触及规范面但没带变更记录 | 改了契约面或规范面却没同步记录 | 补记录条目；版本闸门会拦 |
 
 ---
 
-## 6. 这份手册证明不了什么
+## 8. 这份手册证明不了什么
 
 - 它**不证明**接入方的运行时行为合规：闸门校验的是结构、声明与证据形状，不是业务正确性。
 - 它**不证明**报告本身未被伪造：回传是自报属性；台账证明的是「某提交上有一份形状合法的通过结论」。
@@ -303,7 +429,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 ---
 
-## 7. 相关文件
+## 9. 仓库在场时可再读（可选）
 
 | 文件 | 作用 |
 | --- | --- |
@@ -313,7 +439,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 | `docs/acceptance.md` | 验收口径与判定顺序 |
 | `docs/dashboard-contract.md` | 看板数据块：区块规则、出生证明、欠账判定口径 |
 | `docs/compliance-ledger.md` | 回传契约、台账口径、状态判定 |
-| `docs/agent-onboarding.json` | 本手册的机读副本（步骤 / 占位符 / 命令 / 验收口径） |
+| `docs/agent-onboarding.json` | 本手册的机读副本（步骤 / 槽位 / 清单骨架 / 契约版本 / 验收口径） |
 | `conformance/adapter/run_adapter.py` | 适配层合规入口（V15） |
 | `tools/dashboard-export.mjs` | 看板数据块导出器（随契约包分发） |
 | `https://github.com/aa386400024/dashboard-kit` | 看板渲染器仓（配套仓，不在契约与判定口径的职责内） |

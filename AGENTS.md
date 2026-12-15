@@ -51,7 +51,7 @@ Core 四篇，接入前必须读：
 
 - `CONTRACTS.md` —— 契约怎么改、新护栏怎么加（**反例优先**，见 §3）
 - `conformance/README.md` —— 校验器怎么跑、错误码怎么读
-- `docs/agent-onboarding.md` —— **要把某个项目接进来就读这一份**：可执行的接入手册（步骤 / 占位符 / 命令 / 验收口径）；机读副本 `docs/agent-onboarding.json`，两者由 V22 机检同源
+- `docs/agent-onboarding.md` —— **要把某个项目接进来就读这一份**：**自包含**的接入手册（清单骨架 / 契约版本 / 命令 / 占位符 / 失败处置全在文内，拿到它即可起步，不必再翻仓里别的文件）；机读副本 `docs/agent-onboarding.json`，两者由 V22 机检同源
 
 按需（用到哪条读哪条，不要一次全读）：`docs/human-in-the-loop.md`、`docs/policy-packs.md`、`docs/reliability.md`、`docs/context-and-memory.md`、`docs/security-and-policy.md`、`docs/autonomous-loop.md`、`docs/evolution.md`、`docs/tools.md`、`docs/adapter-conformance.md`、`docs/compliance-ledger.md`、`docs/private-repo-branch-guard.md`、`docs/roles.md`。
 

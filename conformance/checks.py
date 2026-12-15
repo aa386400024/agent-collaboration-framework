@@ -1865,6 +1865,8 @@ ONBOARDING_README = ROOT / "README.md"
 PLACEHOLDER_RE = re.compile(r"<([^<>\s/]{2,40})>")
 # 手册步骤标题：### A1 · 取渲染器仓
 STEP_HEADING_RE = re.compile(r"^###\s+([A-Z]\d+)\s+·", flags=re.M)
+# 手册内嵌的清单骨架：```json 围栏（自包含手册的机器可读落点）
+JSON_BLOCK_RE = re.compile(r"```json\s*\n(.*?)\n```", flags=re.S)
 # 手册占位符表的一行：| `<接入仓根>` | 含义 | 谁来填 |
 SLOT_ROW_RE = re.compile(r"^\|\s*`(<[^<>\s/]{2,40}>)`\s*\|", flags=re.M)
 # 指引里给出的仓内路径：必须是真实存在的文件或目录
@@ -2003,13 +2005,56 @@ def check_onboarding(reg: Registry, rep: Report) -> None:
             continue
         rep.check("V22", str(entry.get("track") or "") in track_ids, f"步骤 {entry.get('id')} 未归属任何轨道：{entry.get('track')}")
 
-    # 4. 槽位闭合：手册与清单里出现的每个占位符都必须在清单里声明过
+    # 4. 自包含：手册内嵌的清单骨架必须存在、与机读副本一致，且过清单契约
+    #
+    # 「自包含」是这一版手册的核心承诺：拿到这一份文件就能起步，不必再翻仓里的样例。
+    # 承诺要成立，就得证明三件事——骨架真的内嵌在手册里、两处写的是同一份、
+    # 而这份骨架真的能被校验器接受（否则接入方照抄了却过不了 schema）。
+    blocks = JSON_BLOCK_RE.findall(doc_text)
+    rep.check("V22", len(blocks) == 1, f"手册必须恰好内嵌一个 ```json 清单骨架块，实为 {len(blocks)} 个")
+    template = plan.get("manifestTemplate")
+    rep.check("V22", isinstance(template, dict) and bool(template), "机读清单缺 manifestTemplate：内嵌骨架没有机读落点")
+    if blocks:
+        try:
+            skeleton = json.loads(blocks[0])
+        except ValueError as exc:
+            rep.fail("V22", f"手册内嵌的清单骨架不是合法 JSON：{exc}")
+        else:
+            rep.check(
+                "V22",
+                isinstance(template, dict) and skeleton == template,
+                "手册内嵌的清单骨架与机读副本的 manifestTemplate 不一致：同一份东西写了两个版本",
+            )
+            errors = reg.validate("adapter-manifest", skeleton)
+            rep.check(
+                "V22",
+                not errors,
+                f"手册内嵌的清单骨架不满足 adapter-manifest 契约：{errors[:3]}（接入方照抄就会不合规）",
+            )
+
+    # 5. 契约版本要求必须等于真相源：手册写错的版本会让接入方按错的标准自证
+    requirements = plan.get("contractRequirements")
+    rep.check("V22", isinstance(requirements, list) and bool(requirements), "机读清单缺 contractRequirements：接入方不知道按哪个版本的契约自证")
+    declared_contracts = reg.versions.get("contracts") or {}
+    for item in requirements if isinstance(requirements, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        version = str(item.get("version") or "")
+        actual = str((declared_contracts.get(name) or {}).get("version") or "")
+        rep.check(
+            "V22",
+            bool(actual) and version == actual,
+            f"手册声明的契约 {name} 版本 {version}，真相源是 {actual or '（没有这份契约）'}",
+        )
+
+    # 6. 槽位闭合：手册与清单里出现的每个占位符都必须在清单里声明过
     for label, text in (("手册", doc_text), ("机读清单", json_path.read_text(encoding="utf-8"))):
         used = set(PLACEHOLDER_RE.findall(text))
         unknown = sorted(p for p in used if f"<{p}>" not in declared)
         rep.check("V22", not unknown, f"{label}里出现了未声明的占位符：{unknown}")
 
-    # 5. 指引不撒谎：提到的仓内路径必须真实存在
+    # 7. 指引不撒谎：提到的仓内路径必须真实存在
     for label, text in (("手册", doc_text), ("机读清单", json_path.read_text(encoding="utf-8"))):
         for raw in sorted(set(REPO_PATH_RE.findall(text))):
             target = raw.rstrip("./")
@@ -2019,7 +2064,7 @@ def check_onboarding(reg: Registry, rep: Report) -> None:
                 f"{label}提到的仓内路径不存在：{target}（照着做的人会在这里卡住）",
             )
 
-    # 6. 兼容区间必须包含当前框架版本
+    # 8. 兼容区间必须包含当前框架版本
     framework_raw = str((reg.versions.get("framework") or {}).get("version") or "")
     parsed = _parse_version_range(str(plan.get("frameworkVersionRange") or ""))
     if parsed is None:
@@ -2034,7 +2079,7 @@ def check_onboarding(reg: Registry, rep: Report) -> None:
             f"机读清单声明的兼容区间 {plan.get('frameworkVersionRange')} 不含当前框架版本 {framework_raw}",
         )
 
-    # 7. 交叉引用闭合：登记的配套仓地址必须出现在 README 里
+    # 9. 交叉引用闭合：登记的配套仓地址必须出现在 README 里
     readme_text = readme_path.read_text(encoding="utf-8")
     repos = plan.get("repos")
     rep.check("V22", isinstance(repos, list) and bool(repos), "机读清单缺 repos：接入方不知道去哪儿取契约与渲染器")
@@ -2046,7 +2091,7 @@ def check_onboarding(reg: Registry, rep: Report) -> None:
         rep.check("V22", url.startswith("https://"), f"配套仓 {role} 的地址不是 https：{url!r}")
         rep.check("V22", url in readme_text, f"配套仓 {role} 的地址没出现在 README 里：{url}（两仓互指的约定断了）")
 
-    # 8. 验收口径必须写明「什么不算证据」
+    # 10. 验收口径必须写明「什么不算证据」
     acceptance = plan.get("acceptance")
     rep.check("V22", isinstance(acceptance, dict) and bool(acceptance.get("criteria")), "机读清单缺 acceptance.criteria：没有验收口径的接入等于没验收")
     rep.check(

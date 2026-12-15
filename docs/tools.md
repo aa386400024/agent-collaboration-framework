@@ -125,7 +125,7 @@
 | V19 | 合规台账自洽 | ① `compliance/ledger.json` 与 `compliance/DASHBOARD.md` 必须逐字段等于由收件箱重算的结果（手改即失败）；② 未登记回传必须为零；③ `registry.json` 里的每个仓必须在台账里占一行（缺报也要出现） | `checks.check_compliance_ledger` + `conformance/ledger.py` + `conformance/collect_reports.py` |
 | V20 | 门禁分档完备 | ① `conformance/tiers.json` 的词表必须等于 `contract-enums.gateProfiles`；② 分档表的键必须与 `run.py` 真实运行的阶段逐项相等（漏分即失败，防止新增检查只在本地跑）；③ `gateProfileFloor` 的键集必须等于 `riskClasses`、取值必须在词表内且随风险单调不降；④ 每一档下至少有一个阶段会运行 | `checks.check_tiers` + `conformance/tiers.json` + `conformance/tiers.py` |
 | V21 | 文档条数口径 | 手写正文里登记的条数（反例数、正例数、不变量数、护栏数、契约份数、规范篇数、判据单测数、审批节点数、`V1–Vn` 末号）必须等于真相源推算值；且每条断言必须仍能在原文命中——把句子删掉同样判失败，删断言也是漂移 | `checks.check_doc_numbers` + `conformance/checks.py` 的 `DOC_NUMBER_CLAIMS` |
-| V22 | 接入指引同源 | 接入手册（`docs/agent-onboarding.md`）与机读清单（`docs/agent-onboarding.json`）的步骤 id 与槽位双向一致；手册与清单里出现的每个占位符都必须在清单里声明过；指引里给出的仓内路径真实存在；声明的兼容区间含当前框架版本；两仓互指的地址出现在 README 里 | `checks.check_onboarding` + `docs/agent-onboarding.md` + `docs/agent-onboarding.json` |
+| V22 | 接入指引同源 | 接入手册（`docs/agent-onboarding.md`）与机读清单（`docs/agent-onboarding.json`）的步骤 id 与槽位双向一致；手册与清单里出现的每个占位符都必须在清单里声明过；指引里给出的仓内路径真实存在；声明的兼容区间含当前框架版本；两仓互指的地址出现在 README 里；**手册内嵌的清单骨架与机读副本一致且过 `adapter-manifest` 契约**，手册声明的契约版本等于真相源 | `checks.check_onboarding` + `docs/agent-onboarding.md` + `docs/agent-onboarding.json` |
 
 > 新增护栏的完整流程：先在 `conformance/guard-registry.json` 登记编号 → 再按类型选证据（**对象级**护栏写反例并登记 `expected.json`，**仓库级**护栏写 `conformance/tests/` 单测）→ 再写检查实现 → 最后同步本表与 `conformance/README.md` 的编号表（V17 会逐值比对，顺序颠倒当场失败）。缺任一步视为未落地。
 
