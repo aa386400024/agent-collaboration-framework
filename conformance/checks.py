@@ -1074,7 +1074,10 @@ def invariants(reg: Registry, facts: Facts) -> list[tuple[str, str]]:
             except state_projection.ProjectionError as exc:
                 out.append(("INV-15", f"{pointer} 无法投影：{exc}"))
                 continue
-            if state_projection.normalize(index) != rebuilt:
+            # 只比**投影面**（projection 块 + tasks + archivedTasks）：索引里的说明性扩展
+            # （归档说明侧车、索引备注等）不是状态面，判据不管它们。整份索引逐字节比较会
+            # 把「仓库多写了一个说明字段」报成「索引被手改」，那是误报。
+            if state_projection.projection_face(state_projection.normalize(index)) != state_projection.projection_face(rebuilt):
                 out.append(("INV-15", "索引与日志重新投影结果不一致（索引被手改或投影器漂移）"))
 
     # 升级/审批/交付包的跨字段一致性（归入 INV-07 家族：中断必须可决断）

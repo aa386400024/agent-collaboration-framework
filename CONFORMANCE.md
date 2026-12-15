@@ -2,7 +2,7 @@
 
 # CONFORMANCE：条款 → 执行点 → 钉住它的用例
 
-> framework 2.12.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 22 条 ｜ 登记反例 52 条
+> framework 2.13.0 ｜ 不变量 32 条（ENFORCED 32 / DOCUMENTED ONLY 0 / 缺失 0）｜ 护栏 22 条 ｜ 登记反例 52 条
 >
 > 这张表的用途有两个，缺一不可：
 > 1. **对内**：证明每条规范条款都由某段代码强制、并被某个反例钉住，而不是只写在文档里；

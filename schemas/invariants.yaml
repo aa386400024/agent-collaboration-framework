@@ -111,8 +111,8 @@ invariants:
   - id: INV-15
     title: 索引是日志的忠实投影
     applies: task-state-index, state-event
-    rule: projection.lastEventSeq 等于日志末条 eventSeq；删除索引后重新投影必须与索引逐字节一致（忽略 rebuiltAt）
-    rationale: 这是"索引可重建、不可手改"的唯一证据；不成立则事件溯源退化为空话。
+    rule: projection.lastEventSeq 等于日志末条 eventSeq；删除索引后重新投影必须与索引的**投影面**逐字节一致（projection 块 + tasks + archivedTasks，忽略 rebuiltAt）；索引里的说明性扩展字段不参与比较
+    rationale: 这是"索引可重建、不可手改"的唯一证据；不成立则事件溯源退化为空话。只比投影面是因为说明性扩展（索引备注、归档说明侧车）不是状态面——把它们算进来会把"仓库多写了一个说明字段"报成"索引被手改"。
     implementation: checks.invariants -> INV-15
     counterexample: conformance/fixtures/invalid/state-rebuilt-diverged/
   - id: INV-16

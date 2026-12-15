@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 import re
 from dataclasses import dataclass, field
@@ -127,8 +128,17 @@ def load_frontmatter(path: Path) -> tuple[dict[str, Any], str]:
 
 
 def load_journal(path: Path) -> list[dict[str, Any]]:
+    """读取事件日志（JSON Lines）。
+
+    `.gz` 段按 gzip 解压后同样逐行解析：接入仓把历史日志分段压缩归档，
+    那几段与当前 journal 是**同一条逻辑日志**，必须能一起读进来重建索引。
+    """
+    if path.suffix == ".gz":
+        raw = gzip.decompress(path.read_bytes()).decode("utf-8")
+    else:
+        raw = path.read_text(encoding="utf-8")
     events: list[dict[str, Any]] = []
-    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for i, line in enumerate(raw.splitlines(), 1):
         if not line.strip():
             continue
         try:

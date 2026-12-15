@@ -938,10 +938,33 @@ def check_general_invariants(
             report.error("A11", f"事件日志路径不存在：{_strip_dot(str(path.relative_to(root)))}")
         else:
             try:
-                facts.journals.append((_strip_dot(str(path.relative_to(root))), load_journal(path)))
-                loaded += 1
+                events = load_journal(path)
             except (OSError, ValueError) as exc:
                 report.error("A11", f"事件日志装载失败：{exc}")
+            else:
+                # 分段归档：归档段与当前 journal 是**同一条逻辑日志**，不接进来就重建不出
+                # 早期任务，INV-15 会把「投影器读不全」误报成「索引被手改」。
+                # 段按段内首条 eventSeq 升序接在前面；段内顺序原样保留（乱序要由 INV-16 报）。
+                segments: list[tuple[int, list[dict[str, Any]]]] = []
+                for pattern in state_plane.get("journalSegments") or []:
+                    for segment_path in sorted(root.glob(str(pattern))):
+                        try:
+                            segment_events = load_journal(segment_path)
+                        except (OSError, ValueError) as exc:
+                            report.error(
+                                "A11",
+                                f"归档日志段装载失败：{_strip_dot(str(segment_path.relative_to(root)))}：{exc}",
+                            )
+                            continue
+                        first_seq = next(
+                            (e["eventSeq"] for e in segment_events if isinstance(e.get("eventSeq"), int)),
+                            0,
+                        )
+                        segments.append((first_seq, segment_events))
+                for _first_seq, segment_events in sorted(segments, key=lambda item: item[0]):
+                    events = segment_events + events
+                facts.journals.append((_strip_dot(str(path.relative_to(root))), events))
+                loaded += 1
 
     if not loaded:
         report.error("A11", "清单未声明任何可装载的数据面路径（任务单 / 回执 / 索引 / 事件日志）")
@@ -949,19 +972,25 @@ def check_general_invariants(
         return 0
 
     findings = checks.invariants(registry, facts)
-    findings = _apply_tolerance(findings, manifest, facts)
+    findings, exempted = _apply_tolerance(findings, manifest, facts)
 
     for code, message in findings:
         report.error(code, message)
+    # 豁免不等于隐藏：被切点放过的命中照样进报告的 warnings 一栏。
+    # 静默丢弃会让「存量债」在报告上消失——台账上就只剩一个绿灯，
+    # 而没人知道这个绿灯是靠多少条历史债换来的。
+    for code, message in exempted:
+        report.warn(code, f"（历史切点豁免·不阻断）{message}")
 
     counts: dict[str, int] = {}
     for code, _ in findings:
         counts[code] = counts.get(code, 0) + 1
     summary = "、".join(f"{k} {v}" for k, v in sorted(counts.items())) or "无"
+    exempted_note = f"；切点豁免 {len(exempted)} 条（计入 warnings）" if exempted else ""
     print(
         f"  {'PASS' if report.section(before) else 'FAIL'}  通用不变量                       "
         f"（任务单 {len(facts.sheets)} 张、回执 {len(facts.receipts)} 份、索引 {len(facts.indexes)} 份、"
-        f"事件日志 {len(facts.journals)} 条；命中：{summary}）"
+        f"事件日志 {len(facts.journals)} 条；命中：{summary}{exempted_note}）"
     )
     return len(findings)
 
@@ -970,8 +999,11 @@ def _apply_tolerance(
     findings: list[tuple[str, str]],
     manifest: dict[str, Any],
     facts: Facts,
-) -> list[tuple[str, str]]:
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """把历史存量从通用不变量的命中里分出去。
+
+    返回 `(仍然阻断的命中, 被切点豁免的命中)`。豁免的那部分**不丢弃**——
+    它们进报告的 warnings 一栏，让存量债保持可见。
 
     三层切点，口径各不相同：
 
@@ -988,21 +1020,25 @@ def _apply_tolerance(
        统一切点表达不了这件事：同一批事实里 INV-01 早就在管，INV-32 刚加管，
        一个时间点切不开。按判据切才说得清「老事实适用老判据，新事实适用新判据」。
 
-    没声明 `invariantSince` 时，行为与此前完全一致（按框架默认口径全量判定）。
+    没声明 `invariantSince` 时，判定口径与此前完全一致（按框架默认口径全量判定）；
+    唯一的差别是：被切点豁免的命中会进报告的 warnings 一栏，不再静默消失。
     """
     tolerance = manifest.get("legacyTolerance") or {}
     verdict_before = tolerance.get("verdictBefore")
     invariant_since = tolerance.get("invariantSince") or {}
 
     kept: list[tuple[str, str]] = []
+    exempted: list[tuple[str, str]] = []
     for code, message in findings:
         if code == "INV-27" and verdict_before is not None:
             if _event_seq_before(message, facts, int(verdict_before)):
+                exempted.append((code, message))
                 continue
         if code in invariant_since and _fact_before(message, facts, invariant_since[code]):
+            exempted.append((code, message))
             continue
         kept.append((code, message))
-    return kept
+    return kept, exempted
 
 
 def _fact_before(message: str, facts: Facts, cutoff: str) -> bool:

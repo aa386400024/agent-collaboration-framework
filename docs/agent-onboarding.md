@@ -63,13 +63,13 @@
 
 ## 2. 适配层清单骨架（复制这段，改占位符）
 
-这段是 `adapter-manifest` 1.3.0 的完整骨架，**填完就能被校验器接受**（本仓的 V22 会拿它对着契约校验）。只列接入方**真的支持**的工具类别——未列出的类别按不可用处理。
+这段是 `adapter-manifest` 1.4.0 的完整骨架，**填完就能被校验器接受**（本仓的 V22 会拿它对着契约校验）。只列接入方**真的支持**的工具类别——未列出的类别按不可用处理。
 
 ```json
 {
   "fileKind": "adapter-manifest",
-  "schemaVersion": "1.2.0",
-  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.3.0",
+  "schemaVersion": "1.4.0",
+  "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.4.0",
   "projectId": "<项目标识>",
   "frameworkVersionRange": ">=2.10.0 <3.0.0",
   "vendoredContracts": "<契约包路径>",
@@ -83,6 +83,7 @@
   },
   "statePlane": {
     "journal": "<状态面根>/journal.jsonl",
+    "journalSegments": [],
     "index": "<状态面根>/task-state-index.json",
     "writer": "single-writer",
     "lock": null,
@@ -147,7 +148,7 @@
 }
 ```
 
-**填的时候守这六条**：
+**填的时候守这七条**：
 
 1. `directories` 四类落点**互不重叠**；任务单与交付记录成对归档。
 2. `statePlane.writer` 默认 `single-writer`；写 `multi-writer` 就必须同时给 `lock` 与 `rebuildCommand`。
@@ -156,6 +157,7 @@
 5. `capabilities` **按实情写**：不确定就写 `unsupported`。声明 `supported` 就要能兑现——写 `unsupported` 只算缺口，写 `supported` 而没实现是谎报。
 6. `roleBindings` 里执行方与验收方是同一方时，`separationOfDuty` 必须显式写 `waived` 并补 `waiver`（谁批的、为什么）。一人开发是**显式降级**，不是例外条款。
    `policyAnchors` 的锚点认**逐字文本**，别写章节号——章节号会随文档调整漂移。
+7. `statePlane.journalSegments`：日志**分段归档**的接入仓必须列出归档段的 glob（如 `<状态面根>/journal-archive/*.jsonl.gz`）。归档段与当前 journal 是同一条逻辑日志，不声明就重建不出早期任务，索引可重建性无从判定；不分段归档就写 `[]`。
 
 ---
 
@@ -165,7 +167,7 @@
 
 | 契约 | 版本 | 什么时候碰到它 |
 | --- | --- | --- |
-| `adapter-manifest` | 1.3.0 | 清单本身（B2） |
+| `adapter-manifest` | 1.4.0 | 清单本身（B2） |
 | `task-sheet` | 1.4.1 | 立项与任务单（B3） |
 | `state-event` | 1.1.0 | 每次状态变化追加的事件（B3） |
 | `task-state-index` | 1.3.0 | 状态索引（由日志投影，B3） |
@@ -296,9 +298,9 @@ git clone <框架仓地址> <框架仓路径>
 **动作**
 
 1. 把 §2 的清单骨架写成 `<编排目录>/<清单文件名>`，逐项替换占位符。
-2. 守 §2 的六条约束；不确定的字段**显式声明**，不要留空。
+2. 守 §2 的七条约束；不确定的字段**显式声明**，不要留空。
 
-**验证**：清单能被 `adapter-manifest` 1.3.0 校验通过；`frameworkVersionRange` 覆盖 `<框架版本>`。
+**验证**：清单能被 `adapter-manifest` 1.4.0 校验通过；`frameworkVersionRange` 覆盖 `<框架版本>`。
 
 **做砸了怎么办**
 
@@ -406,7 +408,7 @@ python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目�
 
 | 码 | 含义 | 典型原因 | 处置 |
 | --- | --- | --- | --- |
-| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间写错 | 按消息改对应字段；形状以 `adapter-manifest` 1.3.0 为准 |
+| A1 | 清单形状不合 | 字段缺失、类型不对、版本区间写错 | 按消息改对应字段；形状以 `adapter-manifest` 1.4.0 为准 |
 | A2 | 版本区间不匹配 | 升级框架后没回填清单 | 复核字段对齐后回填区间，不要直接放宽到不含实际用量的区间 |
 | A3 | 事件日志问题 | 日志不存在、`eventSeq` 不严格递增、事件不满足契约 | 事件是唯一写面；按状态机迁移表重放 |
 | A4 | 状态索引问题 | 索引不存在、不满足契约、同一任务同时出现在在途与归档 | 由日志重建投影，别手改 |

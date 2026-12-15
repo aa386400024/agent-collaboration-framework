@@ -127,7 +127,7 @@ class TestOnboardingGuide(unittest.TestCase):
 
     def test_manifest_template_must_pass_schema(self) -> None:
         """内嵌骨架必须真的满足清单契约：照抄的接入方不该拿到一份过不了 schema 的样例。"""
-        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, '"schemaVersion": "1.2.0"', '"schemaVersion": "1.2"'))
+        failures = self._run(mutate_doc=lambda doc: _rewrite(doc, '"schemaVersion": "1.4.0"', '"schemaVersion": "1.4"'))
         self.assertTrue(failures, "内嵌骨架不合契约时 V22 没有报红")
         self.assertIn("不满足 adapter-manifest 契约", " ".join(failures))
 

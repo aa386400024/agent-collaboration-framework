@@ -10,46 +10,151 @@
       "id": "A",
       "title": "只要一张看板页面",
       "goal": "不接编排契约，只产出一份过契约的看板数据块与一个静态页面",
-      "steps": ["A1", "A2", "A3", "A4"],
+      "steps": [
+        "A1",
+        "A2",
+        "A3",
+        "A4"
+      ],
       "producesComplianceConclusion": false
     },
     {
       "id": "B",
       "title": "完整接入",
       "goal": "接全契约、门禁、台账，并可接上看板",
-      "steps": ["B1", "B2", "B3", "B4", "B5", "B6", "B7"],
+      "steps": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "B7"
+      ],
       "producesComplianceConclusion": true
     }
   ],
   "slots": [
-    { "id": "repoRoot", "placeholder": "<接入仓根>", "meaning": "要接入的目标仓库根目录" },
-    { "id": "orchestrationRoot", "placeholder": "<编排目录>", "meaning": "适配层清单与编排资产所在目录" },
-    { "id": "manifestFile", "placeholder": "<清单文件名>", "meaning": "适配层清单文件名（约定 adapter-manifest.json）" },
-    { "id": "projectId", "placeholder": "<项目标识>", "meaning": "项目稳定标识，同一仓内唯一" },
-    { "id": "contractBundlePath", "placeholder": "<契约包路径>", "meaning": "固化进接入仓的契约包目录；不固化就写 null" },
-    { "id": "taskSheetRoot", "placeholder": "<任务单根>", "meaning": "在途任务单目录" },
-    { "id": "deliveryRecordRoot", "placeholder": "<交付记录根>", "meaning": "交付记录归档目录" },
-    { "id": "receiptRoot", "placeholder": "<回执根>", "meaning": "回执归档目录" },
-    { "id": "artifactsRoot", "placeholder": "<工件根>", "meaning": "工件目录" },
-    { "id": "statePlaneRoot", "placeholder": "<状态面根>", "meaning": "状态面目录：事件日志与它的投影" },
-    { "id": "gateCommand", "placeholder": "<项目门禁命令>", "meaning": "接入方自己的契约闸门完整命令" },
-    { "id": "ciWorkflowPath", "placeholder": "<CI工作流路径>", "meaning": "承载门禁的 CI workflow 文件路径" },
-    { "id": "executorId", "placeholder": "<执行方标识>", "meaning": "实际承担某个角色的人 / Agent / 会话标识" },
-    { "id": "ruleFilePath", "placeholder": "<规则文件路径>", "meaning": "策略锚点指向的规则文件（接入仓相对路径）" },
-    { "id": "anchorText", "placeholder": "<锚点原文>", "meaning": "必须在规则文件里逐字出现的一段文本" },
-    { "id": "frameworkRepoUrl", "placeholder": "<框架仓地址>", "meaning": "契约与导出器所在仓的克隆地址" },
-    { "id": "frameworkRepoPath", "placeholder": "<框架仓路径>", "meaning": "契约与导出器仓在本地的位置" },
-    { "id": "rendererRepoUrl", "placeholder": "<渲染器仓地址>", "meaning": "看板渲染器仓的克隆地址" },
-    { "id": "rendererRepoPath", "placeholder": "<渲染器仓路径>", "meaning": "看板渲染器仓在接入仓里的落点" },
-    { "id": "dashboardBlockPath", "placeholder": "<看板数据块路径>", "meaning": "看板数据块 JSON 的落点" },
-    { "id": "reportPath", "placeholder": "<报告路径>", "meaning": "适配层报告 JSON 的落点" },
-    { "id": "packageManager", "placeholder": "<包管理器>", "meaning": "接入方选定的包管理器命令" },
-    { "id": "frameworkVersion", "placeholder": "<框架版本>", "meaning": "本次接入采纳的框架版本号" }
+    {
+      "id": "repoRoot",
+      "placeholder": "<接入仓根>",
+      "meaning": "要接入的目标仓库根目录"
+    },
+    {
+      "id": "orchestrationRoot",
+      "placeholder": "<编排目录>",
+      "meaning": "适配层清单与编排资产所在目录"
+    },
+    {
+      "id": "manifestFile",
+      "placeholder": "<清单文件名>",
+      "meaning": "适配层清单文件名（约定 adapter-manifest.json）"
+    },
+    {
+      "id": "projectId",
+      "placeholder": "<项目标识>",
+      "meaning": "项目稳定标识，同一仓内唯一"
+    },
+    {
+      "id": "contractBundlePath",
+      "placeholder": "<契约包路径>",
+      "meaning": "固化进接入仓的契约包目录；不固化就写 null"
+    },
+    {
+      "id": "taskSheetRoot",
+      "placeholder": "<任务单根>",
+      "meaning": "在途任务单目录"
+    },
+    {
+      "id": "deliveryRecordRoot",
+      "placeholder": "<交付记录根>",
+      "meaning": "交付记录归档目录"
+    },
+    {
+      "id": "receiptRoot",
+      "placeholder": "<回执根>",
+      "meaning": "回执归档目录"
+    },
+    {
+      "id": "artifactsRoot",
+      "placeholder": "<工件根>",
+      "meaning": "工件目录"
+    },
+    {
+      "id": "statePlaneRoot",
+      "placeholder": "<状态面根>",
+      "meaning": "状态面目录：事件日志与它的投影"
+    },
+    {
+      "id": "gateCommand",
+      "placeholder": "<项目门禁命令>",
+      "meaning": "接入方自己的契约闸门完整命令"
+    },
+    {
+      "id": "ciWorkflowPath",
+      "placeholder": "<CI工作流路径>",
+      "meaning": "承载门禁的 CI workflow 文件路径"
+    },
+    {
+      "id": "executorId",
+      "placeholder": "<执行方标识>",
+      "meaning": "实际承担某个角色的人 / Agent / 会话标识"
+    },
+    {
+      "id": "ruleFilePath",
+      "placeholder": "<规则文件路径>",
+      "meaning": "策略锚点指向的规则文件（接入仓相对路径）"
+    },
+    {
+      "id": "anchorText",
+      "placeholder": "<锚点原文>",
+      "meaning": "必须在规则文件里逐字出现的一段文本"
+    },
+    {
+      "id": "frameworkRepoUrl",
+      "placeholder": "<框架仓地址>",
+      "meaning": "契约与导出器所在仓的克隆地址"
+    },
+    {
+      "id": "frameworkRepoPath",
+      "placeholder": "<框架仓路径>",
+      "meaning": "契约与导出器仓在本地的位置"
+    },
+    {
+      "id": "rendererRepoUrl",
+      "placeholder": "<渲染器仓地址>",
+      "meaning": "看板渲染器仓的克隆地址"
+    },
+    {
+      "id": "rendererRepoPath",
+      "placeholder": "<渲染器仓路径>",
+      "meaning": "看板渲染器仓在接入仓里的落点"
+    },
+    {
+      "id": "dashboardBlockPath",
+      "placeholder": "<看板数据块路径>",
+      "meaning": "看板数据块 JSON 的落点"
+    },
+    {
+      "id": "reportPath",
+      "placeholder": "<报告路径>",
+      "meaning": "适配层报告 JSON 的落点"
+    },
+    {
+      "id": "packageManager",
+      "placeholder": "<包管理器>",
+      "meaning": "接入方选定的包管理器命令"
+    },
+    {
+      "id": "frameworkVersion",
+      "placeholder": "<框架版本>",
+      "meaning": "本次接入采纳的框架版本号"
+    }
   ],
   "manifestTemplate": {
     "fileKind": "adapter-manifest",
-    "schemaVersion": "1.2.0",
-    "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.3.0",
+    "schemaVersion": "1.4.0",
+    "contractRef": "urn:agent-collaboration-framework:schema:adapter-manifest:1.4.0",
     "projectId": "<项目标识>",
     "frameworkVersionRange": ">=2.10.0 <3.0.0",
     "vendoredContracts": "<契约包路径>",
@@ -63,6 +168,7 @@
     },
     "statePlane": {
       "journal": "<状态面根>/journal.jsonl",
+      "journalSegments": [],
       "index": "<状态面根>/task-state-index.json",
       "writer": "single-writer",
       "lock": null,
@@ -80,12 +186,19 @@
     "tools": [
       {
         "category": "workspace-read",
-        "allowedRoles": ["orchestrator", "executor", "reviewer"],
+        "allowedRoles": [
+          "orchestrator",
+          "executor",
+          "reviewer"
+        ],
         "sideEffect": "read-only"
       },
       {
         "category": "gate-execution",
-        "allowedRoles": ["executor", "reviewer"],
+        "allowedRoles": [
+          "executor",
+          "reviewer"
+        ],
         "sideEffect": "read-only"
       }
     ],
@@ -112,10 +225,23 @@
       "note": "无历史债务"
     },
     "roleBindings": [
-      { "role": "human", "executor": "<执行方标识>" },
-      { "role": "orchestrator", "executor": "<执行方标识>" },
-      { "role": "executor", "executor": "<执行方标识>" },
-      { "role": "reviewer", "executor": "<执行方标识>", "separationOfDuty": "independent" }
+      {
+        "role": "human",
+        "executor": "<执行方标识>"
+      },
+      {
+        "role": "orchestrator",
+        "executor": "<执行方标识>"
+      },
+      {
+        "role": "executor",
+        "executor": "<执行方标识>"
+      },
+      {
+        "role": "reviewer",
+        "executor": "<执行方标识>",
+        "separationOfDuty": "independent"
+      }
     ],
     "policyAnchors": [
       {
@@ -126,18 +252,66 @@
     ]
   },
   "contractRequirements": [
-    { "name": "adapter-manifest", "version": "1.3.0", "usedIn": "清单本身（B2）" },
-    { "name": "task-sheet", "version": "1.4.1", "usedIn": "立项与任务单（B3）" },
-    { "name": "state-event", "version": "1.1.0", "usedIn": "每次状态变化追加的事件（B3）" },
-    { "name": "task-state-index", "version": "1.3.0", "usedIn": "状态索引（由日志投影，B3）" },
-    { "name": "receipt", "version": "1.1.0", "usedIn": "交付回执（B3、B4）" },
-    { "name": "approval", "version": "1.2.0", "usedIn": "审批与 R2 终审记录" },
-    { "name": "tool-contract", "version": "1.1.0", "usedIn": "工具声明（清单 tools 的对应单据）" },
-    { "name": "agent-card", "version": "1.3.0", "usedIn": "能力声明" },
-    { "name": "policy-pack", "version": "1.1.0", "usedIn": "策略包（B2 可选启用）" },
-    { "name": "adapter-report", "version": "1.1.0", "usedIn": "回传台账的报告（B6）" },
-    { "name": "dashboard-block", "version": "1.0.0", "usedIn": "看板数据块（A2）" },
-    { "name": "model-identity", "version": "1.0.0", "usedIn": "R2 回执必须绑定的模型身份" }
+    {
+      "name": "adapter-manifest",
+      "version": "1.4.0",
+      "usedIn": "清单本身（B2）"
+    },
+    {
+      "name": "task-sheet",
+      "version": "1.4.1",
+      "usedIn": "立项与任务单（B3）"
+    },
+    {
+      "name": "state-event",
+      "version": "1.1.0",
+      "usedIn": "每次状态变化追加的事件（B3）"
+    },
+    {
+      "name": "task-state-index",
+      "version": "1.3.0",
+      "usedIn": "状态索引（由日志投影，B3）"
+    },
+    {
+      "name": "receipt",
+      "version": "1.1.0",
+      "usedIn": "交付回执（B3、B4）"
+    },
+    {
+      "name": "approval",
+      "version": "1.2.0",
+      "usedIn": "审批与 R2 终审记录"
+    },
+    {
+      "name": "tool-contract",
+      "version": "1.1.0",
+      "usedIn": "工具声明（清单 tools 的对应单据）"
+    },
+    {
+      "name": "agent-card",
+      "version": "1.3.0",
+      "usedIn": "能力声明"
+    },
+    {
+      "name": "policy-pack",
+      "version": "1.1.0",
+      "usedIn": "策略包（B2 可选启用）"
+    },
+    {
+      "name": "adapter-report",
+      "version": "1.1.0",
+      "usedIn": "回传台账的报告（B6）"
+    },
+    {
+      "name": "dashboard-block",
+      "version": "1.0.0",
+      "usedIn": "看板数据块（A2）"
+    },
+    {
+      "name": "model-identity",
+      "version": "1.0.0",
+      "usedIn": "R2 回执必须绑定的模型身份"
+    }
   ],
   "steps": [
     {
@@ -150,11 +324,20 @@
         "用接入方自选的包管理器装依赖"
       ],
       "commands": [
-        { "run": "git clone <渲染器仓地址> <渲染器仓路径>", "cwd": "<接入仓根>" },
-        { "run": "<包管理器> install", "cwd": "<渲染器仓路径>" }
+        {
+          "run": "git clone <渲染器仓地址> <渲染器仓路径>",
+          "cwd": "<接入仓根>"
+        },
+        {
+          "run": "<包管理器> install",
+          "cwd": "<渲染器仓路径>"
+        }
       ],
       "verify": [
-        { "run": "<包管理器> install", "expect": "退出码 0，且 <渲染器仓路径> 下存在 package.json" }
+        {
+          "run": "<包管理器> install",
+          "expect": "退出码 0，且 <渲染器仓路径> 下存在 package.json"
+        }
       ],
       "onFailure": [
         "私有仓没有凭据就先去申请；不要改用复制源码——副本会与上游分叉，页面显示的欠账口径会与契约悄悄不同"
@@ -175,10 +358,16 @@
           "cwd": "<接入仓根>",
           "note": "零外部依赖的参考实现；出生证明实读：commit 取接入仓 git HEAD，frameworkVersion 取契约包里的 schemas/versions.json"
         },
-        { "run": "<包管理器> run fixture", "cwd": "<渲染器仓路径>", "note": "契约不可达时直接失败，不写死常量" }
+        {
+          "run": "<包管理器> run fixture",
+          "cwd": "<渲染器仓路径>",
+          "note": "契约不可达时直接失败，不写死常量"
+        }
       ],
       "verify": [
-        { "expect": "<看板数据块路径> 存在且是合法 JSON，导出器退出码 0" }
+        {
+          "expect": "<看板数据块路径> 存在且是合法 JSON，导出器退出码 0"
+        }
       ],
       "onFailure": [
         "报「未找到适配层清单」：目标仓还没有 <编排目录>/<清单文件名>，先走轨道 B 的 B2 把它声明出来，或改走样本路线",
@@ -190,9 +379,20 @@
       "track": "A",
       "title": "构建页面",
       "purpose": "把数据块渲染成页面",
-      "actions": ["在渲染器仓里构建静态产物"],
-      "commands": [{ "run": "<包管理器> run build", "cwd": "<渲染器仓路径>" }],
-      "verify": [{ "expect": "产物目录里存在 index.html，退出码 0" }],
+      "actions": [
+        "在渲染器仓里构建静态产物"
+      ],
+      "commands": [
+        {
+          "run": "<包管理器> run build",
+          "cwd": "<渲染器仓路径>"
+        }
+      ],
+      "verify": [
+        {
+          "expect": "产物目录里存在 index.html，退出码 0"
+        }
+      ],
       "onFailure": [
         "数据块是构建期输入、不入库：准备脚本的规则是「文件不存在才生成样本，存在就原样保留」；要更新数据得重新构建"
       ]
@@ -202,9 +402,20 @@
       "track": "A",
       "title": "自检",
       "purpose": "证明这份数据块确实符合契约，而不是碰巧长得像",
-      "actions": ["用契约 schema 校验数据块，并把 rulesDigest 与契约实算摘要对账"],
-      "commands": [{ "run": "<包管理器> run verify-fixture", "cwd": "<渲染器仓路径>" }],
-      "verify": [{ "expect": "退出码 0" }],
+      "actions": [
+        "用契约 schema 校验数据块，并把 rulesDigest 与契约实算摘要对账"
+      ],
+      "commands": [
+        {
+          "run": "<包管理器> run verify-fixture",
+          "cwd": "<渲染器仓路径>"
+        }
+      ],
+      "verify": [
+        {
+          "expect": "退出码 0"
+        }
+      ],
       "onFailure": [
         "摘要不等说明这份数据块不是按契约口径产出的，页面上的欠账结论无从追溯：回到 A2 重出"
       ]
@@ -218,9 +429,16 @@
         "克隆框架仓到本地",
         "私有仓需预置凭据；CI 里要能访问它，常见做法是固化或作为 submodule 引入接入仓"
       ],
-      "commands": [{ "run": "git clone <框架仓地址> <框架仓路径>", "cwd": "<接入仓根>" }],
+      "commands": [
+        {
+          "run": "git clone <框架仓地址> <框架仓路径>",
+          "cwd": "<接入仓根>"
+        }
+      ],
       "verify": [
-        { "expect": "<框架仓路径>/conformance/adapter/run_adapter.py 与 <框架仓路径>/conformance/rebuild_index.py 存在" }
+        {
+          "expect": "<框架仓路径>/conformance/adapter/run_adapter.py 与 <框架仓路径>/conformance/rebuild_index.py 存在"
+        }
       ],
       "onFailure": [
         "没有凭据就先去申请；不要用复制源码代替——副本会与上游分叉"
@@ -233,11 +451,13 @@
       "purpose": "把「在哪做、用什么做、引用哪条策略、依赖哪个框架版本」写成机读文件；散文声明不算完成",
       "actions": [
         "把手册第 2 节的清单骨架写成 <编排目录>/<清单文件名>，逐项替换占位符",
-        "守手册第 2 节的六条约束；不确定的字段显式声明，不要留空"
+        "守手册第 2 节的七条约束；不确定的字段显式声明，不要留空"
       ],
       "commands": [],
       "verify": [
-        { "expect": "清单能被 adapter-manifest 1.3.0 校验通过，且 frameworkVersionRange 覆盖 <框架版本>" }
+        {
+          "expect": "清单能被 adapter-manifest 1.4.0 校验通过，且 frameworkVersionRange 覆盖 <框架版本>"
+        }
       ],
       "onFailure": [
         "按报错逐字段改，不要整段重写——重写会把已验证过的取值一起弄丢"
@@ -261,7 +481,9 @@
         }
       ],
       "verify": [
-        { "expect": "重建两次结果逐字节一致，且与提交的索引一致（时间戳字段除外）" }
+        {
+          "expect": "重建两次结果逐字节一致，且与提交的索引一致（时间戳字段除外）"
+        }
       ],
       "onFailure": [
         "重建结果与提交索引不一致说明有第二份索引来源：索引只允许由日志投影出来，手改索引等于把投影变成第二份真相源"
@@ -272,14 +494,20 @@
       "track": "B",
       "title": "跑适配层检查",
       "purpose": "拿到唯一能作为凭证的东西——报告",
-      "actions": ["对目标仓跑一次适配层合规检查，must 档，产出机读报告"],
+      "actions": [
+        "对目标仓跑一次适配层合规检查，must 档，产出机读报告"
+      ],
       "commands": [
         {
           "run": "python <框架仓路径>/conformance/adapter/run_adapter --manifest <编排目录>/<清单文件名> --root <接入仓根> --level must --report-json <报告路径>",
           "cwd": "<接入仓根>"
         }
       ],
-      "verify": [{ "expect": "报告里 must 档阻断数为 0，且 <报告路径> 存在" }],
+      "verify": [
+        {
+          "expect": "报告里 must 档阻断数为 0，且 <报告路径> 存在"
+        }
+      ],
       "onFailure": [
         "不要降级到 --level should 充数：should 档是建议，must 档才是阻断",
         "历史债务用清单里的历史债务口径声明基准，基准之后一律按 error 计；把历史问题藏进基准等于把债记成不存在"
@@ -297,7 +525,9 @@
       ],
       "commands": [],
       "verify": [
-        { "expect": "框架侧能从 workflow 文件里读出确实调用了该命令，且没有吞掉失败的写法" }
+        {
+          "expect": "框架侧能从 workflow 文件里读出确实调用了该命令，且没有吞掉失败的写法"
+        }
       ],
       "onFailure": [
         "「已挂 CI」必须能被文件证明：写在注释里不算，命令只出现在注释里也不算——注释不执行，既不是证据也不是违规"
@@ -314,9 +544,16 @@
         "重算台账与看板"
       ],
       "commands": [
-        { "run": "python <框架仓路径>/conformance/collect_reports.py", "cwd": "<框架仓路径>" }
+        {
+          "run": "python <框架仓路径>/conformance/collect_reports.py",
+          "cwd": "<框架仓路径>"
+        }
       ],
-      "verify": [{ "expect": "台账里能查到本仓的行，状态不是「缺报」" }],
+      "verify": [
+        {
+          "expect": "台账里能查到本仓的行，状态不是「缺报」"
+        }
+      ],
       "onFailure": [
         "一周没有新报告就是「陈旧」：门禁停了不会自己报错，要看板上那行，而不是看 CI 有没有绿过",
         "接入方的 Agent 通常没有框架仓写权限：让它产出报告与补丁，由接入方向框架仓提 PR 回传"
@@ -327,7 +564,9 @@
       "track": "B",
       "title": "（可选）接上看板",
       "purpose": "把状态面变成能核对的页面",
-      "actions": ["接着做 A1 到 A4，导出器用 <契约包路径> 里的那一份"],
+      "actions": [
+        "接着做 A1 到 A4，导出器用 <契约包路径> 里的那一份"
+      ],
       "commands": [
         {
           "run": "node <契约包路径>/tools/dashboard-export.mjs --root <接入仓根> --manifest <编排目录>/<清单文件名> --out <看板数据块路径>",
@@ -335,18 +574,47 @@
           "note": "与 A2 的命令相同"
         }
       ],
-      "verify": [{ "expect": "同 A4" }],
+      "verify": [
+        {
+          "expect": "同 A4"
+        }
+      ],
       "onFailure": []
     }
   ],
   "acceptance": {
     "credential": "适配层报告 must 档 0 error，且报告已回传合规台账",
     "criteria": [
-      { "id": "AC1", "track": "B", "text": "适配层报告 must 档阻断数为 0", "evidence": "<报告路径>" },
-      { "id": "AC2", "track": "B", "text": "报告已回传，且台账里本仓不是「缺报」", "evidence": "compliance/ledger.json" },
-      { "id": "AC3", "track": "B", "text": "门禁已挂进 CI 且合并被它卡住", "evidence": "接入仓的 CI workflow 文件" },
-      { "id": "AC4", "track": "A", "text": "数据块过契约 schema，且 rulesDigest 与契约实算摘要相等", "evidence": "<看板数据块路径>" },
-      { "id": "AC5", "track": "B", "text": "清单由手册第 2 节的骨架填成，且过 adapter-manifest 1.3.0 校验", "evidence": "<编排目录>/<清单文件名>" }
+      {
+        "id": "AC1",
+        "track": "B",
+        "text": "适配层报告 must 档阻断数为 0",
+        "evidence": "<报告路径>"
+      },
+      {
+        "id": "AC2",
+        "track": "B",
+        "text": "报告已回传，且台账里本仓不是「缺报」",
+        "evidence": "compliance/ledger.json"
+      },
+      {
+        "id": "AC3",
+        "track": "B",
+        "text": "门禁已挂进 CI 且合并被它卡住",
+        "evidence": "接入仓的 CI workflow 文件"
+      },
+      {
+        "id": "AC4",
+        "track": "A",
+        "text": "数据块过契约 schema，且 rulesDigest 与契约实算摘要相等",
+        "evidence": "<看板数据块路径>"
+      },
+      {
+        "id": "AC5",
+        "track": "B",
+        "text": "清单由手册第 2 节的骨架填成，且过 adapter-manifest 1.4.0 校验",
+        "evidence": "<编排目录>/<清单文件名>"
+      }
     ],
     "notEvidence": [
       "自查表全打勾",
@@ -358,13 +626,24 @@
     {
       "role": "contracts",
       "url": "https://github.com/aa386400024/agent-collaboration-framework",
-      "provides": ["契约与 schema", "模板", "适配层校验器", "看板数据块导出器", "合规台账", "接入手册"],
+      "provides": [
+        "契约与 schema",
+        "模板",
+        "适配层校验器",
+        "看板数据块导出器",
+        "合规台账",
+        "接入手册"
+      ],
       "note": "本手册所在仓；契约与判定口径的真相源"
     },
     {
       "role": "renderer",
       "url": "https://github.com/aa386400024/dashboard-kit",
-      "provides": ["看板渲染器", "样本数据块生成器", "数据块自检工具"],
+      "provides": [
+        "看板渲染器",
+        "样本数据块生成器",
+        "数据块自检工具"
+      ],
       "note": "配套仓：只渲染，不读状态面、不判合规"
     }
   ],
